@@ -10,6 +10,10 @@
       "types": "./dist/infrastructure/access/index.d.ts",
       "default": "./dist/infrastructure/access/index.js"
     },
+    "./capability": {
+      "types": "./dist/application/capability/index.d.ts",
+      "default": "./dist/application/capability/index.js"
+    },
     "./contract": {
       "types": "./dist/domain/entities/contract/index.d.ts",
       "default": "./dist/domain/entities/contract/index.js"
@@ -66,7 +70,9 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@ai-sdk/provider": "4.0.39",
     "@eslint/js": "10.0.1",
+    "@mastra/core": "1.91.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
@@ -84,12 +90,20 @@
     "vitest": "5.1.2"
   },
   "peerDependencies": {
+    "@ai-sdk/provider": "4.0.39",
+    "@mastra/core": "1.91.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@types/pg": "^8.23.1",
     "hyparquet": "^1.33.1",
     "pg": "^8.23.1"
   },
   "peerDependenciesMeta": {
+    "@ai-sdk/provider": {
+      "optional": true
+    },
+    "@mastra/core": {
+      "optional": true
+    },
     "@modelcontextprotocol/sdk": {
       "optional": true
     },

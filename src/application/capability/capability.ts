@@ -1,0 +1,415 @@
+/**
+ * What a capability's entry module exports, shaped on how Jarvix wires its parts today
+ *
+ * - each part is built once from its dependencies, as `createFollowUpTools(followUps, persons)` or
+ *   `createRichReplyTools({ renderers, locale, storage, bucket })` are;
+ * - its Mastra tools join a run only where they belong, as the agent's `tools` function spreads `followUpTools`,
+ *   `richReplyTools` and `informative_search` by the kind of run and conversation;
+ * - its Mastra workflows are registered at boot, as `createFollowUpScheduleWorkflow` is, so a restart resumes them;
+ * - the due timers of one person or group are decided by it together, as `decideFollowUps` does;
+ * - reading audio, photos and PDFs is the `MediaInference` and PDF conversion that Jarvix's intake calls.
+ *
+ * The only change is where the dependencies come from: Jarvix passes its repositories from one configuration file,
+ * and Envoy passes a host to each capability package, because a capability is a separate package (spec).
+ */
+
+import type { LanguageModelV3, SharedV3ProviderOptions } from "@ai-sdk/provider";
+import type { ToolsInput } from "@mastra/core/agent";
+import type { ModelRouterLanguageModel } from "@mastra/core/llm";
+import type { InputProcessorOrWorkflow, OutputProcessorOrWorkflow } from "@mastra/core/processors";
+import type { RequestContext } from "@mastra/core/request-context";
+import type { AnyWorkflow } from "@mastra/core/workflows";
+import type { z } from "zod";
+
+export type Json = string | number | boolean | null | readonly Json[] | JsonObject;
+export interface JsonObject
+{
+  readonly [key: string]: Json;
+}
+
+/**
+ * The run that asks for the capability's parts. Jarvix tells the same runs apart today: the conversation's turn, the
+ * Case run (`caseWork`), a composition that answers no input, such as a Follow-up's, and the silent capture of what a
+ * group says, such as "the coffee is over".
+ */
+export interface CapabilityRun
+{
+  readonly kind: "CONVERSATION" | "WORK" | "COMPOSITION" | "CAPTURE";
+  readonly scope: "PRIVATE" | "GROUP";
+  /** Jarvix's `privateConversation`: the person's own direct conversation. */
+  readonly ownConversation: boolean;
+  /** Jarvix's `identifiedGroupSpeaker`: a known person talking in a group. */
+  readonly identifiedSpeaker: boolean;
+  readonly tenantId: string;
+  /** Who is speaking, or for whom the work is; null for someone Envoy did not identify. Jarvix's `bindings.personId`. */
+  readonly personId: string | null;
+  /** Whose what this run creates is, such as an image it renders. */
+  readonly owner: CapabilityDataOwner;
+  /** The capability whose tool opened the work of this run; null for any other work, and when there is none. */
+  readonly workCapability: string | null;
+  /** The conversation's. */
+  readonly locale: string;
+  /** The person's, or the operational one for a group or a person without one, as Jarvix reads it. */
+  readonly timeZone: string;
+  /** For whom this run may schedule a timer; null when the conversation has no one, as `caseFollowUpBinding`. */
+  readonly timerBinding: CapabilityTimerBinding | null;
+  /** The application's, then the tenant's, then the request's settings, field by field; the capability checks them. */
+  readonly settings: JsonObject;
+  /** Mastra's, with the selection and the work under the same keys Envoy's base uses. */
+  readonly requestContext: RequestContext;
+}
+
+/** One person, or the whole of one group. */
+export interface TimerAudience
+{
+  readonly personId: string | null;
+  readonly ownerGroupId: string | null;
+}
+
+/** Jarvix's `CaseFollowUpBinding`, for the conversation's runs too. */
+export interface CapabilityTimerBinding extends TimerAudience
+{
+  /** The group's own conversation, where a timer for the whole group is delivered; null otherwise. */
+  readonly conversationId: string | null;
+  readonly work: CapabilityWorkState | null;
+  readonly operationId: string;
+}
+/** The work of the run at one state, so that something scheduled for that state is scheduled once. */
+export interface CapabilityWorkState
+{
+  readonly workId: string;
+  readonly revision: string;
+}
+
+/** Something to do at a set time: a row of Envoy's timer table, checked every minute, as Jarvix's Follow-ups. */
+export interface CapabilityTimerRequest
+{
+  readonly dueAt: string;
+  readonly workId: string | null;
+  /** For whom it is; both null only for a timer of the work alone. */
+  readonly personId: string | null;
+  readonly ownerGroupId: string | null;
+  readonly conversationId: string | null;
+  /** The record it came from, such as the message that asked for it. */
+  readonly sourceId: string | null;
+  readonly context: string;
+  /** The capability's own; `requested: false` is what `unrequestedDeliveries` counts. */
+  readonly settings: JsonObject;
+  /** PARTICIPANT_REPLY cancels it when the participant in `sourceId` answers the work, as their reply is stored. */
+  readonly cancelOn: readonly "PARTICIPANT_REPLY"[];
+  /** The same key twice keeps the first timer. */
+  readonly idempotencyKey: string;
+}
+
+/** A due timer of this capability, as the base's sweep hands it over. */
+export interface DueTimer extends CapabilityTimerRequest
+{
+  readonly timerId: string;
+  readonly attempts: number;
+  readonly createdAt: string;
+}
+
+/**
+ * What became of a due timer. As in Jarvix's Follow-up delivery: DELIVERED with the conversation it was answered in,
+ * DROPPED with its reason, DEFERRED when the conversation is busy or the timer was cancelled meanwhile, or RETRY when
+ * the delivery failed. The base's sweep tries a DEFERRED one again at its next pass, and a RETRY one after a wait that
+ * grows from 1 to 15 minutes, both until the end of the due day. WAKE_WORK is new: a timer of a work alone ends by
+ * waking that work, whose model decides what to do, such as writing again to someone who did not answer.
+ */
+export type TimerDelivery = TimerDelivered | TimerDropped | TimerDeferred | TimerRetry | TimerWakesWork;
+export interface TimerResult
+{
+  readonly timerId: string;
+  readonly delivery: TimerDelivery;
+}
+export interface TimerDelivered
+{
+  readonly kind: "DELIVERED";
+  readonly conversationId: string;
+}
+export interface TimerDropped
+{
+  readonly kind: "DROPPED";
+  readonly reason: "NO_DIRECT_CONVERSATION" | "DAILY_LIMIT" | "NOT_RELEVANT";
+}
+export interface TimerDeferred
+{
+  readonly kind: "DEFERRED";
+}
+export interface TimerRetry
+{
+  readonly kind: "RETRY";
+}
+export interface TimerWakesWork
+{
+  readonly kind: "WAKE_WORK";
+}
+
+/** A message that a work is about to send to one of its participants. */
+export interface CapabilitySend
+{
+  readonly workId: string;
+  readonly participantId: string;
+  /** The messages the participant got from this work since they last wrote: 0 before the first one. */
+  readonly unanswered: number;
+  /** The same for a send that is repeated after a crash. */
+  readonly operationId: string;
+}
+
+/**
+ * The audio and images a person sends, and PDFs, read as Jarvix reads them. What cannot be read, a PDF without text
+ * included, throws MediaInferenceError: Envoy marks that file as unread and goes on. Any other error passes through.
+ */
+export interface CapabilityMediaReading
+{
+  transcribe(
+    chunks: AsyncIterable<Uint8Array>,
+    signal: AbortSignal,
+    context: TranscriptionContext,
+  ): Promise<string>;
+  describe(chunks: AsyncIterable<Uint8Array>, contentType: string, signal: AbortSignal): Promise<string>;
+  /** The PDF as text, through Docling. */
+  convertPdf(chunks: AsyncIterable<Uint8Array>, signal: AbortSignal): Promise<string>;
+}
+
+/** What the conversation gives a transcription: its locale and its recent texts, oldest first. */
+export interface TranscriptionContext
+{
+  readonly locale: string;
+  readonly texts: readonly string[];
+}
+
+/** One model of an alias, with the options its provider reads. */
+export interface CapabilityModel
+{
+  readonly model:
+    | LanguageModelV3
+    | Pick<
+      ModelRouterLanguageModel,
+      "specificationVersion" | "provider" | "modelId" | "supportedUrls" | "doGenerate" | "doStream"
+    >;
+  /** Keyed by provider, so either model specification reads only its own entry. */
+  readonly providerOptions:
+    & NonNullable<Parameters<ModelRouterLanguageModel["doStream"]>[0]["providerOptions"]>
+    & SharedV3ProviderOptions;
+}
+
+/** The models of an alias in the order they are tried: the main one, then each reserve. */
+export type CapabilityModels = readonly [CapabilityModel, ...CapabilityModel[]];
+
+/** A model that Cloudflare Workers AI runs, called directly, as Jarvix calls the audio and photo ones. */
+export interface WorkersAiModel
+{
+  readonly accountId: string;
+  readonly apiKey: string;
+  readonly model: string;
+}
+
+export type WorkersAi = (alias: string, requestContext: RequestContext) => Promise<WorkersAiModel>;
+
+/** The searches of the month, one count for the whole server. The receipt binds a refusal to its month. */
+export interface TavilyQuota
+{
+  reserve(cap: number): Promise<TavilyQuotaReservation | null>;
+  /** Tavily said that the month's credit ended: nothing else is reserved in it. */
+  exhaust(reservation: TavilyQuotaReservation): Promise<void>;
+}
+export interface TavilyQuotaReservation
+{
+  readonly month: string;
+}
+
+/** The timers of this capability and tenant; any other is neither seen nor changed. */
+export interface CapabilityTimers
+{
+  schedule(timer: CapabilityTimerRequest, requestContext: RequestContext): Promise<ScheduledTimer>;
+  /** Only a pending timer; one that already ended is left as it is, and false says so. */
+  cancel(timerId: string, requestContext: RequestContext): Promise<boolean>;
+  /** Every timer of a work, whatever its status, as `listCaseIdleChecks`. */
+  list(workId: string, requestContext: RequestContext): Promise<readonly CapabilityTimer[]>;
+  /** The pending timers of an audience, the earliest due first, as `listScheduled`. */
+  listPending(
+    audience: TimerAudience,
+    limit: number,
+    requestContext: RequestContext,
+  ): Promise<readonly CapabilityTimer[]>;
+  /** When each unrequested timer was delivered to an audience since an instant, as `listUnrequestedDeliveries`. */
+  unrequestedDeliveries(
+    audience: TimerAudience,
+    since: string,
+    requestContext: RequestContext,
+  ): Promise<readonly string[]>;
+}
+export interface CapabilityTimer extends DueTimer
+{
+  readonly status: "PENDING" | "DELIVERED" | "DROPPED" | "CANCELLED";
+}
+/** The timer kept under the key: the one asked for, or the one that was already there. */
+export interface ScheduledTimer
+{
+  readonly timer: CapabilityTimer;
+  readonly created: boolean;
+}
+
+/**
+ * One due timer that becomes a message. The base runs the conversation's model, saves its decision and the message
+ * together and sends once, as `ModelFollowUpComposer` and `ConversationFollowUpDelivery` do, even after a crash.
+ */
+export interface TimerComposition<Answer>
+{
+  readonly timer: DueTimer;
+  /** What the model is told about the timer; the base adds the work as it is now, when the timer has one. */
+  readonly context: JsonObject;
+  /** The format the model answers in. */
+  readonly answer: z.ZodType<Answer>;
+  /**
+   * The message in the answer, or null when it is no longer worth sending. It runs before anything is saved, so what
+   * it schedules, such as the next reminder, is kept with a message that a crash left unsent.
+   */
+  message(answer: Answer): Promise<ComposedMessage | null>;
+}
+export interface ComposedMessage
+{
+  readonly text: string;
+  readonly locale?: string;
+}
+
+/** Composes and delivers; a failure throws, and the capability answers RETRY for that timer. */
+export interface CapabilityDelivery
+{
+  deliver<Answer>(
+    composition: TimerComposition<Answer>,
+    run: CapabilityRun,
+    signal: AbortSignal,
+  ): Promise<TimerDelivery>;
+}
+
+/** Its own data, in Envoy's one shared table, under the run's tenant. */
+export interface CapabilityDataStore
+{
+  read(key: string, owner: CapabilityDataOwner, requestContext: RequestContext): Promise<Json | null>;
+  write(key: string, owner: CapabilityDataOwner, data: Json, requestContext: RequestContext): Promise<void>;
+  remove(key: string, owner: CapabilityDataOwner, requestContext: RequestContext): Promise<void>;
+}
+
+/**
+ * Stores a file Envoy will send, such as a rendered image, and returns the id its message refers to. The file is kept
+ * under its owner, and only that owner's messages show it: the image of one work never goes out in another, and one
+ * rendered for a person of the work never goes to someone else, as Jarvix keeps a Case's and a delegation's renders.
+ */
+export interface CapabilityMediaStore
+{
+  store(
+    bytes: Uint8Array,
+    contentType: string,
+    owner: CapabilityDataOwner,
+    requestContext: RequestContext,
+  ): Promise<StoredMedia>;
+}
+export interface StoredMedia
+{
+  readonly mediaId: string;
+}
+
+/**
+ * What Envoy hands a capability when it builds it: the dependencies Jarvix passes from its configuration file. It is
+ * built once for every tenant, so each call takes the run's `requestContext`, and `runTenant` says whom it is for.
+ */
+export interface CapabilityHost
+{
+  readonly name: string;
+  /** The models of one of the aliases the manifest declares, filled by the application. */
+  models(alias: string, requestContext: RequestContext): Promise<CapabilityModels>;
+  /** Only for a CORE capability: a COMMUNITY one never receives a provider's key. */
+  readonly workersAi: WorkersAi;
+  /** Only for a CORE capability: a COMMUNITY one never spends the server's count. */
+  readonly tavilyQuota: TavilyQuota;
+  readonly timers: CapabilityTimers;
+  readonly delivery: CapabilityDelivery;
+  readonly data: CapabilityDataStore;
+  readonly media: CapabilityMediaStore;
+  /** The deployment's own values for this capability: `ENVOY_CAPABILITY_<NAME>_DOCLING_URL` comes as `DOCLING_URL`. */
+  readonly environment: Readonly<Record<string, string | undefined>>;
+}
+
+export type CapabilityDataOwner = WorkOwner | ConversationOwner | PersonOwner;
+export interface WorkOwner
+{
+  readonly workId: string;
+  readonly personId?: string;
+}
+export interface ConversationOwner
+{
+  readonly conversationId: string;
+}
+export interface PersonOwner
+{
+  readonly personId: string;
+}
+
+/** The parts of one capability. Every part is optional; one made only of instructions has no entry module. */
+export interface EnvoyCapability
+{
+  /** Its tools for this run, or none, as Jarvix spreads `followUpTools` only where they belong. */
+  tools?(run: CapabilityRun): ToolsInput | Promise<ToolsInput>;
+  inputProcessors?(run: CapabilityRun): readonly InputProcessorOrWorkflow[];
+  outputProcessors?(run: CapabilityRun): readonly OutputProcessorOrWorkflow[];
+  /** Registered in Mastra at boot, whether or not any tenant has it on, so a restart resumes their runs. */
+  readonly workflows?: Readonly<Record<string, AnyWorkflow>>;
+  /** The due timers this capability scheduled for one person or group, decided together: one result for each. */
+  deliverTimers?(
+    timers: readonly DueTimer[],
+    run: CapabilityRun,
+    signal: AbortSignal,
+  ): Promise<readonly TimerResult[]>;
+  /**
+   * Asked before the work is left waiting, where Jarvix calls `createCaseIdleCheckGuard`: null lets it wait, and a
+   * reason is returned to the model instead.
+   */
+  beforeWait?(run: CapabilityRun): Promise<string | null>;
+  /** Asked before the work writes to a participant: null lets it, and a reason is returned to the model instead. */
+  beforeSend?(send: CapabilitySend, run: CapabilityRun): Promise<string | null>;
+  /**
+   * What the model sees of this capability in the turn, such as the scheduled Follow-ups. The base puts it in the
+   * turn's state, after the instructions, where Jarvix puts it.
+   */
+  context?(run: CapabilityRun): Promise<JsonObject>;
+  /** Present only in the capability that reads what the person sends; without it Envoy says it reads only text. */
+  mediaReading?(run: CapabilityRun): CapabilityMediaReading;
+  /**
+   * A fact the application sent, such as "João's payment is overdue" (spec), for a capability woken by APPLICATION_FACT.
+   * START_WORK has Envoy open work for it with the request's own people and settings. Jarvix has no facts.
+   */
+  onFact?(fact: CapabilityFact, run: CapabilityRun): Promise<FactResult>;
+}
+
+export interface CapabilityFact
+{
+  readonly requestId: string;
+  readonly fact: string;
+  readonly people: readonly FactPerson[];
+}
+export interface FactPerson
+{
+  readonly personId: string;
+  readonly name: string | null;
+}
+export type FactResult = FactIgnored | FactStartsWork;
+export interface FactIgnored
+{
+  readonly action: "IGNORE";
+}
+export interface FactStartsWork
+{
+  readonly action: "START_WORK";
+  readonly goal: string;
+}
+
+/** The entry module's default export. */
+export type CapabilityFactory = (host: CapabilityHost) => EnvoyCapability;
+
+/** Only types the factory, so that an entry reads `export default defineCapability((host) => ({ ... }))`. */
+export function defineCapability(factory: CapabilityFactory): CapabilityFactory
+{
+  return factory;
+}
