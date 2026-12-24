@@ -24,6 +24,12 @@ export const PersonReferenceSchema = z.union([
 ]);
 export type PersonReference = z.infer<typeof PersonReferenceSchema>;
 
+export const ReceivedPersonReferenceSchema = z.union([
+  z.object({ externalPersonId: z.string() }),
+  z.object({ personId: z.uuidv7() }),
+]);
+export type ReceivedPersonReference = z.infer<typeof ReceivedPersonReferenceSchema>;
+
 const personFields = {
   name: NameSchema.optional(),
   /** Without one, the tenant's applies. */
@@ -37,6 +43,18 @@ export const PersonSchema = z.union([
   z.strictObject({ personId: z.uuidv7(), ...personFields }),
 ]);
 export type Person = z.infer<typeof PersonSchema>;
+
+const receivedPersonFields = {
+  name: z.string().optional(),
+  timeZone: z.string().optional(),
+  addresses: z.array(ReceivedAddressSchema).optional(),
+};
+
+export const ReceivedPersonSchema = z.union([
+  z.object({ externalPersonId: z.string(), ...receivedPersonFields }),
+  z.object({ personId: z.uuidv7(), ...receivedPersonFields }),
+]);
+export type ReceivedPerson = z.infer<typeof ReceivedPersonSchema>;
 
 export function hasDistinctPeople(people: readonly Person[]): boolean
 {

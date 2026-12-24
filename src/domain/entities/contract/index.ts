@@ -26,7 +26,25 @@ export {
   ReceivedAddressSchema,
   type ReceivedKnownPerson,
   ReceivedKnownPersonSchema,
+  type ReceivedPerson,
+  type ReceivedPersonReference,
+  ReceivedPersonReferenceSchema,
+  ReceivedPersonSchema,
 } from "./person.ts";
 export * from "./request.ts";
-export * from "./tenant-settings.ts";
+export {
+  type ApprovalRequirement,
+  ApprovalRequirementSchema,
+  type ChangeTenantSettings,
+  ChangeTenantSettingsSchema,
+  type ContactHours,
+  ContactHoursSchema,
+  type Personality,
+  PersonalitySchema,
+  type TenantSettings,
+  type TenantSettingsInput,
+  TenantSettingsSchema,
+  TenantStatusSchema,
+} from "./tenant-settings.ts";
+export * from "./tenant.ts";
 export * from "./work.ts";

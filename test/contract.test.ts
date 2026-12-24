@@ -5,6 +5,7 @@ import {
   AnswerQuestionSchema,
   CancelRequestSchema,
   ChangeRequestSchema,
+  ChangeTenantSettingsSchema,
   ConfirmObjectiveSchema,
   ErasePersonSchema,
   FinishOrCancelWorkSchema,
@@ -21,15 +22,19 @@ import {
   type ReceivedOutboxEvent,
   ReceivedOutboxEventPageSchema,
   ReceivedOutboxEventSchema,
+  ReceivedTenantSchema,
   RequestSchema,
+  TenantSchema,
   TenantSettingsSchema,
 } from "../src/domain/entities/contract/index.ts";
 import events from "./fixtures/contract-0.1.0/events.json" with { type: "json" };
 import inputs from "./fixtures/contract-0.1.0/inputs.json" with { type: "json" };
+import tenants from "./fixtures/contract-0.1.0/tenants.json" with { type: "json" };
 
 /** Every kind of input of the version 0.1.0. Never edited: a later version must still accept all of them. */
 const acceptedInputs: readonly [string, z.ZodType, unknown][] = [
   ["tenant settings", TenantSettingsSchema, inputs.tenantSettings],
+  ["change of a tenant", ChangeTenantSettingsSchema, tenants.change],
   ["critical finding", RequestSchema, inputs.requests.criticalFinding],
   ["quotes", RequestSchema, inputs.requests.quotes],
   ["conversation", RequestSchema, inputs.requests.conversation],
@@ -131,6 +136,42 @@ describe("What an application sends", () =>
     expect(accepts(ChangeRequestSchema, { externalTenantId, externalRequestId })).toBe(false);
     expect(accepts(ChangeRequestSchema, { ...inputs.changeRequest, goal: "One", fact: "Two" })).toBe(false);
     expect(accepts(ChangeRequestSchema, { ...inputs.changeRequest, kind: "FACT" })).toBe(false);
+  });
+
+  it("changes only the fields given of a tenant, and never brings a default back", () =>
+  {
+    const { externalTenantId } = tenants.change;
+    const change = { externalTenantId, name: "Hospital One" };
+    expect(ChangeTenantSettingsSchema.parse(change)).toEqual(change);
+    expect(ChangeTenantSettingsSchema.parse(tenants.change)).toEqual(tenants.change);
+    expect(accepts(ChangeTenantSettingsSchema, { externalTenantId })).toBe(false);
+    expect(accepts(ChangeTenantSettingsSchema, { externalTenantId, status: "PAUSED" })).toBe(false);
+  });
+
+  it.each([
+    ["monthlySpendingLimitUsd", true],
+    ["personality", true],
+    ["retentionDays", true],
+    ["approvalRequirements", true],
+    ["applicationAnswerMinutes", true],
+    ["team", true],
+    ["capabilities", true],
+    ["name", false],
+    ["contactHours", false],
+    ["timeZone", false],
+    ["locale", false],
+    ["status", false],
+  ])("removes %s of a tenant with null: %s", (field, accepted) =>
+  {
+    const change = { externalTenantId: "hospital-1", [field]: null };
+    expect(accepts(ChangeTenantSettingsSchema, change)).toBe(accepted);
+  });
+
+  it("changes every setting of a tenant, and only them", () =>
+  {
+    const settings = Object.keys(TenantSettingsSchema.shape);
+    expect(Object.keys(ChangeTenantSettingsSchema.shape).sort()).toEqual([...settings, "status"].sort());
+    expect(Object.keys(TenantSchema.shape).sort()).toEqual([...settings, "status", "createdAt"].sort());
   });
 
   it("names a person by one id, once", () =>
@@ -383,6 +424,37 @@ describe("What Envoy sends", () =>
     const page = { groups: [{ groupId: "group-on-duty", name: "On duty" }], next: null };
     expect(GroupPageSchema.parse(page)).toEqual(page);
     expect(ReceivedGroupPageSchema.parse(withNewFields(page))).toEqual(page);
+  });
+
+  it.each([["with every option", tenants.tenant], ["without options", tenants.tenantWithoutOptions]])(
+    "answers a tenant %s, and the application ignores new fields",
+    (_name, tenant) =>
+    {
+      expect(TenantSchema.parse(tenant)).toEqual(tenant);
+      expect(ReceivedTenantSchema.parse(tenant)).toEqual(tenant);
+      const { capabilities, ...others } = tenant;
+      // A new name among the capabilities is one more capability, not a new field.
+      const newer = { ...AnyObjectSchema.parse(withNewFields(others)), capabilities };
+      expect(accepts(TenantSchema, newer)).toBe(false);
+      expect(ReceivedTenantSchema.parse(newer)).toEqual(tenant);
+    },
+  );
+
+  it("reads what a newer Envoy added to a tenant", () =>
+  {
+    const added = { enabled: true, settings: { addedLater: [1] }, addedLater: true };
+    const newer = { ...tenants.tenant, status: "ADDED_LATER", capabilities: { "follow-up": added } };
+    expect(ReceivedTenantSchema.parse(newer)).toEqual({
+      ...tenants.tenant,
+      status: "UNKNOWN",
+      capabilities: { "follow-up": { enabled: true, settings: { addedLater: [1] } } },
+    });
+  });
+
+  it("leaves nothing out of a tenant", () =>
+  {
+    const { retentionDays: _retentionDays, ...incomplete } = tenants.tenant;
+    expect(accepts(TenantSchema, incomplete)).toBe(false);
   });
 
   it("sends instants in UTC", () =>

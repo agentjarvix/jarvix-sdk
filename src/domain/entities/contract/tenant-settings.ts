@@ -39,26 +39,57 @@ export const ApprovalRequirementSchema = z.strictObject({
 });
 export type ApprovalRequirement = z.infer<typeof ApprovalRequirementSchema>;
 
-/** Everything an application says about one of its tenants. */
-export const TenantSettingsSchema = z.strictObject({
-  externalTenantId: ExternalIdSchema,
+export const ApprovalRequirementsSchema = z.array(ApprovalRequirementSchema).max(50);
+
+export const TeamSchema = z.array(PersonSchema).max(50).refine(hasDistinctPeople, "A person is listed once.");
+
+export const RetentionDaysSchema = z.int().positive();
+
+export const TenantStatusSchema = z.enum(["ACTIVE", "INACTIVE"]);
+
+/** What every tenant has. */
+export const requiredTenantFields = {
   name: NameSchema,
   /** When Envoy may write first. */
   contactHours: z.array(ContactHoursSchema).min(1).max(50),
   timeZone: TimeZoneSchema,
   locale: LocaleSchema,
+};
+
+/** Everything an application says about one of its tenants. */
+export const TenantSettingsSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  ...requiredTenantFields,
   /** Without one, there is no limit. */
   monthlySpendingLimitUsd: UsdSchema.optional(),
   personality: PersonalitySchema.optional(),
   /** Without it, conversations and memories are kept until someone asks to erase them. */
-  retentionDays: z.int().positive().optional(),
-  approvalRequirements: z.array(ApprovalRequirementSchema).max(50).optional(),
+  retentionDays: RetentionDaysSchema.optional(),
+  approvalRequirements: ApprovalRequirementsSchema.optional(),
   applicationAnswerMinutes: AnswerMinutesSchema.default(30),
   /** Whom Envoy asks, in this order, when the application does not answer or nobody else can give an OK. */
-  team: z.array(PersonSchema).max(50).refine(hasDistinctPeople, "A person is listed once.").optional(),
+  team: TeamSchema.optional(),
   capabilities: TenantCapabilitiesSchema.optional(),
 });
 /** The settings as Envoy reads them, with the defaults filled in. */
 export type TenantSettings = z.infer<typeof TenantSettingsSchema>;
 /** The settings as an application writes them. */
 export type TenantSettingsInput = z.input<typeof TenantSettingsSchema>;
+
+/**
+ * Only what changes in a tenant. A field that is sent replaces its whole earlier value, and null removes it: the
+ * tenant is then as if it had never been said, so applicationAnswerMinutes goes back to 30.
+ */
+export const ChangeTenantSettingsSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  ...z.strictObject(requiredTenantFields).partial().shape,
+  status: TenantStatusSchema.optional(),
+  monthlySpendingLimitUsd: UsdSchema.nullable().optional(),
+  personality: PersonalitySchema.nullable().optional(),
+  retentionDays: RetentionDaysSchema.nullable().optional(),
+  approvalRequirements: ApprovalRequirementsSchema.nullable().optional(),
+  applicationAnswerMinutes: AnswerMinutesSchema.nullable().optional(),
+  team: TeamSchema.nullable().optional(),
+  capabilities: TenantCapabilitiesSchema.nullable().optional(),
+}).refine((change) => Object.keys(change).length > 1, "A change says what changes.");
+export type ChangeTenantSettings = z.infer<typeof ChangeTenantSettingsSchema>;
