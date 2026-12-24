@@ -77,8 +77,9 @@ export type TenantSettings = z.infer<typeof TenantSettingsSchema>;
 export type TenantSettingsInput = z.input<typeof TenantSettingsSchema>;
 
 /**
- * Only what changes in a tenant. A field that is sent replaces its whole earlier value, and null removes it: the
- * tenant is then as if it had never been said, so applicationAnswerMinutes goes back to 30.
+ * Only what changes in a tenant. A field that is sent replaces its whole earlier value, except capabilities, which
+ * changes by name: each capability sent replaces its own entry, and the others stay as they were. Null removes a
+ * field: the tenant is then as if it had never been said, so applicationAnswerMinutes goes back to 30.
  */
 export const ChangeTenantSettingsSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
@@ -90,6 +91,7 @@ export const ChangeTenantSettingsSchema = z.strictObject({
   approvalRequirements: ApprovalRequirementsSchema.nullable().optional(),
   applicationAnswerMinutes: AnswerMinutesSchema.nullable().optional(),
   team: TeamSchema.nullable().optional(),
-  capabilities: TenantCapabilitiesSchema.nullable().optional(),
+  /** Turning one off is explicit, with enabled false. */
+  capabilities: TenantCapabilitiesSchema.optional(),
 }).refine((change) => Object.keys(change).length > 1, "A change says what changes.");
 export type ChangeTenantSettings = z.infer<typeof ChangeTenantSettingsSchema>;

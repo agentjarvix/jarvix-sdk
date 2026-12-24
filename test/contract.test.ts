@@ -155,7 +155,7 @@ describe("What an application sends", () =>
     ["approvalRequirements", true],
     ["applicationAnswerMinutes", true],
     ["team", true],
-    ["capabilities", true],
+    ["capabilities", false],
     ["name", false],
     ["contactHours", false],
     ["timeZone", false],
@@ -165,6 +165,15 @@ describe("What an application sends", () =>
   {
     const change = { externalTenantId: "hospital-1", [field]: null };
     expect(accepts(ChangeTenantSettingsSchema, change)).toBe(accepted);
+  });
+
+  it("changes one capability of a tenant without naming the others", () =>
+  {
+    for (const groups of [{ enabled: true, settings: { when: ["CALLED"] } }, { enabled: false }])
+    {
+      const change = { externalTenantId: "hospital-1", capabilities: { groups } };
+      expect(ChangeTenantSettingsSchema.parse(change)).toEqual(change);
+    }
   });
 
   it("changes every setting of a tenant, and only them", () =>
