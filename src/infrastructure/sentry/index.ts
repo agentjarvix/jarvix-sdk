@@ -1,5 +1,6 @@
 export {
   initializeSentry,
+  type SentryBeforeSendSpan,
   type SentryInitializationOptions,
   type SentryIntegration,
   type SentryOptions,

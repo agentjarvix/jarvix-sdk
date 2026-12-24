@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sentryOptions } from "../src/infrastructure/sentry/index.ts";
+import { type SentryBeforeSendSpan, sentryOptions } from "../src/infrastructure/sentry/index.ts";
 
 const runtime = { serverName: "agent", integrations: [] };
 const dsn = "https://public@sentry.example.test/1";
@@ -28,12 +28,12 @@ describe("Sentry initialization", () =>
     });
   });
 
-  it("does not send conversation text when the project turns it off", () =>
+  it("passes the caller's span callback straight to Sentry", () =>
   {
-    expect(sentryOptions({ ...runtime, sendConversationText: false }, { NODE_ENV: "production" }))
-      .toMatchObject({
-        dataCollection: { genAI: { inputs: false, outputs: false } },
-      });
+    const beforeSendSpan: SentryBeforeSendSpan = (span) => ({ ...span, name: "changed" });
+    expect(sentryOptions({ ...runtime, beforeSendSpan }, { NODE_ENV: "production" })?.beforeSendSpan)
+      .toBe(beforeSendSpan);
+    expect(sentryOptions(runtime, { NODE_ENV: "production" })).not.toHaveProperty("beforeSendSpan");
   });
 
   it("passes the expected outcomes to ignore straight to Sentry", () =>

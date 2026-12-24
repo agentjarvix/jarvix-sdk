@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/node";
 
 export type SentryIntegration = ReturnType<typeof Sentry.getDefaultIntegrations>[number];
 export type SentryOptions = Parameters<typeof Sentry.init>[0];
+export type SentryBeforeSendSpan = NonNullable<NonNullable<SentryOptions>["beforeSendSpan"]>;
 
 export interface SentryInitializationOptions
 {
@@ -9,8 +10,8 @@ export interface SentryInitializationOptions
   readonly integrations: readonly SentryIntegration[];
   /** Messages of expected outcomes that are not errors; Sentry drops events matching them. */
   readonly ignoreErrors?: readonly (string | RegExp)[];
-  /** Whether the prompts and outputs of model calls, which hold conversation text, go to Sentry; `true` when absent. */
-  readonly sendConversationText?: boolean;
+  /** Changes each span before it is sent, such as removing conversation text from it. */
+  readonly beforeSendSpan?: SentryBeforeSendSpan;
 }
 
 const productionEnvironment = "production";
@@ -25,16 +26,17 @@ export function sentryOptions(
   environment: NodeJS.ProcessEnv = process.env,
 ): SentryOptions
 {
-  const sendConversationText = options.sendConversationText ?? true;
   const runtimeEnvironment = environment["NODE_ENV"] ?? "development";
   return {
     enabled: runtimeEnvironment === productionEnvironment,
     environment: runtimeEnvironment,
     serverName: options.serverName,
     tracesSampleRate: productionTracesSampleRate,
-    dataCollection: { genAI: { inputs: sendConversationText, outputs: sendConversationText } },
+    // Prompts and outputs of model calls go to Sentry by the user's decision, not by the library default.
+    dataCollection: { genAI: { inputs: true, outputs: true } },
     integrations: [...options.integrations],
     ...(options.ignoreErrors === undefined ? {} : { ignoreErrors: [...options.ignoreErrors] }),
+    ...(options.beforeSendSpan === undefined ? {} : { beforeSendSpan: options.beforeSendSpan }),
   };
 }
 

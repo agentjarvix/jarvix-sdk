@@ -15,7 +15,9 @@
       "default": "./dist/infrastructure/sentry/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "format": "dprint fmt --config config/format/dprint.json --config-discovery=false",
     "format:check": "dprint check --config config/format/dprint.json --config-discovery=false",
@@ -29,9 +31,7 @@
   "dependencies": {
     "@formatjs/intl-localematcher": "0.10.4",
     "@sentry/node": "11.29.0",
-    "intl-messageformat": "13.0.0",
-    "libphonenumber-js": "1.13.19",
-    "zod": "4.6.7"
+    "intl-messageformat": "13.0.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -60,10 +60,10 @@ describe("configured architecture and TypeScript enforcement", () =>
     expect(result?.messages.map((message) => message.ruleId)).toContain(ruleId);
   });
 
-  it("accepts a schema and its type in a domain subdomain", async () =>
+  it("accepts a pure value in a domain subdomain", async () =>
   {
     const code =
-      "import { z } from \"zod\"; export const StatusSchema = z.enum([\"NEW\", \"DONE\"]); export type Status = z.infer<typeof StatusSchema>;";
+      "export const statuses = [\"NEW\", \"DONE\"] as const; export type Status = typeof statuses[number];";
     const [result] = await eslint.lintText(code, { filePath: `${repositoryRoot}${sdkProbe}` });
     expect(result?.messages).toEqual([]);
   });
