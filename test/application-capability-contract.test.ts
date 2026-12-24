@@ -3,6 +3,7 @@ import {
   ApplicationCapabilitySchema,
   PutApplicationCapabilitySchema,
   ReceivedApplicationCapabilitySchema,
+  RunsSchema,
 } from "../src/domain/entities/contract/index.ts";
 
 const extension = { kind: "APPLICATION", wakes: [{ on: "MESSAGE", scope: "ANY" }] };
@@ -94,4 +95,14 @@ describe("an application's own capability", () =>
     };
     expect(ReceivedApplicationCapabilitySchema.parse(newer).instructions).toEqual(instructions);
   });
+});
+
+it("reaches the silent capture only when the runs name it", () =>
+{
+  expect(RunsSchema.parse(undefined)).toEqual(["CONVERSATION", "WORK", "COMPOSITION"]);
+  expect(RunsSchema.parse(["CAPTURE"])).toEqual(["CAPTURE"]);
+  for (const refused of [[], ["LEARNING"], null])
+  {
+    expect(RunsSchema.safeParse(refused).success, JSON.stringify(refused)).toBe(false);
+  }
 });

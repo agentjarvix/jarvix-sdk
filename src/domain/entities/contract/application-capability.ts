@@ -37,11 +37,17 @@ export type ApplicationCapabilityManifest = z.infer<typeof ApplicationCapability
 export const InstructionRunSchema = z.enum(["CONVERSATION", "WORK", "COMPOSITION", "CAPTURE"]);
 export type InstructionRun = z.infer<typeof InstructionRunSchema>;
 
+/**
+ * The runs that receive an instruction or an action of the application. When absent, every one but CAPTURE, which only
+ * gets what names it.
+ */
+export const RunsSchema = z.array(InstructionRunSchema).min(1).max(4)
+  .default(["CONVERSATION", "WORK", "COMPOSITION"]);
+
 export const CapabilityInstructionSchema = z.strictObject({
   /** The text of `skills/<name>/SKILL.md`. It goes to the agent as it is. */
   text: z.string().regex(/\S/u),
-  /** The runs that receive it. When absent, every one but CAPTURE, which only gets what was written for it. */
-  runs: z.array(InstructionRunSchema).min(1).max(4).default(["CONVERSATION", "WORK", "COMPOSITION"]),
+  runs: RunsSchema,
 });
 export type CapabilityInstruction = z.infer<typeof CapabilityInstructionSchema>;
 
