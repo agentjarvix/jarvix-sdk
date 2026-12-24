@@ -166,7 +166,7 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
   z.strictObject({
     ...workEventFields,
     event: z.literal("PARTICIPANT_CHANGED"),
-    /** Sent when the participant first replies, is chosen or gets an outcome. */
+    /** Sent when the participant first replies, answers a notice, is held for the next day, is chosen or gets an outcome. */
     payload: z.strictObject({ forWhom: ForWhomSchema, participant: ParticipantSchema }),
   }),
   z.strictObject({

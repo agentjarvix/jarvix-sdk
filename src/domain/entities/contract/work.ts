@@ -6,6 +6,8 @@ import { CursorSchema, UnknownValueSchema, UtcInstantSchema } from "./values.ts"
 export const ParticipantStatusSchema = z.enum(["WAITING", "CONTACTED", "REPLIED", "RELEASED", "UNREACHABLE"]);
 /** What a reply said of the contact: a closed business, a wrong number or a refusal of this work. */
 export const ParticipantOutcomeSchema = z.enum(["CLOSED", "WRONG_NUMBER", "REFUSED"]);
+/** What a person answered to a notice that asks for a confirmation. */
+export const ParticipantAnswerSchema = z.enum(["CONFIRMED", "CANNOT"]);
 
 const participantFields = {
   contactedAt: UtcInstantSchema.nullable(),
@@ -13,6 +15,8 @@ const participantFields = {
   firstReplyAt: UtcInstantSchema.nullable(),
   /** Whether this is who the work chose. Absent when Envoy did not say. */
   chosen: z.boolean().optional(),
+  /** When Envoy writes to them, while the number's limit for the day holds the message back. Absent when Envoy did not say. */
+  nextAttemptAt: UtcInstantSchema.nullable().optional(),
 };
 
 /** A person with whom a piece of work talks. */
@@ -21,6 +25,8 @@ export const ParticipantSchema = z.strictObject({
   person: KnownPersonSchema,
   status: ParticipantStatusSchema,
   outcome: ParticipantOutcomeSchema.nullable(),
+  /** Null while they did not confirm nor say that they cannot, such as after a question. Absent when Envoy did not say. */
+  answer: ParticipantAnswerSchema.nullable().optional(),
 });
 export type Participant = z.infer<typeof ParticipantSchema>;
 
@@ -29,6 +35,7 @@ export const ReceivedParticipantSchema = z.object({
   person: ReceivedKnownPersonSchema,
   status: ParticipantStatusSchema.or(UnknownValueSchema),
   outcome: ParticipantOutcomeSchema.or(UnknownValueSchema).nullable(),
+  answer: ParticipantAnswerSchema.or(UnknownValueSchema).nullable().optional(),
 });
 export type ReceivedParticipant = z.infer<typeof ReceivedParticipantSchema>;
 

@@ -856,6 +856,42 @@ describe("What Envoy sends", () =>
     expect(participants).toHaveLength(2);
   });
 
+  it("tells what a person answered to a notice and when one held for the next day goes out", () =>
+  {
+    const { participant, forWhom } = participantChanged.payload;
+    const telling = (fields: object): unknown => ({
+      ...participantChanged,
+      payload: { forWhom, participant: { ...participant, ...fields } },
+    });
+    const held = { status: "WAITING", contactedAt: null, firstReplyAt: null, chosen: false };
+    for (
+      const fields of [
+        { answer: "CONFIRMED", nextAttemptAt: null },
+        { answer: "CANNOT", nextAttemptAt: null },
+        { answer: null, nextAttemptAt: null },
+        { ...held, answer: null, nextAttemptAt: "2026-12-25T00:00:00Z" },
+      ]
+    )
+    {
+      expect(OutboxEventSchema.parse(telling(fields))).toEqual(telling(fields));
+      expect(ReceivedOutboxEventSchema.parse(telling(fields))).toEqual(telling(fields));
+    }
+    for (const wrong of [{ answer: "ASKED" }, { nextAttemptAt: "tomorrow" }])
+    {
+      expect(accepts(OutboxEventSchema, telling(wrong))).toBe(false);
+    }
+    expect(ReceivedOutboxEventSchema.parse(telling({ answer: "ADDED_LATER" })))
+      .toEqual(telling({ answer: "UNKNOWN" }));
+  });
+
+  it("reads the participants of the previous version, on both sides, without an answer or a next attempt", () =>
+  {
+    for (const schema of [OutboxEventSchema, ReceivedOutboxEventSchema])
+    {
+      expect(schema.parse(participantChanged)).toEqual(participantChanged);
+    }
+  });
+
   it("tells who talked with a person or in a group, and never without either", () =>
   {
     const withPayload = (fields: object): unknown => ({
