@@ -15,11 +15,13 @@
 
 import type { LanguageModelV3, SharedV3ProviderOptions } from "@ai-sdk/provider";
 import type { ToolsInput } from "@mastra/core/agent";
+import type { Classifier } from "@mastra/core/classifier";
 import type { ModelRouterLanguageModel } from "@mastra/core/llm";
 import type { InputProcessorOrWorkflow, OutputProcessorOrWorkflow } from "@mastra/core/processors";
 import type { RequestContext } from "@mastra/core/request-context";
 import type { AnyWorkflow } from "@mastra/core/workflows";
 import type { z } from "zod";
+import type { Participant, ParticipantAnswer } from "../../domain/entities/contract/index.ts";
 
 export type Json = string | number | boolean | null | readonly Json[] | JsonObject;
 export interface JsonObject
@@ -113,7 +115,8 @@ export interface DueTimer extends CapabilityTimerRequest
  * What became of a due timer. As in Jarvix's Follow-up delivery: DELIVERED with the conversation it was answered in,
  * DROPPED with its reason, DEFERRED when the conversation is busy or the timer was cancelled meanwhile, or RETRY when
  * the delivery failed. The base's sweep tries a DEFERRED one again at its next pass, and a RETRY one after a wait that
- * grows from 1 to 15 minutes, both until the end of the due day. WAKE_WORK is new: a timer of a work alone ends by
+ * grows from 1 to 15 minutes, both until the end of the due day. A DEFERRED one with `until` is due again at that
+ * instant, and its due day becomes that one. WAKE_WORK is new: a timer of a work alone ends by
  * waking that work, whose model decides what to do, such as writing again to someone who did not answer.
  */
 export type TimerDelivery = TimerDelivered | TimerDropped | TimerDeferred | TimerRetry | TimerWakesWork;
@@ -135,6 +138,8 @@ export interface TimerDropped
 export interface TimerDeferred
 {
   readonly kind: "DEFERRED";
+  /** Such as the next day, when the number's limit for the day is over. */
+  readonly until?: string;
 }
 export interface TimerRetry
 {
@@ -154,6 +159,103 @@ export interface CapabilitySend
   readonly unanswered: number;
   /** The same for a send that is repeated after a crash. */
   readonly operationId: string;
+}
+
+/** Someone the work talks with, without their address; who only decides an OK is not one. */
+export interface CapabilityParticipant extends Pick<Participant, "status" | "outcome">
+{
+  readonly participantId: string;
+  /** How the model names them, such as P1. */
+  readonly reference: string;
+  readonly name: string | null;
+  readonly answer: ParticipantAnswer | null;
+}
+
+/** A text the capability kept, for one participant. */
+export interface ParticipantNotice
+{
+  readonly workId: string;
+  readonly participantId: string;
+  readonly text: string;
+  /** Fixed for the participant and the notice, so that a retry never sends it twice. */
+  readonly operationId: string;
+}
+
+/**
+ * What became of a notice. UNCONFIRMED may have been sent and is never sent again; NOT_SENT surely was not; REFUSED is
+ * a check of the base, such as a number that is not on the channel; DEFERRED is the number's limit for the day.
+ */
+export type NoticeDelivery = NoticeSent | NoticeNotSent | NoticeRefused | NoticeDeferred;
+export interface NoticeSent
+{
+  readonly status: "SENT" | "UNCONFIRMED";
+  readonly conversationId: string;
+}
+export interface NoticeNotSent
+{
+  readonly status: "NOT_SENT";
+}
+export interface NoticeRefused
+{
+  readonly status: "REFUSED";
+  readonly reason: string;
+}
+export interface NoticeDeferred
+{
+  readonly status: "DEFERRED";
+  readonly retryAt: string;
+}
+
+/** The people of a work, and a notice to them. */
+export interface CapabilityParticipants
+{
+  /** In the order of their references. */
+  list(workId: string, requestContext: RequestContext): Promise<readonly CapabilityParticipant[]>;
+  /** With every check of a message to a participant, except how many people the work talks with at the same time. */
+  sendNotice(
+    notice: ParticipantNotice,
+    requestContext: RequestContext,
+    signal: AbortSignal,
+  ): Promise<NoticeDelivery>;
+}
+
+/** What someone who received a notice wrote, with what Envoy read from its files. */
+export interface ParticipantReply
+{
+  readonly workId: string;
+  readonly participantId: string;
+  readonly messageId: string;
+  readonly text: string;
+  /** The last message they got from this work, which is the one they answer. */
+  readonly lastMessage: string;
+}
+
+/** WAKE_WORK leaves the reply to the work's model; ANSWERED records it without waking the work. */
+export type ParticipantReplyResult = ReplyWakesWork | ReplyAnswers;
+export interface ReplyWakesWork
+{
+  readonly action: "WAKE_WORK";
+}
+export interface ReplyAnswers
+{
+  readonly action: "ANSWERED";
+  readonly answer: ParticipantAnswer;
+  /**
+   * What the base does, in the same transaction, when nobody who received the notice is left without an answer. Null
+   * while the notice still has to go out to someone.
+   */
+  readonly whenEveryoneAnswered: EveryoneAnswered | null;
+}
+export type EveryoneAnswered = EveryoneAnsweredCloses | EveryoneAnsweredWakes;
+export interface EveryoneAnsweredCloses
+{
+  readonly action: "CLOSE_WORK";
+  /** The summary of the work, which ends as RESOLVED. */
+  readonly summary: string;
+}
+export interface EveryoneAnsweredWakes
+{
+  readonly action: "WAKE_WORK";
 }
 
 /**
@@ -320,11 +422,14 @@ export interface CapabilityHost
   readonly name: string;
   /** The models of one of the aliases the manifest declares, filled by the application. */
   models(alias: string, requestContext: RequestContext): Promise<CapabilityModels>;
+  /** The model of the `decision` alias, which picks one of fixed answers; the manifest declares the alias. */
+  classifier(requestContext: RequestContext): Promise<Classifier>;
   /** Only for a CORE capability: a COMMUNITY one never receives a provider's key. */
   readonly workersAi: WorkersAi;
   /** Only for a CORE capability: a COMMUNITY one never spends the server's count. */
   readonly tavilyQuota: TavilyQuota;
   readonly timers: CapabilityTimers;
+  readonly participants: CapabilityParticipants;
   readonly delivery: CapabilityDelivery;
   readonly data: CapabilityDataStore;
   readonly media: CapabilityMediaStore;
@@ -369,6 +474,15 @@ export interface EnvoyCapability
   beforeWait?(run: CapabilityRun): Promise<string | null>;
   /** Asked before the work writes to a participant: null lets it, and a reason is returned to the model instead. */
   beforeSend?(send: CapabilitySend, run: CapabilityRun): Promise<string | null>;
+  /**
+   * What someone who received this capability's notice wrote, asked after their files were read and before the work
+   * wakes. An error, or an answer that takes too long, wakes the work.
+   */
+  onParticipantReply?(
+    reply: ParticipantReply,
+    run: CapabilityRun,
+    signal: AbortSignal,
+  ): Promise<ParticipantReplyResult>;
   /**
    * What the model sees of this capability in the turn, such as the scheduled Follow-ups. The base puts it in the
    * turn's state, after the instructions, where Jarvix puts it.

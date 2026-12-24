@@ -8,6 +8,7 @@ export const ParticipantStatusSchema = z.enum(["WAITING", "CONTACTED", "REPLIED"
 export const ParticipantOutcomeSchema = z.enum(["CLOSED", "WRONG_NUMBER", "REFUSED"]);
 /** What a person answered to a notice that asks for a confirmation. */
 export const ParticipantAnswerSchema = z.enum(["CONFIRMED", "CANNOT"]);
+export type ParticipantAnswer = z.infer<typeof ParticipantAnswerSchema>;
 
 const participantFields = {
   contactedAt: UtcInstantSchema.nullable(),
