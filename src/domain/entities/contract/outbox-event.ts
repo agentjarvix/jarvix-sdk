@@ -9,7 +9,14 @@ import {
   ReceivedPersonReferenceSchema,
 } from "./person.ts";
 import { CursorSchema, UnknownValueSchema, UsdSchema, UtcInstantSchema } from "./values.ts";
-import { ParticipantSchema, ReceivedParticipantSchema, ReceivedWorkSchema, WorkSchema } from "./work.ts";
+import {
+  ApprovalSchema,
+  ParticipantSchema,
+  ReceivedApprovalSchema,
+  ReceivedParticipantSchema,
+  ReceivedWorkSchema,
+  WorkSchema,
+} from "./work.ts";
 
 /** The headers of a delivery, the same of every signed notice. */
 export { webhookHeaders as outboxEventHeaders } from "../webhook/event-envelope.ts";
@@ -81,9 +88,12 @@ const TalkedWithSchema = z.strictObject({
 /** Whether an address exists on its channel. A check without an answer is never told. */
 export const ContactCheckResultSchema = z.enum(["REGISTERED", "UNREGISTERED"]);
 
+const requestedApprovalFields = { approvalId: true, waitingFor: true } as const;
+
 export const OutboxEventNameSchema = z.enum([
   "WORK_STARTED",
   "QUESTION_ASKED",
+  "APPROVAL_REQUESTED",
   "CONFIRMATION_REQUESTED",
   "DEADLINE_PASSED",
   "PERSON_UNREACHABLE",
@@ -118,6 +128,12 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
     ...workEventFields,
     event: z.literal("QUESTION_ASKED"),
     payload: z.strictObject(questionAskedFields),
+  }),
+  z.strictObject({
+    ...workEventFields,
+    event: z.literal("APPROVAL_REQUESTED"),
+    /** Sent when an OK starts to wait, and again when whom it waits for changes. */
+    payload: z.strictObject({ approval: ApprovalSchema.required(requestedApprovalFields) }),
   }),
   z.strictObject({
     ...workEventFields,
@@ -214,6 +230,11 @@ export const ReceivedOutboxEventSchema = z.union([
       ...workEventFields,
       event: z.literal("QUESTION_ASKED"),
       payload: z.object(questionAskedFields),
+    }),
+    z.object({
+      ...workEventFields,
+      event: z.literal("APPROVAL_REQUESTED"),
+      payload: z.object({ approval: ReceivedApprovalSchema.required(requestedApprovalFields) }),
     }),
     z.object({
       ...workEventFields,

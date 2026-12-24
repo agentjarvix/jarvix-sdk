@@ -18,7 +18,7 @@ export const ActionSchema = z.strictObject({
   name: NameSchema,
   description: ShortTextSchema,
   approval: z.enum(["FREE", "REQUIRED"]).default("REQUIRED"),
-  /** Who gives the OK: without one, whom the work is done for and, without them, the tenant's team in its order. */
+  /** Who gives the OK. Without one, the tenant's requirement, the request's approver or whom the work is done for. */
   approver: PersonReferenceSchema.optional(),
 });
 export type Action = z.infer<typeof ActionSchema>;
@@ -74,6 +74,8 @@ const requestFields = {
   groups: GroupsSchema.optional(),
   /** For whom the work is done; without it, the work is the application's own. */
   onBehalfOf: PersonSchema.optional(),
+  /** Who gives the OKs of this work that name nobody else; without it, whom the work is done for. */
+  approver: PersonReferenceSchema.optional(),
   /** The only capabilities to use, among the ones the tenant turned on; without it, all of them. */
   capabilities: CapabilityNamesSchema.optional(),
   /** What this request changes in the settings of a capability. */
@@ -114,6 +116,7 @@ export const ChangeRequestSchema = z.strictObject({
   context: LongTextSchema.nullable().optional(),
   people: PeopleSchema.optional(),
   groups: GroupsSchema.optional(),
+  approver: PersonReferenceSchema.nullable().optional(),
   capabilities: CapabilityNamesSchema.nullable().optional(),
   capabilitySettings: SettingsByCapabilitySchema.optional(),
   urgency: UrgencySchema.optional(),

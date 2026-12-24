@@ -30,6 +30,18 @@ export const ConfirmObjectiveSchema = z.discriminatedUnion("confirmed", [
 ]);
 export type ConfirmObjective = z.infer<typeof ConfirmObjectiveSchema>;
 
+/**
+ * The answer to an APPROVAL_REQUESTED that waits for nobody, or another person to ask instead of the one it waits for,
+ * who then no longer decides and is told that it is no longer needed. Refused when the OK is not pending.
+ */
+export const NameApproverSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  workId: z.uuidv7(),
+  approvalId: z.uuidv7(),
+  approver: PersonReferenceSchema,
+});
+export type NameApprover = z.infer<typeof NameApproverSchema>;
+
 export const GetWorkSchema = z.strictObject({ externalTenantId: ExternalIdSchema, workId: z.uuidv7() });
 export type GetWork = z.infer<typeof GetWorkSchema>;
 

@@ -26,6 +26,7 @@ import {
   ListGroupsSchema,
   ListOutboxEventsSchema,
   ListWorkSchema,
+  NameApproverSchema,
   OutboxEventNameSchema,
   OutboxEventPageSchema,
   OutboxEventSchema,
@@ -122,6 +123,22 @@ const participantChanged = {
       firstReplyAt: "2026-12-24T17:15:00Z",
       chosen: true,
       outcome: null,
+    },
+  },
+};
+const approvalRequested = {
+  ...participantChanged,
+  event: "APPROVAL_REQUESTED",
+  payload: {
+    approval: {
+      approvalId: "0199a000-0000-7000-8000-000000000080",
+      action: "accept_quote",
+      description: "Accept the painter's quote of R$ 1,800",
+      status: "PENDING",
+      requestedAt: "2026-12-24T12:00:00Z",
+      waitingFor: participantChanged.payload.participant.person,
+      decidedAt: null,
+      decidedBy: null,
     },
   },
 };
@@ -521,6 +538,23 @@ describe("What an application sends", () =>
     }
   });
 
+  it("says who gives an OK, one person at a time, in the request or while the OK waits", () =>
+  {
+    const approver = { externalPersonId: "gym-owner" };
+    const { approvalId } = approvalRequested.payload.approval;
+    const { externalTenantId, externalRequestId } = fact;
+    const change = { externalTenantId, externalRequestId };
+    expect(RequestSchema.parse({ ...fact, approver })).toMatchObject({ approver });
+    expect(ChangeRequestSchema.parse({ ...change, approver })).toEqual({ ...change, approver });
+    expect(ChangeRequestSchema.parse({ ...change, approver: null })).toEqual({ ...change, approver: null });
+    expect(accepts(RequestSchema, { ...fact, approver: [approver] })).toBe(false);
+    const named = { externalTenantId, workId: approvalRequested.workId, approvalId, approver };
+    expect(NameApproverSchema.parse(named)).toEqual(named);
+    expect(accepts(NameApproverSchema, { ...named, approver: undefined })).toBe(false);
+    expect(accepts(NameApproverSchema, { ...named, approver: null })).toBe(false);
+    expect(() => z.toJSONSchema(NameApproverSchema, { io: "input" })).not.toThrow();
+  });
+
   it("gives MCP a JSON Schema of every input", () =>
   {
     for (const [, schema] of acceptedInputs)
@@ -534,7 +568,9 @@ describe("What Envoy sends", () =>
 {
   it("has a fixture of every event", () =>
   {
-    const names = [...events, participantChanged, talkedWith, contactChecked].map((event) => event.event);
+    const names = [...events, approvalRequested, participantChanged, talkedWith, contactChecked].map((
+      event,
+    ) => event.event);
     expect(new Set(names)).toEqual(new Set(OutboxEventNameSchema.options));
   });
 
@@ -639,6 +675,29 @@ describe("What Envoy sends", () =>
       }
     },
   );
+
+  it("tells that an OK waits, for one person or for the application to say who", () =>
+  {
+    const { approval } = approvalRequested.payload;
+    const withApproval = (value: object): unknown => ({ ...approvalRequested, payload: { approval: value } });
+    for (const waitingFor of [approval.waitingFor, null])
+    {
+      const event = withApproval({ ...approval, waitingFor });
+      expect(OutboxEventSchema.parse(event)).toEqual(event);
+      expect(ReceivedOutboxEventSchema.parse(event)).toEqual(event);
+    }
+    const newer = withNewFields(approvalRequested);
+    expect(accepts(OutboxEventSchema, newer)).toBe(false);
+    expect(ReceivedOutboxEventSchema.parse(newer)).toEqual(approvalRequested);
+    const { approvalId, waitingFor, ...before } = approval;
+    // An approval inside a work may come without both, as in 0.1.0, and this event never does.
+    expect(accepts(ApprovalSchema, before)).toBe(true);
+    for (const missing of [{ ...before, approvalId }, { ...before, waitingFor }])
+    {
+      expect(accepts(OutboxEventSchema, withApproval(missing))).toBe(false);
+      expect(accepts(ReceivedOutboxEventSchema, withApproval(missing))).toBe(false);
+    }
+  });
 
   it("tells of a participant who changed, and for whom the work is", () =>
   {

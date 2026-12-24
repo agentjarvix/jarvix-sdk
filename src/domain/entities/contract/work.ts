@@ -36,6 +36,8 @@ export type ReceivedParticipant = z.infer<typeof ReceivedParticipantSchema>;
 export const ApprovalStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED", "EXPIRED", "WITHDRAWN"]);
 
 const approvalFields = {
+  /** What NameApprover answers to. Absent when Envoy did not say. */
+  approvalId: z.uuidv7().optional(),
   /** The name of the action, and what exactly was approved. */
   action: z.string().min(1),
   description: z.string().min(1),
@@ -48,6 +50,11 @@ const approvalFields = {
 export const ApprovalSchema = z.strictObject({
   ...approvalFields,
   status: ApprovalStatusSchema,
+  /**
+   * The one person asked, even after the decision. Null while nobody is named: Envoy waits for the application to say
+   * who decides. Absent when Envoy did not say.
+   */
+  waitingFor: KnownPersonSchema.nullable().optional(),
   /** Null while pending, or when that person was erased. */
   decidedBy: KnownPersonSchema.nullable(),
 });
@@ -56,6 +63,7 @@ export type Approval = z.infer<typeof ApprovalSchema>;
 export const ReceivedApprovalSchema = z.object({
   ...approvalFields,
   status: ApprovalStatusSchema.or(UnknownValueSchema),
+  waitingFor: ReceivedKnownPersonSchema.nullable().optional(),
   decidedBy: ReceivedKnownPersonSchema.nullable(),
 });
 export type ReceivedApproval = z.infer<typeof ReceivedApprovalSchema>;

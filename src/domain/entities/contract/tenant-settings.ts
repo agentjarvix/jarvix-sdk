@@ -67,7 +67,7 @@ export const TenantSettingsSchema = z.strictObject({
   retentionDays: RetentionDaysSchema.optional(),
   approvalRequirements: ApprovalRequirementsSchema.optional(),
   applicationAnswerMinutes: AnswerMinutesSchema.default(30),
-  /** Whom Envoy asks, in this order, when the application does not answer or nobody else can give an OK. */
+  /** Whom Envoy asks, in this order, when the application does not answer a question. */
   team: TeamSchema.optional(),
   capabilities: TenantCapabilitiesSchema.optional(),
 });
