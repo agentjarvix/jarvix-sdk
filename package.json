@@ -18,6 +18,10 @@
       "types": "./dist/infrastructure/i18n/index.d.ts",
       "default": "./dist/infrastructure/i18n/index.js"
     },
+    "./mcp": {
+      "types": "./dist/infrastructure/mcp/index.d.ts",
+      "default": "./dist/infrastructure/mcp/index.js"
+    },
     "./overture": {
       "types": "./dist/infrastructure/overture/index.d.ts",
       "default": "./dist/infrastructure/overture/index.js"
@@ -80,11 +84,15 @@
     "vitest": "5.1.2"
   },
   "peerDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@types/pg": "^8.23.1",
     "hyparquet": "^1.33.1",
     "pg": "^8.23.1"
   },
   "peerDependenciesMeta": {
+    "@modelcontextprotocol/sdk": {
+      "optional": true
+    },
     "@types/pg": {
       "optional": true
     },
