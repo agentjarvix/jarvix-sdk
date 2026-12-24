@@ -41,10 +41,13 @@ export interface ServiceCaller
   readonly groupMemberIds?: readonly string[];
   /** The kind of Envoy's run that calls; UNKNOWN for one that this version does not know. */
   readonly run?: InstructionRun | "UNKNOWN";
+  /** The piece of work that the call is part of. It says nothing of what the caller may see. */
+  readonly workId?: string;
 }
 
 const maximumIds = 256;
 const ReceivedRunSchema = InstructionRunSchema.or(UnknownValueSchema);
+const WorkIdSchema = z.uuidv7();
 const GroupIdsSchema = z.array(GroupIdSchema).max(maximumIds);
 const PersonIdsSchema = z.array(ExternalIdSchema).max(maximumIds);
 
@@ -104,6 +107,7 @@ export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller):
   const groupId = readHeader(headers, "x-envoy-group", GroupIdSchema);
   const groupMemberIds = readIds(headers, "x-envoy-group-members", PersonIdsSchema);
   const run = readHeader(headers, "x-envoy-run", ReceivedRunSchema);
+  const workId = readHeader(headers, "x-envoy-work", WorkIdSchema);
   return {
     applicationId: named ?? caller.applicationId,
     tenantId,
@@ -113,5 +117,6 @@ export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller):
     ...(groupId === undefined ? {} : { groupId }),
     ...(groupMemberIds === undefined ? {} : { groupMemberIds }),
     ...(run === undefined ? {} : { run }),
+    ...(workId === undefined ? {} : { workId }),
   };
 }

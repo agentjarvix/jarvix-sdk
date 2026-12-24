@@ -1,9 +1,15 @@
 import { z } from "zod";
+import { GroupIdSchema } from "./group.ts";
 import { MessageSchema, ReceivedMessageSchema } from "./message.ts";
 import { ProposedOutcomeSchema, ReceivedProposedOutcomeSchema } from "./outcome.ts";
-import { KnownPersonSchema, ReceivedKnownPersonSchema } from "./person.ts";
-import { CursorSchema, UsdSchema, UtcInstantSchema } from "./values.ts";
-import { ReceivedWorkSchema, WorkSchema } from "./work.ts";
+import {
+  KnownPersonSchema,
+  PersonReferenceSchema,
+  ReceivedKnownPersonSchema,
+  ReceivedPersonReferenceSchema,
+} from "./person.ts";
+import { CursorSchema, UnknownValueSchema, UsdSchema, UtcInstantSchema } from "./values.ts";
+import { ParticipantSchema, ReceivedParticipantSchema, ReceivedWorkSchema, WorkSchema } from "./work.ts";
 
 /** The headers of a delivery, the same of every signed notice. */
 export { webhookHeaders as outboxEventHeaders } from "../webhook/event-envelope.ts";
@@ -52,6 +58,29 @@ const spendingWarningFields = {
   limitUsd: UsdSchema,
 };
 
+/** The person or the group that a piece of work is for; null when it is the application's own. */
+const ForWhomSchema = z.union([
+  z.strictObject({ person: PersonReferenceSchema }),
+  z.strictObject({ groupId: GroupIdSchema }),
+]).nullable();
+const ReceivedForWhomSchema = z.union([
+  z.object({ person: ReceivedPersonReferenceSchema }),
+  z.object({ groupId: z.string() }),
+]).nullable();
+
+/** Who talked, and with whom: the person, or the group where it was said. Never what was said. */
+const TalkedWithSchema = z.strictObject({
+  talked: PersonReferenceSchema,
+  forPerson: PersonReferenceSchema.nullable(),
+  groupId: GroupIdSchema.nullable(),
+}).refine(
+  (talk) => talk.forPerson !== null || talk.groupId !== null,
+  "Someone talks with a person or in a group.",
+);
+
+/** Whether an address exists on its channel. A check without an answer is never told. */
+export const ContactCheckResultSchema = z.enum(["REGISTERED", "UNREGISTERED"]);
+
 export const OutboxEventNameSchema = z.enum([
   "WORK_STARTED",
   "QUESTION_ASKED",
@@ -60,12 +89,23 @@ export const OutboxEventNameSchema = z.enum([
   "PERSON_UNREACHABLE",
   "CONTACT_REFUSED",
   "SEND_UNCERTAIN",
+  "PARTICIPANT_CHANGED",
   "WORK_CLOSED",
   "WORK_REOPENED",
   "MESSAGE_AFTER_CLOSE",
   "PERSON_ERASED",
   "SPENDING_WARNING",
+  "TALKED_WITH",
+  "CONTACT_CHECKED",
 ]);
+
+/** The notices that Envoy only sends to an application that asked for them. */
+export const ApplicationNoticeSchema = OutboxEventNameSchema.extract(["TALKED_WITH", "CONTACT_CHECKED"]);
+export type ApplicationNotice = z.infer<typeof ApplicationNoticeSchema>;
+
+export const ApplicationNoticesSchema = z.array(ApplicationNoticeSchema)
+  .refine((notices) => new Set(notices).size === notices.length, "A notice is listed once.")
+  .default([]);
 
 /** What Envoy tells the application, kept until it is delivered and available to fetch afterwards. */
 export const OutboxEventSchema = z.discriminatedUnion("event", [
@@ -106,8 +146,14 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
   }),
   z.strictObject({
     ...workEventFields,
+    event: z.literal("PARTICIPANT_CHANGED"),
+    /** Sent when the participant first replies, is chosen or gets an outcome. */
+    payload: z.strictObject({ forWhom: ForWhomSchema, participant: ParticipantSchema }),
+  }),
+  z.strictObject({
+    ...workEventFields,
     event: z.literal("WORK_CLOSED"),
-    payload: z.strictObject({ work: WorkSchema }),
+    payload: z.strictObject({ work: WorkSchema, forWhom: ForWhomSchema.optional() }),
   }),
   z.strictObject({
     ...workEventFields,
@@ -128,6 +174,20 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
     ...tenantEventFields,
     event: z.literal("SPENDING_WARNING"),
     payload: z.strictObject(spendingWarningFields),
+  }),
+  z.strictObject({
+    ...tenantEventFields,
+    event: z.literal("TALKED_WITH"),
+    payload: TalkedWithSchema,
+  }),
+  z.strictObject({
+    ...tenantEventFields,
+    event: z.literal("CONTACT_CHECKED"),
+    payload: z.strictObject({
+      person: PersonReferenceSchema,
+      address: z.e164(),
+      result: ContactCheckResultSchema,
+    }),
   }),
 ]);
 export type OutboxEvent = z.infer<typeof OutboxEventSchema>;
@@ -182,8 +242,13 @@ export const ReceivedOutboxEventSchema = z.union([
     }),
     z.object({
       ...workEventFields,
+      event: z.literal("PARTICIPANT_CHANGED"),
+      payload: z.object({ forWhom: ReceivedForWhomSchema, participant: ReceivedParticipantSchema }),
+    }),
+    z.object({
+      ...workEventFields,
       event: z.literal("WORK_CLOSED"),
-      payload: z.object({ work: ReceivedWorkSchema }),
+      payload: z.object({ work: ReceivedWorkSchema, forWhom: ReceivedForWhomSchema.optional() }),
     }),
     z.object({
       ...workEventFields,
@@ -204,6 +269,24 @@ export const ReceivedOutboxEventSchema = z.union([
       ...tenantEventFields,
       event: z.literal("SPENDING_WARNING"),
       payload: z.object(spendingWarningFields),
+    }),
+    z.object({
+      ...tenantEventFields,
+      event: z.literal("TALKED_WITH"),
+      payload: z.object({
+        talked: ReceivedPersonReferenceSchema,
+        forPerson: ReceivedPersonReferenceSchema.nullable(),
+        groupId: z.string().nullable(),
+      }),
+    }),
+    z.object({
+      ...tenantEventFields,
+      event: z.literal("CONTACT_CHECKED"),
+      payload: z.object({
+        person: ReceivedPersonReferenceSchema,
+        address: z.string(),
+        result: ContactCheckResultSchema.or(UnknownValueSchema),
+      }),
     }),
   ]),
   UnknownEventSchema,

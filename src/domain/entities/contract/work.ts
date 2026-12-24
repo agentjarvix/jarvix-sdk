@@ -9,7 +9,10 @@ export const ParticipantOutcomeSchema = z.enum(["CLOSED", "WRONG_NUMBER", "REFUS
 
 const participantFields = {
   contactedAt: UtcInstantSchema.nullable(),
+  /** The first reply that a person wrote. */
   firstReplyAt: UtcInstantSchema.nullable(),
+  /** Whether this is who the work chose. Absent when Envoy did not say. */
+  chosen: z.boolean().optional(),
 };
 
 /** A person with whom a piece of work talks. */

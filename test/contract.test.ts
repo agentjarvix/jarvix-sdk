@@ -4,6 +4,7 @@ import {
   type Action,
   AddGroupMemberSchema,
   AnswerQuestionSchema,
+  ApplicationNoticesSchema,
   ApprovalSchema,
   ApprovalStatusSchema,
   CancelRequestSchema,
@@ -78,6 +79,52 @@ const acceptedInputs: readonly [string, z.ZodType, unknown][] = [
 const PreviousApprovalSchema = ReceivedApprovalSchema.extend({
   status: ApprovalStatusSchema.exclude(["WITHDRAWN"]).or(UnknownValueSchema),
 });
+/** The events that came after 0.1.0, whose fixtures are never edited. */
+const tenantEvent = {
+  id: "0199a000-0000-7000-8000-000000000090",
+  externalTenantId: "clinic-1",
+  createdAt: "2026-12-24T12:00:00Z",
+  workId: null,
+  externalRequestId: null,
+  sequence: null,
+};
+const talkedWith = {
+  ...tenantEvent,
+  event: "TALKED_WITH",
+  payload: {
+    talked: { externalPersonId: "dr-ana" },
+    forPerson: { personId: "0199a000-0000-7000-8000-000000000002" },
+    groupId: null,
+  },
+};
+const contactChecked = {
+  ...tenantEvent,
+  event: "CONTACT_CHECKED",
+  payload: { person: { externalPersonId: "dr-leo" }, address: "+550000000002", result: "REGISTERED" },
+};
+const participantChanged = {
+  ...tenantEvent,
+  workId: "0199a000-0000-7000-8000-000000000050",
+  externalRequestId: "finding-881",
+  sequence: 4,
+  event: "PARTICIPANT_CHANGED",
+  payload: {
+    forWhom: { person: { externalPersonId: "dr-rui" } },
+    participant: {
+      person: {
+        personId: "0199a000-0000-7000-8000-000000000002",
+        externalPersonId: "dr-leo",
+        name: "Dr. Leo",
+        address: { channel: "WHATSAPP", address: "+550000000002" },
+      },
+      status: "REPLIED",
+      contactedAt: "2026-12-24T17:13:00Z",
+      firstReplyAt: "2026-12-24T17:15:00Z",
+      chosen: true,
+      outcome: null,
+    },
+  },
+};
 const AnyObjectSchema = z.record(z.string(), z.unknown());
 type UnknownEvent = Extract<ReceivedOutboxEvent, Record<"event", "UNKNOWN">>;
 
@@ -487,7 +534,8 @@ describe("What Envoy sends", () =>
 {
   it("has a fixture of every event", () =>
   {
-    expect(new Set(events.map((event) => event.event))).toEqual(new Set(OutboxEventNameSchema.options));
+    const names = [...events, participantChanged, talkedWith, contactChecked].map((event) => event.event);
+    expect(new Set(names)).toEqual(new Set(OutboxEventNameSchema.options));
   });
 
   it.each(events.map((event) => [event.event, event] as const))(
@@ -573,6 +621,91 @@ describe("What Envoy sends", () =>
     }
     expect(accepts(OutboxEventSchema, { ...eventNamed("DEADLINE_PASSED"), workId: null })).toBe(false);
     expect(accepts(OutboxEventSchema, { ...eventNamed("DEADLINE_PASSED"), sequence: null })).toBe(false);
+  });
+
+  it.each([["TALKED_WITH", talkedWith], ["CONTACT_CHECKED", contactChecked]])(
+    "tells the tenant of %s, on both sides and apart from any work",
+    (_name, event) =>
+    {
+      expect(OutboxEventSchema.parse(event)).toEqual(event);
+      expect(ReceivedOutboxEventSchema.parse(event)).toEqual(event);
+      const newer = withNewFields(event);
+      expect(accepts(OutboxEventSchema, newer)).toBe(false);
+      expect(ReceivedOutboxEventSchema.parse(newer)).toEqual(event);
+      const { workId, sequence } = eventNamed("DEADLINE_PASSED");
+      for (const field of [{ workId }, { sequence }, { externalRequestId: "finding-881" }])
+      {
+        expect(accepts(OutboxEventSchema, { ...event, ...field })).toBe(false);
+      }
+    },
+  );
+
+  it("tells of a participant who changed, and for whom the work is", () =>
+  {
+    for (const forWhom of [participantChanged.payload.forWhom, { groupId: "group-on-duty" }, null])
+    {
+      const event = { ...participantChanged, payload: { ...participantChanged.payload, forWhom } };
+      expect(OutboxEventSchema.parse(event)).toEqual(event);
+      expect(ReceivedOutboxEventSchema.parse(event)).toEqual(event);
+      const newer = withNewFields(event);
+      expect(accepts(OutboxEventSchema, newer)).toBe(false);
+      expect(ReceivedOutboxEventSchema.parse(newer)).toEqual(event);
+    }
+    const { participant } = participantChanged.payload;
+    expect(accepts(OutboxEventSchema, { ...participantChanged, payload: { participant } })).toBe(false);
+    expect(accepts(OutboxEventSchema, { ...participantChanged, workId: null })).toBe(false);
+  });
+
+  it("tells for whom a closed work was and who was chosen, which the version 0.1.0 did not say", () =>
+  {
+    const before = eventNamed("WORK_CLOSED");
+    const { work } = before.payload;
+    const participants = work?.participants.map((participant, index) => ({
+      ...participant,
+      chosen: index === 1,
+    }));
+    const event = {
+      ...before,
+      payload: { work: { ...work, participants }, forWhom: { groupId: "group-on-duty" } },
+    };
+    expect(OutboxEventSchema.parse(event)).toEqual(event);
+    expect(ReceivedOutboxEventSchema.parse(event)).toEqual(event);
+    expect(participants).toHaveLength(2);
+  });
+
+  it("tells who talked with a person or in a group, and never without either", () =>
+  {
+    const withPayload = (fields: object): unknown => ({
+      ...talkedWith,
+      payload: { ...talkedWith.payload, ...fields },
+    });
+    expect(accepts(OutboxEventSchema, withPayload({ groupId: "group-on-duty" }))).toBe(true);
+    expect(accepts(OutboxEventSchema, withPayload({ forPerson: null, groupId: "group-on-duty" }))).toBe(true);
+    expect(accepts(OutboxEventSchema, withPayload({ forPerson: null }))).toBe(false);
+    expect(accepts(OutboxEventSchema, withPayload({ text: "Hi" }))).toBe(false);
+  });
+
+  it("tells of a checked address only with its answer", () =>
+  {
+    const withPayload = (fields: object): unknown => ({
+      ...contactChecked,
+      payload: { ...contactChecked.payload, ...fields },
+    });
+    expect(accepts(OutboxEventSchema, withPayload({ result: "UNREGISTERED" }))).toBe(true);
+    expect(accepts(OutboxEventSchema, withPayload({ result: "INDETERMINATE" }))).toBe(false);
+    expect(accepts(OutboxEventSchema, withPayload({ address: "0000-0002" }))).toBe(false);
+    expect(ReceivedOutboxEventSchema.parse(withPayload({ result: "ADDED_LATER" }))).toMatchObject({
+      event: "CONTACT_CHECKED",
+      payload: { result: "UNKNOWN" },
+    });
+  });
+
+  it("sends the notices an application asks for, and none by default", () =>
+  {
+    expect(ApplicationNoticesSchema.parse(undefined)).toEqual([]);
+    expect(ApplicationNoticesSchema.parse(["CONTACT_CHECKED", "TALKED_WITH"])).toHaveLength(2);
+    expect(accepts(ApplicationNoticesSchema, ["TALKED_WITH", "TALKED_WITH"])).toBe(false);
+    expect(accepts(ApplicationNoticesSchema, ["WORK_CLOSED"])).toBe(false);
   });
 
   it("tells who was erased and nothing else about the person", () =>

@@ -91,6 +91,18 @@ describe("For whom a call to a service is made", () =>
     },
   );
 
+  it("reads the piece of work of the call, and refuses what is not its id", () =>
+  {
+    const workId = "0199a000-0000-7000-8000-000000000050";
+    expect(read({ ...names, "x-envoy-work": workId }).workId).toBe(workId);
+    for (const invalid of ["finding-881", ""])
+    {
+      expect(() => read({ ...names, "x-envoy-work": invalid })).toThrow(
+        new CallerHeaderInvalid("x-envoy-work"),
+      );
+    }
+  });
+
   it("reads the person's time zone, and refuses one that does not exist", () =>
   {
     expect(read({ ...names, "x-envoy-time-zone": "America/Sao_Paulo" }).timeZone).toBe("America/Sao_Paulo");
