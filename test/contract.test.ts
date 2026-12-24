@@ -322,6 +322,8 @@ describe("What an application sends", () =>
     ["approvalRequirements", true],
     ["applicationAnswerMinutes", true],
     ["team", true],
+    ["groupWorkDecidedBy", true],
+    ["memoryExcludedSubjects", true],
     ["capabilities", false],
     ["name", false],
     ["contactHours", false],
@@ -370,6 +372,34 @@ describe("What an application sends", () =>
     expect(accepts(RequestSchema, using(group, group))).toBe(false);
     expect(accepts(ChangeRequestSchema, { ...inputs.changeRequest, groups: [{ groupId: group.groupId }] }))
       .toBe(false);
+  });
+
+  it("lets only who asked decide in a group, and excludes no subject, unless the application says otherwise", () =>
+  {
+    const said = { groupWorkDecidedBy: "ANY_MEMBER", memoryExcludedSubjects: ["anything clinical"] };
+    expect(TenantSettingsSchema.parse(inputs.tenantSettings)).toMatchObject({
+      groupWorkDecidedBy: "REQUESTER",
+      memoryExcludedSubjects: [],
+    });
+    expect(TenantSettingsSchema.parse({ ...inputs.tenantSettings, ...said })).toMatchObject(said);
+    const change = { externalTenantId: "hospital-1", ...said };
+    expect(ChangeTenantSettingsSchema.parse(change)).toEqual(change);
+    for (
+      const wrong of [
+        { groupWorkDecidedBy: "OWNER" },
+        { memoryExcludedSubjects: [" "] },
+        { memoryExcludedSubjects: Array.from({ length: 21 }, (_, index) => `subject ${String(index)}`) },
+      ]
+    )
+    {
+      expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, ...wrong })).toBe(false);
+      expect(accepts(ChangeTenantSettingsSchema, { ...change, ...wrong })).toBe(false);
+    }
+    const tenant = { ...tenants.tenant, ...said };
+    expect(TenantSchema.parse(tenant)).toEqual(tenant);
+    expect(ReceivedTenantSchema.parse(tenant)).toEqual(tenant);
+    expect(ReceivedTenantSchema.parse({ ...tenant, groupWorkDecidedBy: "ADDED_LATER" }).groupWorkDecidedBy)
+      .toBe("UNKNOWN");
   });
 
   it("gives the application 30 minutes to answer, unless the tenant or the request says otherwise", () =>

@@ -44,6 +44,8 @@ export {
   ChangeTenantSettingsSchema,
   type ContactHours,
   ContactHoursSchema,
+  GroupWorkDecidedBySchema,
+  MemoryExcludedSubjectsSchema,
   type Personality,
   PersonalitySchema,
   type TenantSettings,

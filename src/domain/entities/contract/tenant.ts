@@ -3,6 +3,8 @@ import { TenantCapabilitiesSchema } from "./capability-settings.ts";
 import { ReceivedPersonReferenceSchema, ReceivedPersonSchema } from "./person.ts";
 import {
   ApprovalRequirementsSchema,
+  GroupWorkDecidedBySchema,
+  MemoryExcludedSubjectsSchema,
   PersonalitySchema,
   requiredTenantFields,
   RetentionDaysSchema,
@@ -31,6 +33,9 @@ export const TenantSchema = z.strictObject({
   approvalRequirements: ApprovalRequirementsSchema,
   applicationAnswerMinutes: AnswerMinutesSchema,
   team: TeamSchema,
+  /** Absent, as the next one, when Envoy did not say. */
+  groupWorkDecidedBy: GroupWorkDecidedBySchema.optional(),
+  memoryExcludedSubjects: MemoryExcludedSubjectsSchema.optional(),
   capabilities: TenantCapabilitiesSchema,
   createdAt: UtcInstantSchema,
 });
@@ -55,6 +60,8 @@ export const ReceivedTenantSchema = z.object({
   approvalRequirements: z.array(z.object({ action: z.string(), approver: ReceivedPersonReferenceSchema })),
   applicationAnswerMinutes: z.int(),
   team: z.array(ReceivedPersonSchema),
+  groupWorkDecidedBy: GroupWorkDecidedBySchema.or(UnknownValueSchema).optional(),
+  memoryExcludedSubjects: z.array(z.string()).optional(),
   /** The settings come as they are, with whatever a newer capability added. */
   capabilities: z.record(
     z.string(),

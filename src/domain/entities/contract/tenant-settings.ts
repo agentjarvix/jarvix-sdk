@@ -45,6 +45,12 @@ export const TeamSchema = z.array(PersonSchema).max(50).refine(hasDistinctPeople
 
 export const RetentionDaysSchema = z.int().positive();
 
+/** Who decides in work opened in a group, when nobody is named: only the member who asked, or any member. */
+export const GroupWorkDecidedBySchema = z.enum(["REQUESTER", "ANY_MEMBER"]);
+
+/** What Envoy never keeps in its memory, each one in plain words, such as "anything clinical". */
+export const MemoryExcludedSubjectsSchema = z.array(ShortTextSchema).max(20);
+
 export const TenantStatusSchema = z.enum(["ACTIVE", "INACTIVE"]);
 
 /** What every tenant has. */
@@ -69,6 +75,9 @@ export const TenantSettingsSchema = z.strictObject({
   applicationAnswerMinutes: AnswerMinutesSchema.default(30),
   /** Whom Envoy asks, in this order, when the application does not answer a question. */
   team: TeamSchema.optional(),
+  /** Whose word changes the objective or gives an OK there. */
+  groupWorkDecidedBy: GroupWorkDecidedBySchema.default("REQUESTER"),
+  memoryExcludedSubjects: MemoryExcludedSubjectsSchema.default([]),
   capabilities: TenantCapabilitiesSchema.optional(),
 });
 /** The settings as Envoy reads them, with the defaults filled in. */
@@ -79,7 +88,8 @@ export type TenantSettingsInput = z.input<typeof TenantSettingsSchema>;
 /**
  * Only what changes in a tenant. A field that is sent replaces its whole earlier value, except capabilities, which
  * changes by name: each capability sent replaces its own entry, and the others stay as they were. Null removes a
- * field: the tenant is then as if it had never been said, so applicationAnswerMinutes goes back to 30.
+ * field: the tenant is then as if it had never been said, so applicationAnswerMinutes goes back to 30. What the memory
+ * already kept stays when memoryExcludedSubjects changes.
  */
 export const ChangeTenantSettingsSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
@@ -91,6 +101,8 @@ export const ChangeTenantSettingsSchema = z.strictObject({
   approvalRequirements: ApprovalRequirementsSchema.nullable().optional(),
   applicationAnswerMinutes: AnswerMinutesSchema.nullable().optional(),
   team: TeamSchema.nullable().optional(),
+  groupWorkDecidedBy: GroupWorkDecidedBySchema.nullable().optional(),
+  memoryExcludedSubjects: MemoryExcludedSubjectsSchema.nullable().optional(),
   /** Turning one off is explicit, with enabled false. */
   capabilities: TenantCapabilitiesSchema.optional(),
 }).refine((change) => Object.keys(change).length > 1, "A change says what changes.");
