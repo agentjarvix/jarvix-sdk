@@ -6,6 +6,10 @@
   "sideEffects": false,
   "type": "module",
   "exports": {
+    "./access": {
+      "types": "./dist/infrastructure/access/index.d.ts",
+      "default": "./dist/infrastructure/access/index.js"
+    },
     "./i18n": {
       "types": "./dist/infrastructure/i18n/index.d.ts",
       "default": "./dist/infrastructure/i18n/index.js"
@@ -31,7 +35,8 @@
   "dependencies": {
     "@formatjs/intl-localematcher": "0.10.4",
     "@sentry/node": "11.29.0",
-    "intl-messageformat": "13.0.0"
+    "intl-messageformat": "13.0.0",
+    "jose": "6.3.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

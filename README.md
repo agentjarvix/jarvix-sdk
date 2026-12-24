@@ -5,6 +5,7 @@ would otherwise repeat. Tables, queries, rules, prompts and configuration stay w
 
 | Import | Content |
 |---|---|
+| `@jarvix/sdk/access` | Check of the accesses that an external OAuth provider issues to applications |
 | `@jarvix/sdk/i18n` | Locale resolution and message rendering, from the caller's catalogs |
 | `@jarvix/sdk/sentry` | Error reporting initialization |
 
