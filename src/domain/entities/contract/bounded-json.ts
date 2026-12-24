@@ -46,6 +46,27 @@ function refersOnlyToItself(schema: unknown): boolean
   return true;
 }
 
+/**
+ * Whether no text is matched against a pattern: one written by an application could take Envoy's process forever. A
+ * property may still be named `pattern` or `format`, because its value is then a schema and not a text.
+ */
+function hasNoPattern(schema: unknown): boolean
+{
+  const pending = [schema];
+  while (pending.length > 0)
+  {
+    const value = pending.pop();
+    if (typeof value !== "object" || value === null) continue;
+    for (const [key, nested] of Object.entries(value))
+    {
+      if (key === "patternProperties" || key === "propertyNames") return false;
+      if (typeof nested !== "string") pending.push(nested);
+      else if (key === "pattern" || (key === "format" && nested === "regex")) return false;
+    }
+  }
+  return true;
+}
+
 /** Settings of one capability. Envoy checks them against the capability's own manifest. */
 export const CapabilitySettingsSchema = z.record(z.string(), z.unknown())
   .refine(fitsDepth, { error: "The settings are nested too deeply.", abort: true })
@@ -57,4 +78,8 @@ export const ResultSchemaSchema = z.looseObject({ type: z.literal("object") })
   .refine(fitsDepth, { error: "The schema is nested too deeply.", abort: true })
   .refine(fitsBytes, { error: "The schema is too large.", abort: true })
   .refine(refersOnlyToItself, { error: "The schema refers to something outside itself.", abort: true })
+  .refine(hasNoPattern, {
+    error: "The schema cannot use pattern, patternProperties, propertyNames or the regex format.",
+    abort: true,
+  })
   .pipe(z.looseObject({ type: z.literal("object") }).catchall(z.json()));

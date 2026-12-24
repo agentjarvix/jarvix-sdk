@@ -4,6 +4,8 @@ import {
   type Action,
   AddGroupMemberSchema,
   AnswerQuestionSchema,
+  ApprovalSchema,
+  ApprovalStatusSchema,
   CancelRequestSchema,
   ChangeGroupParticipationSchema,
   ChangePersonProfileSchema,
@@ -27,6 +29,7 @@ import {
   OutboxEventPageSchema,
   OutboxEventSchema,
   PersonProfileSchema,
+  ReceivedApprovalSchema,
   ReceivedGroupDetailsSchema,
   ReceivedGroupPageSchema,
   type ReceivedOutboxEvent,
@@ -40,6 +43,7 @@ import {
   TenantSchema,
   TenantSettingsSchema,
 } from "../src/domain/entities/contract/index.ts";
+import { UnknownValueSchema } from "../src/domain/entities/contract/values.ts";
 import events from "./fixtures/contract-0.1.0/events.json" with { type: "json" };
 import inputs from "./fixtures/contract-0.1.0/inputs.json" with { type: "json" };
 import tenants from "./fixtures/contract-0.1.0/tenants.json" with { type: "json" };
@@ -69,6 +73,10 @@ const acceptedInputs: readonly [string, z.ZodType, unknown][] = [
   ["list events", ListOutboxEventsSchema, inputs.listOutboxEvents],
 ];
 
+/** How the version before WITHDRAWN reads an approval. */
+const PreviousApprovalSchema = ReceivedApprovalSchema.extend({
+  status: ApprovalStatusSchema.exclude(["WITHDRAWN"]).or(UnknownValueSchema),
+});
 const AnyObjectSchema = z.record(z.string(), z.unknown());
 type UnknownEvent = Extract<ReceivedOutboxEvent, Record<"event", "UNKNOWN">>;
 
@@ -427,6 +435,40 @@ describe("What an application sends", () =>
     expect(accepts(RequestSchema, withResult({ type: "array" }))).toBe(false);
   });
 
+  it("refuses a result schema that matches text against a pattern", () =>
+  {
+    const withResult = (keywords: object): unknown => ({
+      ...fact,
+      resultSchema: { type: "object", ...keywords },
+    });
+    const pattern = "^(a+)+$";
+    for (
+      const keywords of [
+        { properties: { price: { type: "string", pattern } } },
+        { properties: { price: { anyOf: [{ type: "null" }, { pattern }] } } },
+        { patternProperties: { [pattern]: { type: "string" } } },
+        { propertyNames: { maxLength: 10 } },
+        { properties: { price: { type: "string", format: "regex" } } },
+        { $defs: { price: { pattern } }, properties: { price: { $ref: "#/$defs/price" } } },
+      ]
+    )
+    {
+      expect(RequestSchema.safeParse(withResult(keywords)).error?.issues).toMatchObject([{
+        path: ["resultSchema"],
+        message: "The schema cannot use pattern, patternProperties, propertyNames or the regex format.",
+      }]);
+    }
+    for (
+      const keywords of [
+        { properties: { price: { type: "string", format: "date-time" } } },
+        { properties: { pattern: { type: "string" }, format: { type: "string" } } },
+      ]
+    )
+    {
+      expect(accepts(RequestSchema, withResult(keywords))).toBe(true);
+    }
+  });
+
   it("gives MCP a JSON Schema of every input", () =>
   {
     for (const [, schema] of acceptedInputs)
@@ -492,6 +534,26 @@ describe("What Envoy sends", () =>
     const again = JSON.stringify(read);
     expect(again).not.toContain("ADDED_LATER");
     expect(again.match(/"UNKNOWN"/gu)).toHaveLength(text.match(/"ADDED_LATER"/gu)?.length ?? 0);
+  });
+
+  it("tells of an OK taken back, which an application on the previous version reads as UNKNOWN", () =>
+  {
+    const approved = {
+      action: "book_visit",
+      description: "Book the visit for Monday at 10:00",
+      status: "APPROVED",
+      requestedAt: "2026-12-24T12:00:00Z",
+      decidedAt: "2026-12-24T12:05:00Z",
+      decidedBy: null,
+    };
+    const withdrawn = { ...approved, status: "WITHDRAWN", decidedAt: "2026-12-24T12:10:00Z" };
+    for (const approval of [approved, withdrawn])
+    {
+      expect(ApprovalSchema.parse(approval)).toEqual(approval);
+      expect(ReceivedApprovalSchema.parse(approval)).toEqual(approval);
+    }
+    expect(PreviousApprovalSchema.parse(approved)).toEqual(approved);
+    expect(PreviousApprovalSchema.parse(withdrawn)).toEqual({ ...withdrawn, status: "UNKNOWN" });
   });
 
   it("leaves an event of no work without work, request and order, all together", () =>

@@ -29,13 +29,15 @@ export const ReceivedParticipantSchema = z.object({
 });
 export type ReceivedParticipant = z.infer<typeof ReceivedParticipantSchema>;
 
-export const ApprovalStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED", "EXPIRED"]);
+/** WITHDRAWN: whoever gave the OK took it back before the action was done. */
+export const ApprovalStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED", "EXPIRED", "WITHDRAWN"]);
 
 const approvalFields = {
   /** The name of the action, and what exactly was approved. */
   action: z.string().min(1),
   description: z.string().min(1),
   requestedAt: UtcInstantSchema,
+  /** When it was last decided: for a withdrawn OK, when it was taken back. */
   decidedAt: UtcInstantSchema.nullable(),
 };
 
