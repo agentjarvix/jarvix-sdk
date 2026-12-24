@@ -56,7 +56,7 @@ export const ReceivedPersonSchema = z.union([
 ]);
 export type ReceivedPerson = z.infer<typeof ReceivedPersonSchema>;
 
-export function hasDistinctPeople(people: readonly Person[]): boolean
+export function hasDistinctPeople(people: readonly PersonReference[]): boolean
 {
   const identities = people.map((person) =>
     "personId" in person ? `envoy:${person.personId}` : `application:${person.externalPersonId}`
@@ -78,3 +78,20 @@ export type KnownPerson = z.infer<typeof KnownPersonSchema>;
 
 export const ReceivedKnownPersonSchema = z.object({ ...knownPersonFields, address: ReceivedAddressSchema });
 export type ReceivedKnownPerson = z.infer<typeof ReceivedKnownPersonSchema>;
+
+const personProfileFields = {
+  /** Envoy's own id. */
+  personId: z.uuidv7(),
+  /** Null when the application gave none. */
+  externalPersonId: z.string().nullable(),
+  name: z.string().nullable(),
+  /** Null when the tenant's applies. */
+  timeZone: z.string().nullable(),
+};
+
+/** What a person goes by and the time zone they use, as Envoy keeps them. */
+export const PersonProfileSchema = z.strictObject(personProfileFields);
+export type PersonProfile = z.infer<typeof PersonProfileSchema>;
+
+export const ReceivedPersonProfileSchema = z.object(personProfileFields);
+export type ReceivedPersonProfile = z.infer<typeof ReceivedPersonProfileSchema>;

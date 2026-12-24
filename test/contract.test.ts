@@ -2,14 +2,21 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import {
   type Action,
+  AddGroupMemberSchema,
   AnswerQuestionSchema,
   CancelRequestSchema,
+  ChangePersonProfileSchema,
   ChangeRequestSchema,
   ChangeTenantSettingsSchema,
   ConfirmObjectiveSchema,
+  CreateGroupSchema,
+  DeleteGroupSchema,
   ErasePersonSchema,
+  FindPersonSchema,
   FinishOrCancelWorkSchema,
+  GetGroupSchema,
   GetWorkSchema,
+  GroupDetailsSchema,
   GroupPageSchema,
   IdentifyPersonSchema,
   ListGroupsSchema,
@@ -18,11 +25,16 @@ import {
   OutboxEventNameSchema,
   OutboxEventPageSchema,
   OutboxEventSchema,
+  PersonProfileSchema,
+  ReceivedGroupDetailsSchema,
   ReceivedGroupPageSchema,
   type ReceivedOutboxEvent,
   ReceivedOutboxEventPageSchema,
   ReceivedOutboxEventSchema,
+  ReceivedPersonProfileSchema,
   ReceivedTenantSchema,
+  RemoveGroupMemberSchema,
+  RenameGroupSchema,
   RequestSchema,
   TenantSchema,
   TenantSettingsSchema,
@@ -108,6 +120,74 @@ describe("What an application sends", () =>
     expect(accepts(schema, { ...AnyObjectSchema.parse(input), misspelled: true })).toBe(
       false,
     );
+  });
+
+  it("changes the name of a person, their time zone or both, and nothing else", () =>
+  {
+    const person = { externalTenantId: "home", person: { externalPersonId: "ana" } };
+    const byEnvoysId = { ...person, person: { personId: "01900000-0000-7000-8000-000000000001" } };
+    for (const change of [{ name: "Ana" }, { timeZone: "Europe/Lisbon" }])
+    {
+      expect(ChangePersonProfileSchema.parse({ ...person, ...change })).toEqual({ ...person, ...change });
+      expect(accepts(ChangePersonProfileSchema, { ...byEnvoysId, ...change })).toBe(true);
+    }
+    expect(accepts(ChangePersonProfileSchema, person)).toBe(false);
+    expect(accepts(ChangePersonProfileSchema, { ...person, name: " " })).toBe(false);
+    expect(accepts(ChangePersonProfileSchema, { ...person, timeZone: "+03:00" })).toBe(false);
+    expect(accepts(ChangePersonProfileSchema, { ...person, name: "Ana", addresses: [] })).toBe(false);
+  });
+
+  it("names a group and people already known, and lists each person once", () =>
+  {
+    const group = { externalTenantId: "home", groupId: "01900000-0000-7000-8000-000000000002" };
+    const ana = { externalPersonId: "ana" };
+    const created = { externalTenantId: "home", name: "Family", members: [ana] };
+    expect(CreateGroupSchema.parse(created)).toEqual(created);
+    expect(accepts(CreateGroupSchema, { ...created, members: [] })).toBe(false);
+    expect(accepts(CreateGroupSchema, { ...created, members: [ana, ana] })).toBe(false);
+    expect(accepts(CreateGroupSchema, { ...created, members: [{ ...ana, name: "Ana" }] })).toBe(false);
+    expect(accepts(RenameGroupSchema, { ...group, name: "Family" })).toBe(true);
+    expect(accepts(RenameGroupSchema, group)).toBe(false);
+    for (const schema of [AddGroupMemberSchema, RemoveGroupMemberSchema])
+    {
+      expect(accepts(schema, { ...group, person: ana })).toBe(true);
+      expect(accepts(schema, group)).toBe(false);
+    }
+    for (const schema of [GetGroupSchema, DeleteGroupSchema])
+    {
+      expect(accepts(schema, group)).toBe(true);
+      expect(accepts(schema, { ...group, person: ana })).toBe(false);
+    }
+    expect(accepts(ListGroupsSchema, { externalTenantId: "home", person: ana })).toBe(true);
+    const address = { channel: "WHATSAPP", address: "+550000000001" };
+    expect(accepts(FindPersonSchema, { externalTenantId: "home", address })).toBe(true);
+  });
+
+  it("answers a group that an older application still reads after it grows", () =>
+  {
+    const member = {
+      personId: "01900000-0000-7000-8000-000000000001",
+      externalPersonId: "ana",
+      name: "Ana",
+      joinedAt: "2026-12-24T12:00:00.000Z",
+    };
+    const group = { groupId: "01900000-0000-7000-8000-000000000002", name: "Family", members: [member] };
+    expect(GroupDetailsSchema.parse(group)).toEqual(group);
+    expect(accepts(GroupDetailsSchema, withNewFields(group))).toBe(false);
+    expect(ReceivedGroupDetailsSchema.parse(withNewFields(group))).toEqual(group);
+  });
+
+  it("answers a profile that an older application still reads after it grows", () =>
+  {
+    const profile = {
+      personId: "01900000-0000-7000-8000-000000000001",
+      externalPersonId: null,
+      name: "Ana",
+      timeZone: null,
+    };
+    expect(PersonProfileSchema.parse(profile)).toEqual(profile);
+    expect(accepts(PersonProfileSchema, { ...profile, addedLater: true })).toBe(false);
+    expect(ReceivedPersonProfileSchema.parse({ ...profile, addedLater: true })).toEqual(profile);
   });
 
   it("fills in the defaults of a request, and an action that says nothing needs an OK", () =>

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { CursorSchema, LongTextSchema } from "./values.ts";
+import { CursorSchema, LongTextSchema, UtcInstantSchema } from "./values.ts";
 
-/** Envoy's own id of a group, taken from GroupPage and sent back as it came. */
+/** Envoy's own id of a group, taken from one of its answers and sent back as it came. */
 export const GroupIdSchema = z.string().min(1).max(200);
 
 /**
@@ -19,7 +19,7 @@ export type Group = z.infer<typeof GroupSchema>;
 export const ReceivedGroupSchema = z.object(groupFields);
 export type ReceivedGroup = z.infer<typeof ReceivedGroupSchema>;
 
-/** The answer to ListGroups: the groups that the tenant's number is in. A null cursor ends the list. */
+/** The answer to ListGroups. A null cursor ends the list. */
 export const GroupPageSchema = z.strictObject({
   groups: z.array(GroupSchema),
   next: CursorSchema.nullable(),
@@ -31,3 +31,25 @@ export const ReceivedGroupPageSchema = z.object({
   next: CursorSchema.nullable(),
 });
 export type ReceivedGroupPage = z.infer<typeof ReceivedGroupPageSchema>;
+
+const groupMemberFields = {
+  /** Envoy's own id. */
+  personId: z.uuidv7(),
+  /** Null when the application gave none. */
+  externalPersonId: z.string().nullable(),
+  name: z.string().nullable(),
+  joinedAt: UtcInstantSchema,
+};
+
+/** A group with its members, from the one who has been in it the longest to the newest. */
+export const GroupDetailsSchema = z.strictObject({
+  ...groupFields,
+  members: z.array(z.strictObject(groupMemberFields)),
+});
+export type GroupDetails = z.infer<typeof GroupDetailsSchema>;
+
+export const ReceivedGroupDetailsSchema = z.object({
+  ...groupFields,
+  members: z.array(z.object(groupMemberFields)),
+});
+export type ReceivedGroupDetails = z.infer<typeof ReceivedGroupDetailsSchema>;

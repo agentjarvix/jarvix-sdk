@@ -1,6 +1,14 @@
 import { z } from "zod";
-import { AddressesSchema, PersonReferenceSchema } from "./person.ts";
-import { CursorSchema, ExternalIdSchema, NameSchema, ShortTextSchema, TextSchema } from "./values.ts";
+import { GroupIdSchema } from "./group.ts";
+import { AddressesSchema, AddressSchema, hasDistinctPeople, PersonReferenceSchema } from "./person.ts";
+import {
+  CursorSchema,
+  ExternalIdSchema,
+  NameSchema,
+  ShortTextSchema,
+  TextSchema,
+  TimeZoneSchema,
+} from "./values.ts";
 
 /** The answer to a QUESTION_ASKED. When the application does not know, Envoy asks the tenant's team. */
 export const AnswerQuestionSchema = z.union([
@@ -25,9 +33,10 @@ export type ConfirmObjective = z.infer<typeof ConfirmObjectiveSchema>;
 export const GetWorkSchema = z.strictObject({ externalTenantId: ExternalIdSchema, workId: z.uuidv7() });
 export type GetWork = z.infer<typeof GetWorkSchema>;
 
-/** The groups that the tenant's number is in, for the application to choose from. */
+/** The groups that the tenant's number is in, for the application to choose from, or those that one person is in. */
 export const ListGroupsSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
+  person: PersonReferenceSchema.optional(),
   after: CursorSchema.optional(),
 });
 export type ListGroups = z.infer<typeof ListGroupsSchema>;
@@ -65,6 +74,63 @@ export const IdentifyPersonSchema = z.union([
   }),
 ]);
 export type IdentifyPerson = z.infer<typeof IdentifyPersonSchema>;
+
+const groupReferenceFields = { externalTenantId: ExternalIdSchema, groupId: GroupIdSchema };
+
+export const GetGroupSchema = z.strictObject(groupReferenceFields);
+export type GetGroup = z.infer<typeof GetGroupSchema>;
+
+/** A group of people that the application makes, with no group behind it in any channel. */
+export const CreateGroupSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  name: NameSchema,
+  /** People Envoy already knows. */
+  members: z.array(PersonReferenceSchema).min(1).max(50).refine(
+    hasDistinctPeople,
+    "A person is listed once.",
+  ),
+});
+export type CreateGroup = z.infer<typeof CreateGroupSchema>;
+
+export const RenameGroupSchema = z.strictObject({ ...groupReferenceFields, name: NameSchema });
+export type RenameGroup = z.infer<typeof RenameGroupSchema>;
+
+/** Adding someone who is already in the group changes nothing. */
+export const AddGroupMemberSchema = z.strictObject({
+  ...groupReferenceFields,
+  person: PersonReferenceSchema,
+});
+export type AddGroupMember = z.infer<typeof AddGroupMemberSchema>;
+
+/** Removing someone who is not in the group changes nothing. Who may do it is the application's rule. */
+export const RemoveGroupMemberSchema = z.strictObject({
+  ...groupReferenceFields,
+  person: PersonReferenceSchema,
+});
+export type RemoveGroupMember = z.infer<typeof RemoveGroupMemberSchema>;
+
+/**
+ * Erases the group with its conversation, files, memory and work, except the work that the application asked for,
+ * which goes on without the group.
+ */
+export const DeleteGroupSchema = z.strictObject(groupReferenceFields);
+export type DeleteGroup = z.infer<typeof DeleteGroupSchema>;
+
+/** Who has this address, among the people Envoy already knows. */
+export const FindPersonSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  address: AddressSchema,
+});
+export type FindPerson = z.infer<typeof FindPersonSchema>;
+
+/** What someone said about themselves: the name they go by, their own time zone, or both. */
+export const ChangePersonProfileSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  person: PersonReferenceSchema,
+  name: NameSchema.optional(),
+  timeZone: TimeZoneSchema.optional(),
+}).refine((change) => Object.keys(change).length > 2, "A change says what changes.");
+export type ChangePersonProfile = z.infer<typeof ChangePersonProfileSchema>;
 
 /** Everything about the person leaves the tenant, and a PERSON_ERASED tells when it is done. */
 export const ErasePersonSchema = z.strictObject({
