@@ -1,0 +1,45 @@
+import * as Sentry from "@sentry/node";
+
+export type SentryIntegration = ReturnType<typeof Sentry.getDefaultIntegrations>[number];
+export type SentryOptions = Parameters<typeof Sentry.init>[0];
+
+export interface SentryInitializationOptions
+{
+  readonly serverName: string;
+  readonly integrations: readonly SentryIntegration[];
+  /** Messages of expected outcomes that are not errors; Sentry drops events matching them. */
+  readonly ignoreErrors?: readonly (string | RegExp)[];
+  /** Whether the prompts and outputs of model calls, which hold conversation text, go to Sentry; `true` when absent. */
+  readonly sendConversationText?: boolean;
+}
+
+const productionEnvironment = "production";
+const productionTracesSampleRate = 0.1;
+
+/**
+ * Sentry is active only in production, read from the runtime image's `NODE_ENV`. A present `SENTRY_DSN`
+ * alone never enables it. The DSN comes from `SENTRY_DSN` and the release from `SENTRY_RELEASE`.
+ */
+export function sentryOptions(
+  options: SentryInitializationOptions,
+  environment: NodeJS.ProcessEnv = process.env,
+): SentryOptions
+{
+  const sendConversationText = options.sendConversationText ?? true;
+  const runtimeEnvironment = environment["NODE_ENV"] ?? "development";
+  return {
+    enabled: runtimeEnvironment === productionEnvironment,
+    environment: runtimeEnvironment,
+    serverName: options.serverName,
+    tracesSampleRate: productionTracesSampleRate,
+    dataCollection: { genAI: { inputs: sendConversationText, outputs: sendConversationText } },
+    integrations: [...options.integrations],
+    ...(options.ignoreErrors === undefined ? {} : { ignoreErrors: [...options.ignoreErrors] }),
+  };
+}
+
+/** Loaded through `node --import` before the runtime entry point so auto-instrumentation can hook modules. */
+export function initializeSentry(options: SentryInitializationOptions): void
+{
+  Sentry.init(sentryOptions(options));
+}
