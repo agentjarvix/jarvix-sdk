@@ -5,15 +5,8 @@ import { KnownPersonSchema, ReceivedKnownPersonSchema } from "./person.ts";
 import { CursorSchema, UsdSchema, UtcInstantSchema } from "./values.ts";
 import { ReceivedWorkSchema, WorkSchema } from "./work.ts";
 
-/**
- * The headers of a delivery, in the open Standard Webhooks format. The id is the event's, the same in every
- * attempt. The signature may list several, separated by spaces, while the application's secret is being changed.
- */
-export const outboxEventHeaders = {
-  id: "webhook-id",
-  timestamp: "webhook-timestamp",
-  signature: "webhook-signature",
-} as const;
+/** The headers of a delivery, the same of every signed notice. */
+export { webhookHeaders as outboxEventHeaders } from "../webhook/event-envelope.ts";
 
 const eventFields = {
   /** The same event may arrive twice, and its id tells it apart. */

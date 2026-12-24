@@ -11,6 +11,7 @@ would otherwise repeat. Tables, queries, rules, prompts and configuration stay w
 | `@jarvix/sdk/overture` | Reader of Overture's catalog and Parquet files. The project installs `hyparquet` |
 | `@jarvix/sdk/ownership` | One run at a time, held by a PostgreSQL session. The project installs `pg` |
 | `@jarvix/sdk/sentry` | Error reporting initialization |
+| `@jarvix/sdk/webhook` | Signed notices to an application: the common fields, the signature, the sending and when to try again |
 
 It needs Node 26.15.1 or later. `pnpm check` runs format, types, lint and tests, with PostgreSQL through
 Testcontainers; `pnpm pack` builds the package.
