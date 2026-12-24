@@ -26,6 +26,10 @@
       "types": "./dist/infrastructure/postgresql/with-postgresql-ownership.d.ts",
       "default": "./dist/infrastructure/postgresql/with-postgresql-ownership.js"
     },
+    "./region-boundary": {
+      "types": "./dist/infrastructure/region-boundary/region-boundary.d.ts",
+      "default": "./dist/infrastructure/region-boundary/region-boundary.js"
+    },
     "./sentry": {
       "types": "./dist/infrastructure/sentry/index.d.ts",
       "default": "./dist/infrastructure/sentry/index.js"
