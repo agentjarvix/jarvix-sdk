@@ -130,6 +130,7 @@ const approvalRequested = {
   ...participantChanged,
   event: "APPROVAL_REQUESTED",
   payload: {
+    forWhom: { groupId: "group-on-duty" },
     approval: {
       approvalId: "0199a000-0000-7000-8000-000000000080",
       action: "accept_quote",
@@ -679,13 +680,17 @@ describe("What Envoy sends", () =>
   it("tells that an OK waits, for one person or for the application to say who", () =>
   {
     const { approval } = approvalRequested.payload;
-    const withApproval = (value: object): unknown => ({ ...approvalRequested, payload: { approval: value } });
+    const withApproval = (value: object): unknown => ({
+      ...approvalRequested,
+      payload: { ...approvalRequested.payload, approval: value },
+    });
     for (const waitingFor of [approval.waitingFor, null])
     {
       const event = withApproval({ ...approval, waitingFor });
       expect(OutboxEventSchema.parse(event)).toEqual(event);
       expect(ReceivedOutboxEventSchema.parse(event)).toEqual(event);
     }
+    expect(accepts(OutboxEventSchema, { ...approvalRequested, payload: { approval } })).toBe(false);
     const newer = withNewFields(approvalRequested);
     expect(accepts(OutboxEventSchema, newer)).toBe(false);
     expect(ReceivedOutboxEventSchema.parse(newer)).toEqual(approvalRequested);

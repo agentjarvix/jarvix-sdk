@@ -133,7 +133,10 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
     ...workEventFields,
     event: z.literal("APPROVAL_REQUESTED"),
     /** Sent when an OK starts to wait, and again when whom it waits for changes. */
-    payload: z.strictObject({ approval: ApprovalSchema.required(requestedApprovalFields) }),
+    payload: z.strictObject({
+      forWhom: ForWhomSchema,
+      approval: ApprovalSchema.required(requestedApprovalFields),
+    }),
   }),
   z.strictObject({
     ...workEventFields,
@@ -234,7 +237,10 @@ export const ReceivedOutboxEventSchema = z.union([
     z.object({
       ...workEventFields,
       event: z.literal("APPROVAL_REQUESTED"),
-      payload: z.object({ approval: ReceivedApprovalSchema.required(requestedApprovalFields) }),
+      payload: z.object({
+        forWhom: ReceivedForWhomSchema,
+        approval: ReceivedApprovalSchema.required(requestedApprovalFields),
+      }),
     }),
     z.object({
       ...workEventFields,
