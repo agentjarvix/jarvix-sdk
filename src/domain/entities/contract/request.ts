@@ -33,6 +33,24 @@ export type RequestFile = z.infer<typeof RequestFileSchema>;
 export const UrgencySchema = z.enum(["LOW", "NORMAL", "HIGH", "EMERGENCY"]);
 export type Urgency = z.infer<typeof UrgencySchema>;
 
+interface TimedRequest
+{
+  readonly urgency?: Urgency | undefined;
+  readonly validOutsideHours?: boolean | undefined;
+}
+
+/** Only an urgent request lets Envoy write first outside the tenant's hours. */
+function respectsHours(request: TimedRequest): boolean
+{
+  return request.validOutsideHours !== true || request.urgency === undefined
+    || request.urgency === "HIGH" || request.urgency === "EMERGENCY";
+}
+
+const outsideHoursError = {
+  path: ["validOutsideHours"],
+  error: "Only a request of HIGH or EMERGENCY urgency is valid outside the hours.",
+};
+
 const PeopleSchema = z.array(PersonSchema).max(100).refine(hasDistinctPeople, "A person is listed once.");
 const GroupsSchema = z.array(RequestGroupSchema).max(20).refine(
   (groups) => new Set(groups.map((group) => group.groupId)).size === groups.length,
@@ -64,7 +82,7 @@ const requestFields = {
   deadline: InstantSchema.optional(),
   /** Without it, the tenant's applies. */
   applicationAnswerMinutes: AnswerMinutesSchema.optional(),
-  /** Whether an urgent request lets Envoy write first outside the tenant's hours. */
+  /** Whether Envoy may write first outside the tenant's hours; only with HIGH or EMERGENCY. */
   validOutsideHours: z.boolean().default(false),
   /** Whether the application confirms that the objective is finished; otherwise Envoy's conclusion stands. */
   needsApplicationConfirmation: z.boolean().default(false),
@@ -78,13 +96,16 @@ export const RequestSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("OBJECTIVE"), goal: TextSchema, ...requestFields }),
   z.strictObject({ kind: z.literal("CONVERSATION"), goal: TextSchema, ...requestFields }),
   z.strictObject({ kind: z.literal("FACT"), fact: TextSchema, ...requestFields }),
-]);
+]).refine(respectsHours, outsideHoursError);
 /** A request as Envoy reads it, with the defaults filled in. */
 export type Request = z.infer<typeof RequestSchema>;
 /** A request as an application writes it. */
 export type RequestInput = z.input<typeof RequestSchema>;
 
-/** Only what changes in a request in progress. A list replaces the earlier one, and null removes the field. */
+/**
+ * Only what changes in a request in progress. A list replaces the earlier one, and null removes the field. The
+ * request that results follows the rules of Request, such as the urgency of what is valid outside the hours.
+ */
 export const ChangeRequestSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
   externalRequestId: ExternalIdSchema,
@@ -107,7 +128,7 @@ export const ChangeRequestSchema = z.strictObject({
   .refine((change) => change.goal === undefined || change.fact === undefined, {
     path: ["fact"],
     error: "A request has a goal or a fact.",
-  });
+  }).refine(respectsHours, outsideHoursError);
 export type ChangeRequest = z.infer<typeof ChangeRequestSchema>;
 export type ChangeRequestInput = z.input<typeof ChangeRequestSchema>;
 

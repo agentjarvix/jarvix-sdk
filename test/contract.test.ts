@@ -165,6 +165,27 @@ describe("What an application sends", () =>
     expect(RequestSchema.parse(fact).applicationAnswerMinutes).toBeUndefined();
   });
 
+  it.each([
+    [undefined, false],
+    ["LOW", false],
+    ["NORMAL", false],
+    ["HIGH", true],
+    ["EMERGENCY", true],
+  ])("with urgency %s, is valid outside the hours: %s", (urgency, accepted) =>
+  {
+    expect(accepts(RequestSchema, { ...fact, urgency, validOutsideHours: true })).toBe(accepted);
+    expect(accepts(RequestSchema, { ...fact, urgency, validOutsideHours: false })).toBe(true);
+  });
+
+  it("does not change a request to be valid outside the hours without urgency", () =>
+  {
+    const change = { ...inputs.changeRequest, validOutsideHours: true };
+    expect(accepts(ChangeRequestSchema, { ...change, urgency: "HIGH" })).toBe(true);
+    expect(accepts(ChangeRequestSchema, { ...change, urgency: "NORMAL" })).toBe(false);
+    // Without an urgency here, the one of the request decides, and only Envoy knows it.
+    expect(accepts(ChangeRequestSchema, { ...change, urgency: undefined })).toBe(true);
+  });
+
   it("needs the offset of an instant", () =>
   {
     expect(accepts(RequestSchema, { ...fact, deadline: "2026-12-24T15:00:00Z" })).toBe(true);
