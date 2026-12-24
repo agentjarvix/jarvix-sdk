@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GroupIdSchema } from "./group.ts";
+import { GroupIdSchema, GroupParticipationSchema } from "./group.ts";
 import { AddressesSchema, AddressSchema, hasDistinctPeople, PersonReferenceSchema } from "./person.ts";
 import {
   CursorSchema,
@@ -94,6 +94,16 @@ export type CreateGroup = z.infer<typeof CreateGroupSchema>;
 
 export const RenameGroupSchema = z.strictObject({ ...groupReferenceFields, name: NameSchema });
 export type RenameGroup = z.infer<typeof RenameGroupSchema>;
+
+/**
+ * Changes how Envoy takes part in a group of WhatsApp that the tenant's number is in. Who may do it is the
+ * application's rule. A group of a person's own number is refused: only that person changes it, in their chat.
+ */
+export const ChangeGroupParticipationSchema = z.strictObject({
+  ...groupReferenceFields,
+  participation: GroupParticipationSchema,
+});
+export type ChangeGroupParticipation = z.infer<typeof ChangeGroupParticipationSchema>;
 
 /** Adding someone who is already in the group changes nothing. */
 export const AddGroupMemberSchema = z.strictObject({

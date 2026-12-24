@@ -5,6 +5,7 @@ import {
   AddGroupMemberSchema,
   AnswerQuestionSchema,
   CancelRequestSchema,
+  ChangeGroupParticipationSchema,
   ChangePersonProfileSchema,
   ChangeRequestSchema,
   ChangeTenantSettingsSchema,
@@ -148,6 +149,14 @@ describe("What an application sends", () =>
     expect(accepts(CreateGroupSchema, { ...created, members: [{ ...ana, name: "Ana" }] })).toBe(false);
     expect(accepts(RenameGroupSchema, { ...group, name: "Family" })).toBe(true);
     expect(accepts(RenameGroupSchema, group)).toBe(false);
+    for (const participation of ["BLOCKED", "OBSERVE", "PARTICIPATE"])
+    {
+      expect(accepts(ChangeGroupParticipationSchema, { ...group, participation })).toBe(true);
+    }
+    for (const change of [{}, { participation: "SILENT" }, { participation: null }])
+    {
+      expect(accepts(ChangeGroupParticipationSchema, { ...group, ...change })).toBe(false);
+    }
     for (const schema of [AddGroupMemberSchema, RemoveGroupMemberSchema])
     {
       expect(accepts(schema, { ...group, person: ana })).toBe(true);

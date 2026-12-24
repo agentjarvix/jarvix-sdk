@@ -11,6 +11,13 @@ export const GroupIdSchema = z.string().min(1).max(200);
 export const RequestGroupSchema = z.strictObject({ groupId: GroupIdSchema, text: LongTextSchema });
 export type RequestGroup = z.infer<typeof RequestGroupSchema>;
 
+/**
+ * How Envoy takes part in a group of WhatsApp. In BLOCKED, it does not follow the group. In OBSERVE, it follows and
+ * never writes there. In PARTICIPATE, it answers there.
+ */
+export const GroupParticipationSchema = z.enum(["BLOCKED", "OBSERVE", "PARTICIPATE"]);
+export type GroupParticipation = z.infer<typeof GroupParticipationSchema>;
+
 const groupFields = { groupId: GroupIdSchema, name: z.string() };
 
 export const GroupSchema = z.strictObject(groupFields);
