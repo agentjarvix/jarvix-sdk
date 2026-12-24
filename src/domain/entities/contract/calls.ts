@@ -126,6 +126,17 @@ export type RemoveGroupMember = z.infer<typeof RemoveGroupMemberSchema>;
 export const DeleteGroupSchema = z.strictObject(groupReferenceFields);
 export type DeleteGroup = z.infer<typeof DeleteGroupSchema>;
 
+/**
+ * Hands back to Envoy the conversation with a person, or of a group of WhatsApp, that the tenant's team took over by
+ * writing in it by hand, from the tenant's number. Envoy answers there again from the next message on. Returning one
+ * that the team does not have changes nothing.
+ */
+export const ReturnConversationSchema = z.union([
+  z.strictObject({ externalTenantId: ExternalIdSchema, person: PersonReferenceSchema }),
+  z.strictObject(groupReferenceFields),
+]);
+export type ReturnConversation = z.infer<typeof ReturnConversationSchema>;
+
 /** Who has this address, among the people Envoy already knows. */
 export const FindPersonSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,

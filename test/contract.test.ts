@@ -37,6 +37,7 @@ import {
   RemoveGroupMemberSchema,
   RenameGroupSchema,
   RequestSchema,
+  ReturnConversationSchema,
   TenantSchema,
   TenantSettingsSchema,
 } from "../src/domain/entities/contract/index.ts";
@@ -167,6 +168,10 @@ describe("What an application sends", () =>
       expect(accepts(schema, group)).toBe(true);
       expect(accepts(schema, { ...group, person: ana })).toBe(false);
     }
+    expect(accepts(ReturnConversationSchema, group)).toBe(true);
+    expect(accepts(ReturnConversationSchema, { externalTenantId: "home", person: ana })).toBe(true);
+    expect(accepts(ReturnConversationSchema, { ...group, person: ana })).toBe(false);
+    expect(accepts(ReturnConversationSchema, { externalTenantId: "home" })).toBe(false);
     expect(accepts(ListGroupsSchema, { externalTenantId: "home", person: ana })).toBe(true);
     const address = { channel: "WHATSAPP", address: "+550000000001" };
     expect(accepts(FindPersonSchema, { externalTenantId: "home", address })).toBe(true);
