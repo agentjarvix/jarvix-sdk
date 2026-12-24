@@ -90,4 +90,35 @@ describe("For whom a call to a service is made", () =>
         .toThrow(invalid);
     },
   );
+
+  it("reads the person's time zone, and refuses one that does not exist", () =>
+  {
+    expect(read({ ...names, "x-envoy-time-zone": "America/Sao_Paulo" }).timeZone).toBe("America/Sao_Paulo");
+    for (const timeZone of ["America/Nowhere", "-03:00", ""])
+    {
+      expect(() => read({ ...names, "x-envoy-time-zone": timeZone }))
+        .toThrow(new CallerHeaderInvalid("x-envoy-time-zone"));
+    }
+  });
+
+  it.each(
+    [["x-envoy-person-groups", "personGroupIds"], ["x-envoy-group-members", "groupMemberIds"]] as const,
+  )("reads up to 256 ids from %s, and refuses more, an empty or a broken one", (name, field) =>
+  {
+    const readList = (value: string) =>
+      readServiceCaller(
+        new Headers({ "x-envoy-application": "app-hospital", "x-envoy-tenant": "home", [name]: value }),
+        envoy,
+      )[field];
+    const ids = ["ana, of the 2nd floor", "joão"];
+    expect(readList(ids.map(encodeURIComponent).join(","))).toEqual(ids);
+    expect(readList(ids.map(encodeURIComponent).join(", "))).toEqual(ids);
+    expect(readList("")).toEqual([]);
+    const many = Array.from({ length: 257 }, (_, index) => `id-${String(index)}`);
+    expect(readList(many.slice(1).join(","))).toEqual(many.slice(1));
+    for (const invalid of [many.join(","), "ana,,bruno", "ana,", "ana,%E0%A4%A", "a".repeat(201)])
+    {
+      expect(() => readList(invalid)).toThrow(new CallerHeaderInvalid(name));
+    }
+  });
 });
