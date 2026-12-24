@@ -14,6 +14,7 @@ const manifest = {
 };
 const instructions = {
   conversation: { text: "Answer in few words.", runs: ["CONVERSATION"] },
+  notes: { text: "Note what is missing at home.", runs: ["CAPTURE"] },
   always: { text: "Call people by their first name." },
 };
 

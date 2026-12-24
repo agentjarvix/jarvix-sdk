@@ -30,15 +30,18 @@ export const ApplicationCapabilityManifestSchema = z.strictObject({
 });
 export type ApplicationCapabilityManifest = z.infer<typeof ApplicationCapabilityManifestSchema>;
 
-/** What the agent is doing: answering a conversation, working on a request, or writing a message of its own. */
-export const InstructionRunSchema = z.enum(["CONVERSATION", "WORK", "COMPOSITION"]);
+/**
+ * What the agent is doing: answering a conversation, working on a request, writing a message of its own, or taking
+ * note of something in a group, in silence.
+ */
+export const InstructionRunSchema = z.enum(["CONVERSATION", "WORK", "COMPOSITION", "CAPTURE"]);
 export type InstructionRun = z.infer<typeof InstructionRunSchema>;
 
 export const CapabilityInstructionSchema = z.strictObject({
   /** The text of `skills/<name>/SKILL.md`. It goes to the agent as it is. */
   text: z.string().regex(/\S/u),
   /** The runs that receive it; all of them when absent. */
-  runs: z.array(InstructionRunSchema).min(1).max(3).optional(),
+  runs: z.array(InstructionRunSchema).min(1).max(4).optional(),
 });
 export type CapabilityInstruction = z.infer<typeof CapabilityInstructionSchema>;
 
