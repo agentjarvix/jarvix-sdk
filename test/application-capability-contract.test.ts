@@ -18,6 +18,12 @@ const instructions = {
   always: { text: "Call people by their first name." },
 };
 
+/** Without runs, an instruction is for every one but the silent capture. */
+const stored = {
+  ...instructions,
+  always: { ...instructions.always, runs: ["CONVERSATION", "WORK", "COMPOSITION"] },
+};
+
 function withExtension(change: object): object
 {
   return {
@@ -28,12 +34,20 @@ function withExtension(change: object): object
 
 describe("an application's own capability", () =>
 {
-  it("is a manifest and its instructions, each for the runs it names or for all", () =>
+  it("is a manifest and its instructions, each for the runs it names", () =>
   {
     expect(PutApplicationCapabilitySchema.parse({ manifest, instructions })).toEqual({
       manifest,
-      instructions,
+      instructions: stored,
     });
+  });
+
+  it("never sends to the silent capture an instruction that does not name it", () =>
+  {
+    const parsed = PutApplicationCapabilitySchema.parse({ manifest, instructions });
+    const captured = Object.entries(parsed.instructions)
+      .filter(([, { runs }]) => runs.includes("CAPTURE")).map(([name]) => name);
+    expect(captured).toEqual(["notes"]);
   });
 
   it.each([
@@ -71,7 +85,7 @@ describe("an application's own capability", () =>
 
   it("is read by an application whose SDK is older than Envoy", () =>
   {
-    const answer = { manifest, instructions, createdAt: "2026-12-24T00:00:00Z" };
+    const answer = { manifest, instructions: stored, createdAt: "2026-12-24T00:00:00Z" };
     expect(ApplicationCapabilitySchema.parse(answer)).toEqual(answer);
     const newer = {
       ...withExtension({ wakes: [{ on: "MESSAGE", scope: "CHANNEL" }], added: true }),

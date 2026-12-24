@@ -40,8 +40,8 @@ export type InstructionRun = z.infer<typeof InstructionRunSchema>;
 export const CapabilityInstructionSchema = z.strictObject({
   /** The text of `skills/<name>/SKILL.md`. It goes to the agent as it is. */
   text: z.string().regex(/\S/u),
-  /** The runs that receive it; all of them when absent. */
-  runs: z.array(InstructionRunSchema).min(1).max(4).optional(),
+  /** The runs that receive it. When absent, every one but CAPTURE, which only gets what was written for it. */
+  runs: z.array(InstructionRunSchema).min(1).max(4).default(["CONVERSATION", "WORK", "COMPOSITION"]),
 });
 export type CapabilityInstruction = z.infer<typeof CapabilityInstructionSchema>;
 
@@ -63,7 +63,8 @@ export const PutApplicationCapabilitySchema = z.strictObject({
   manifest: ApplicationCapabilityManifestSchema,
   instructions: CapabilityInstructionsSchema,
 });
-export type PutApplicationCapability = z.infer<typeof PutApplicationCapabilitySchema>;
+export type PutApplicationCapability = z.output<typeof PutApplicationCapabilitySchema>;
+export type PutApplicationCapabilityInput = z.input<typeof PutApplicationCapabilitySchema>;
 
 /** The capability as Envoy answers it. */
 export const ApplicationCapabilitySchema = z.strictObject({
