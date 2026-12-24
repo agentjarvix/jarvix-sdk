@@ -14,6 +14,14 @@
       "types": "./dist/infrastructure/i18n/index.d.ts",
       "default": "./dist/infrastructure/i18n/index.js"
     },
+    "./overture": {
+      "types": "./dist/infrastructure/overture/index.d.ts",
+      "default": "./dist/infrastructure/overture/index.js"
+    },
+    "./ownership": {
+      "types": "./dist/infrastructure/postgresql/with-postgresql-ownership.d.ts",
+      "default": "./dist/infrastructure/postgresql/with-postgresql-ownership.js"
+    },
     "./sentry": {
       "types": "./dist/infrastructure/sentry/index.d.ts",
       "default": "./dist/infrastructure/sentry/index.js"
@@ -41,14 +49,35 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
     "dprint": "0.67.2",
     "eslint": "10.17.0",
     "eslint-import-resolver-typescript": "4.4.6",
     "eslint-plugin-import-x": "4.20.4",
     "globals": "17.15.1",
+    "hyparquet": "1.35.3",
+    "hyparquet-writer": "0.18.12",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
     "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "@types/pg": "^8.23.1",
+    "hyparquet": "^1.33.1",
+    "pg": "^8.23.1"
+  },
+  "peerDependenciesMeta": {
+    "@types/pg": {
+      "optional": true
+    },
+    "hyparquet": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    }
   },
   "packageManager": "pnpm@12.30.1",
   "engines": {
