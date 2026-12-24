@@ -5,6 +5,7 @@
  * is Envoy's, and the one that starts with Received is the application's, which accepts what a newer Envoy added.
  * The contract only grows, and a new field is always optional.
  */
+export * from "./application-capability.ts";
 export { CapabilitySettingsSchema, ResultSchemaSchema } from "./bounded-json.ts";
 export * from "./calls.ts";
 export * from "./capability-settings.ts";
