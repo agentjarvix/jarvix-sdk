@@ -48,6 +48,15 @@ export const RetentionDaysSchema = z.int().positive();
 /** Who decides in work opened in a group, when nobody is named: only the member who asked, or any member. */
 export const GroupWorkDecidedBySchema = z.enum(["REQUESTER", "ANY_MEMBER"]);
 
+/**
+ * When Envoy speaks in a group without being called: about the work in progress there, or whenever it is certain that
+ * it helps.
+ */
+export const GroupSpeaksBySelfSchema = z.enum(["WORK_IN_PROGRESS", "CAN_HELP"]);
+
+export const GroupSpeaksBySelfListSchema = z.array(GroupSpeaksBySelfSchema).max(2)
+  .refine((reasons) => new Set(reasons).size === reasons.length, "Each reason is listed once.");
+
 /** What Envoy never keeps in its memory, each one in plain words, such as "anything clinical". */
 export const MemoryExcludedSubjectsSchema = z.array(ShortTextSchema).max(20);
 
@@ -79,11 +88,19 @@ export const TenantSettingsSchema = z.strictObject({
   applicationAnswerMinutes: AnswerMinutesSchema.default(30),
   /** Whom Envoy asks, in this order, when the application does not answer a question. */
   team: TeamSchema.optional(),
+  /** Whether Envoy takes part in groups. While it is off, every group is as if it were blocked. */
+  groupsEnabled: z.boolean().default(false),
+  /** Being called always gets an answer; an empty list is only that. */
+  groupSpeaksBySelf: GroupSpeaksBySelfListSchema.default(["WORK_IN_PROGRESS"]),
   /** Whose word changes the objective or gives an OK there. */
   groupWorkDecidedBy: GroupWorkDecidedBySchema.default("REQUESTER"),
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema.default([]),
   /** Envoy tells a service so with `x-envoy-tenant-access`, only in a private conversation with one of them. */
   tenantDataPeople: TenantDataPeopleSchema.default([]),
+  /** Whether Envoy asks for the OKs. While it is off, an action that needs one waits, and is never done without it. */
+  approvalEnabled: z.boolean().default(true),
+  /** Whether it answers someone who writes without being part of any work in progress. */
+  answersStrangers: z.boolean().default(false),
   capabilities: TenantCapabilitiesSchema.optional(),
 });
 /** The settings as Envoy reads them, with the defaults filled in. */
@@ -107,9 +124,13 @@ export const ChangeTenantSettingsSchema = z.strictObject({
   approvalRequirements: ApprovalRequirementsSchema.nullable().optional(),
   applicationAnswerMinutes: AnswerMinutesSchema.nullable().optional(),
   team: TeamSchema.nullable().optional(),
+  groupsEnabled: z.boolean().nullable().optional(),
+  groupSpeaksBySelf: GroupSpeaksBySelfListSchema.nullable().optional(),
   groupWorkDecidedBy: GroupWorkDecidedBySchema.nullable().optional(),
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema.nullable().optional(),
   tenantDataPeople: TenantDataPeopleSchema.nullable().optional(),
+  approvalEnabled: z.boolean().nullable().optional(),
+  answersStrangers: z.boolean().nullable().optional(),
   /** Turning one off is explicit, with enabled false. */
   capabilities: TenantCapabilitiesSchema.optional(),
 }).refine((change) => Object.keys(change).length > 1, "A change says what changes.");

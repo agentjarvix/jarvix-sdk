@@ -325,6 +325,10 @@ describe("What an application sends", () =>
     ["groupWorkDecidedBy", true],
     ["memoryExcludedSubjects", true],
     ["tenantDataPeople", true],
+    ["groupsEnabled", true],
+    ["groupSpeaksBySelf", true],
+    ["approvalEnabled", true],
+    ["answersStrangers", true],
     ["capabilities", false],
     ["name", false],
     ["contactHours", false],
@@ -438,6 +442,53 @@ describe("What an application sends", () =>
   {
     expect(TenantSchema.parse(tenants.tenant).tenantDataPeople).toBeUndefined();
     expect(ReceivedTenantSchema.parse(tenants.tenant).tenantDataPeople).toBeUndefined();
+  });
+
+  it("takes part in groups and answers strangers only when told to, and asks for OKs unless told not to", () =>
+  {
+    const defaults = {
+      groupsEnabled: false,
+      groupSpeaksBySelf: ["WORK_IN_PROGRESS"],
+      approvalEnabled: true,
+      answersStrangers: false,
+    };
+    const onlyCalled = {
+      groupsEnabled: true,
+      groupSpeaksBySelf: [],
+      approvalEnabled: false,
+      answersStrangers: true,
+    };
+    const everyReason = { ...onlyCalled, groupSpeaksBySelf: ["WORK_IN_PROGRESS", "CAN_HELP"] };
+    expect(TenantSettingsSchema.parse(inputs.tenantSettings)).toMatchObject(defaults);
+    for (const said of [onlyCalled, everyReason])
+    {
+      const change = { externalTenantId: "hospital-1", ...said };
+      const tenant = { ...tenants.tenant, ...said };
+      expect(TenantSettingsSchema.parse({ ...inputs.tenantSettings, ...said })).toMatchObject(said);
+      expect(ChangeTenantSettingsSchema.parse(change)).toEqual(change);
+      expect(TenantSchema.parse(tenant)).toEqual(tenant);
+      expect(ReceivedTenantSchema.parse(tenant)).toEqual(tenant);
+    }
+    for (const groupSpeaksBySelf of [["CAN_HELP", "CAN_HELP"], ["CALLED"]])
+    {
+      expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, groupSpeaksBySelf })).toBe(false);
+      expect(accepts(ChangeTenantSettingsSchema, { externalTenantId: "hospital-1", groupSpeaksBySelf }))
+        .toBe(false);
+    }
+    const later = { ...tenants.tenant, groupSpeaksBySelf: ["ADDED_LATER"] };
+    expect(ReceivedTenantSchema.parse(later).groupSpeaksBySelf).toEqual(["UNKNOWN"]);
+  });
+
+  it("reads a tenant of the previous version, on both sides, without the settings of groups, OKs and strangers", () =>
+  {
+    for (const schema of [TenantSchema, ReceivedTenantSchema])
+    {
+      const tenant = schema.parse(tenants.tenant);
+      expect(tenant.groupsEnabled).toBeUndefined();
+      expect(tenant.groupSpeaksBySelf).toBeUndefined();
+      expect(tenant.approvalEnabled).toBeUndefined();
+      expect(tenant.answersStrangers).toBeUndefined();
+    }
   });
 
   it("gives the application 30 minutes to answer, unless the tenant or the request says otherwise", () =>

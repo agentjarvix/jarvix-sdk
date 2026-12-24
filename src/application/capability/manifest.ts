@@ -73,12 +73,12 @@ export const EnvoyExtensionSchema = z.strictObject({
   wakes: z.array(CapabilityWakeSchema).max(10).readonly().default([]),
   /** Capabilities turned on with this one; none of them can be turned off while this one is on. */
   requires: z.array(NameSchema).max(20).readonly().default([]),
-  /** The model aliases it uses, such as decision; the application fills each one. */
   /**
    * The runs that receive each `skills/<name>/SKILL.md`, by its name. One not named here goes to every run but
    * CAPTURE, as an application's does.
    */
   runs: z.record(NameSchema, z.array(RunSchema).min(1).readonly()).readonly().default({}),
+  /** The model aliases it uses, such as decision; the application fills each one. */
   modelAliases: z.array(NameSchema).max(10).readonly().default([]),
   access: z.array(CapabilityAccessSchema).max(20).readonly().default([]),
   costs: z.array(CapabilityCostSchema).max(10).readonly().default([]),

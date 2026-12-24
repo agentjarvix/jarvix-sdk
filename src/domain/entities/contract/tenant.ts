@@ -3,6 +3,8 @@ import { TenantCapabilitiesSchema } from "./capability-settings.ts";
 import { ReceivedPersonReferenceSchema, ReceivedPersonSchema } from "./person.ts";
 import {
   ApprovalRequirementsSchema,
+  GroupSpeaksBySelfListSchema,
+  GroupSpeaksBySelfSchema,
   GroupWorkDecidedBySchema,
   MemoryExcludedSubjectsSchema,
   PersonalitySchema,
@@ -34,10 +36,14 @@ export const TenantSchema = z.strictObject({
   approvalRequirements: ApprovalRequirementsSchema,
   applicationAnswerMinutes: AnswerMinutesSchema,
   team: TeamSchema,
-  /** Absent, as the next two, when Envoy did not say. */
+  /** Absent, as the ones down to answersStrangers, when Envoy did not say. */
+  groupsEnabled: z.boolean().optional(),
+  groupSpeaksBySelf: GroupSpeaksBySelfListSchema.optional(),
   groupWorkDecidedBy: GroupWorkDecidedBySchema.optional(),
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema.optional(),
   tenantDataPeople: TenantDataPeopleSchema.optional(),
+  approvalEnabled: z.boolean().optional(),
+  answersStrangers: z.boolean().optional(),
   capabilities: TenantCapabilitiesSchema,
   createdAt: UtcInstantSchema,
 });
@@ -62,9 +68,13 @@ export const ReceivedTenantSchema = z.object({
   approvalRequirements: z.array(z.object({ action: z.string(), approver: ReceivedPersonReferenceSchema })),
   applicationAnswerMinutes: z.int(),
   team: z.array(ReceivedPersonSchema),
+  groupsEnabled: z.boolean().optional(),
+  groupSpeaksBySelf: z.array(GroupSpeaksBySelfSchema.or(UnknownValueSchema)).optional(),
   groupWorkDecidedBy: GroupWorkDecidedBySchema.or(UnknownValueSchema).optional(),
   memoryExcludedSubjects: z.array(z.string()).optional(),
   tenantDataPeople: z.array(ReceivedPersonReferenceSchema).optional(),
+  approvalEnabled: z.boolean().optional(),
+  answersStrangers: z.boolean().optional(),
   /** The settings come as they are, with whatever a newer capability added. */
   capabilities: z.record(
     z.string(),
