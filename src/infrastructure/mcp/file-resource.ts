@@ -1,4 +1,5 @@
 import { BlobResourceContentsSchema, type EmbeddedResource } from "@modelcontextprotocol/sdk/types.js";
+import { maximumMcpFileBytes } from "../../domain/entities/mcp/mcp-file.ts";
 import { FileResourceInvalid } from "../../domain/exceptions/mcp/file-resource-invalid.ts";
 
 /** A file that a tool returned. */
@@ -38,9 +39,19 @@ function nameIn(uri: string): string
   }
 }
 
+/** Whether the content is above the limit. It reads only the length, so nothing is decoded. */
+function isTooLarge(resource: unknown): boolean
+{
+  return typeof resource === "object" && resource !== null && "blob" in resource
+    && typeof resource.blob === "string"
+    && Buffer.byteLength(resource.blob, "base64") > maximumMcpFileBytes;
+}
+
 /** Reads the file back from the `resource` of an embedded resource. Throws `FileResourceInvalid`. */
 export function fileFromResource(resource: unknown): ReturnedFile
 {
+  // Before the schema, which decodes the whole content to check it.
+  if (isTooLarge(resource)) throw new FileResourceInvalid("it is larger than the limit");
   const read = BlobResourceContentsSchema.safeParse(resource);
   if (!read.success) throw new FileResourceInvalid("it has no content in base64");
   const { uri, mimeType, blob } = read.data;

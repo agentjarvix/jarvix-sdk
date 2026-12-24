@@ -5,7 +5,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   fileFromResource,
@@ -161,5 +161,26 @@ describe("the file that a tool returns", () =>
   ])("refuses %s", (_name, wrong) =>
   {
     expect(() => fileFromResource(wrong)).toThrow(FileResourceInvalid);
+  });
+
+  it("takes a file at the limit", () =>
+  {
+    const blob = Buffer.alloc(maximumMcpFileBytes).toString("base64");
+    expect(fileFromResource({ ...resource, blob }).bytes.length).toBe(maximumMcpFileBytes);
+  });
+
+  it("refuses a file one byte over the limit, without decoding it", () =>
+  {
+    const blob = Buffer.alloc(maximumMcpFileBytes + 1).toString("base64");
+    const decoders = [vi.spyOn(globalThis, "atob"), vi.spyOn(Buffer, "from")];
+    try
+    {
+      expect(() => fileFromResource({ ...resource, blob })).toThrow(FileResourceInvalid);
+      for (const decoder of decoders) expect(decoder).not.toHaveBeenCalled();
+    }
+    finally
+    {
+      for (const decoder of decoders) decoder.mockRestore();
+    }
   });
 });
