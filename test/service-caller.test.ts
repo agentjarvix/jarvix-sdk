@@ -103,6 +103,20 @@ describe("For whom a call to a service is made", () =>
     }
   });
 
+  it("reads the access to the whole tenant only from the exact word, and anything else is no access", () =>
+  {
+    expect(read({ ...names, "x-envoy-tenant-access": "true" }).tenantAccess).toBe(true);
+    expect(read(names)).not.toHaveProperty("tenantAccess");
+    for (const other of ["", "false", "TRUE", "1", "yes", "true,true", "%"])
+    {
+      const caller = readServiceCaller(
+        new Headers({ ...names, "x-envoy-tenant-access": other }),
+        { applicationId: "envoy", trusted: true },
+      );
+      expect(caller).not.toHaveProperty("tenantAccess");
+    }
+  });
+
   it("reads the person's time zone, and refuses one that does not exist", () =>
   {
     expect(read({ ...names, "x-envoy-time-zone": "America/Sao_Paulo" }).timeZone).toBe("America/Sao_Paulo");

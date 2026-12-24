@@ -51,6 +51,10 @@ export const GroupWorkDecidedBySchema = z.enum(["REQUESTER", "ANY_MEMBER"]);
 /** What Envoy never keeps in its memory, each one in plain words, such as "anything clinical". */
 export const MemoryExcludedSubjectsSchema = z.array(ShortTextSchema).max(20);
 
+/** The people who may see the data of the whole tenant, and not only their own. */
+export const TenantDataPeopleSchema = z.array(PersonReferenceSchema).max(50)
+  .refine(hasDistinctPeople, "A person is listed once.");
+
 export const TenantStatusSchema = z.enum(["ACTIVE", "INACTIVE"]);
 
 /** What every tenant has. */
@@ -78,6 +82,8 @@ export const TenantSettingsSchema = z.strictObject({
   /** Whose word changes the objective or gives an OK there. */
   groupWorkDecidedBy: GroupWorkDecidedBySchema.default("REQUESTER"),
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema.default([]),
+  /** Envoy tells a service so with `x-envoy-tenant-access`, only in a private conversation with one of them. */
+  tenantDataPeople: TenantDataPeopleSchema.default([]),
   capabilities: TenantCapabilitiesSchema.optional(),
 });
 /** The settings as Envoy reads them, with the defaults filled in. */
@@ -103,6 +109,7 @@ export const ChangeTenantSettingsSchema = z.strictObject({
   team: TeamSchema.nullable().optional(),
   groupWorkDecidedBy: GroupWorkDecidedBySchema.nullable().optional(),
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema.nullable().optional(),
+  tenantDataPeople: TenantDataPeopleSchema.nullable().optional(),
   /** Turning one off is explicit, with enabled false. */
   capabilities: TenantCapabilitiesSchema.optional(),
 }).refine((change) => Object.keys(change).length > 1, "A change says what changes.");

@@ -324,6 +324,7 @@ describe("What an application sends", () =>
     ["team", true],
     ["groupWorkDecidedBy", true],
     ["memoryExcludedSubjects", true],
+    ["tenantDataPeople", true],
     ["capabilities", false],
     ["name", false],
     ["contactHours", false],
@@ -400,6 +401,43 @@ describe("What an application sends", () =>
     expect(ReceivedTenantSchema.parse(tenant)).toEqual(tenant);
     expect(ReceivedTenantSchema.parse({ ...tenant, groupWorkDecidedBy: "ADDED_LATER" }).groupWorkDecidedBy)
       .toBe("UNKNOWN");
+  });
+
+  it("lets nobody see the whole tenant's data, unless the application names up to 50 people, each once", () =>
+  {
+    const numbered = (count: number): readonly unknown[] =>
+      Array.from({ length: count }, (_, index) => ({ externalPersonId: `person-${String(index)}` }));
+    const accountant = { externalPersonId: "accountant" };
+    expect(TenantSettingsSchema.parse(inputs.tenantSettings).tenantDataPeople).toEqual([]);
+    for (
+      const tenantDataPeople of [
+        [],
+        [accountant, { personId: "0199a000-0000-7000-8000-000000000001" }],
+        numbered(50),
+      ]
+    )
+    {
+      const change = { externalTenantId: "hospital-1", tenantDataPeople };
+      const tenant = { ...tenants.tenant, tenantDataPeople };
+      expect(TenantSettingsSchema.parse({ ...inputs.tenantSettings, tenantDataPeople }).tenantDataPeople)
+        .toEqual(tenantDataPeople);
+      expect(ChangeTenantSettingsSchema.parse(change)).toEqual(change);
+      expect(TenantSchema.parse(tenant)).toEqual(tenant);
+      expect(ReceivedTenantSchema.parse(tenant)).toEqual(tenant);
+    }
+    for (const tenantDataPeople of [numbered(51), [accountant, accountant], [{ name: "Ana" }]])
+    {
+      expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, tenantDataPeople })).toBe(false);
+      expect(accepts(ChangeTenantSettingsSchema, { externalTenantId: "hospital-1", tenantDataPeople })).toBe(
+        false,
+      );
+    }
+  });
+
+  it("reads a tenant of the previous version, on both sides, without the people who see its data", () =>
+  {
+    expect(TenantSchema.parse(tenants.tenant).tenantDataPeople).toBeUndefined();
+    expect(ReceivedTenantSchema.parse(tenants.tenant).tenantDataPeople).toBeUndefined();
   });
 
   it("gives the application 30 minutes to answer, unless the tenant or the request says otherwise", () =>

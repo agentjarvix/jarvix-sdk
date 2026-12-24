@@ -9,6 +9,7 @@ import {
   requiredTenantFields,
   RetentionDaysSchema,
   TeamSchema,
+  TenantDataPeopleSchema,
   TenantStatusSchema,
 } from "./tenant-settings.ts";
 import {
@@ -33,9 +34,10 @@ export const TenantSchema = z.strictObject({
   approvalRequirements: ApprovalRequirementsSchema,
   applicationAnswerMinutes: AnswerMinutesSchema,
   team: TeamSchema,
-  /** Absent, as the next one, when Envoy did not say. */
+  /** Absent, as the next two, when Envoy did not say. */
   groupWorkDecidedBy: GroupWorkDecidedBySchema.optional(),
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema.optional(),
+  tenantDataPeople: TenantDataPeopleSchema.optional(),
   capabilities: TenantCapabilitiesSchema,
   createdAt: UtcInstantSchema,
 });
@@ -62,6 +64,7 @@ export const ReceivedTenantSchema = z.object({
   team: z.array(ReceivedPersonSchema),
   groupWorkDecidedBy: GroupWorkDecidedBySchema.or(UnknownValueSchema).optional(),
   memoryExcludedSubjects: z.array(z.string()).optional(),
+  tenantDataPeople: z.array(ReceivedPersonReferenceSchema).optional(),
   /** The settings come as they are, with whatever a newer capability added. */
   capabilities: z.record(
     z.string(),

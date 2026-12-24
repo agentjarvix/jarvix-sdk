@@ -48,6 +48,7 @@ export {
   MemoryExcludedSubjectsSchema,
   type Personality,
   PersonalitySchema,
+  TenantDataPeopleSchema,
   type TenantSettings,
   type TenantSettingsInput,
   TenantSettingsSchema,

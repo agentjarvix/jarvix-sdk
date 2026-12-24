@@ -43,6 +43,11 @@ export interface ServiceCaller
   readonly run?: InstructionRun | "UNKNOWN";
   /** The piece of work that the call is part of. It says nothing of what the caller may see. */
   readonly workId?: string;
+  /**
+   * The person may see the data of the whole tenant. Envoy says so only in a private conversation, when the current
+   * person is in the tenant's tenantDataPeople, and never in a group's run.
+   */
+  readonly tenantAccess?: true;
 }
 
 const maximumIds = 256;
@@ -118,5 +123,7 @@ export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller):
     ...(groupMemberIds === undefined ? {} : { groupMemberIds }),
     ...(run === undefined ? {} : { run }),
     ...(workId === undefined ? {} : { workId }),
+    // Anything else gives no access, and is no error.
+    ...(headers.get("x-envoy-tenant-access") === "true" ? { tenantAccess: true } : {}),
   };
 }
