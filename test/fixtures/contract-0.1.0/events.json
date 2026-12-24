@@ -1,0 +1,574 @@
+[
+  {
+    "id": "0199a000-0000-7000-8000-000000000100",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": "finding-881",
+    "sequence": 1,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "WORK_STARTED",
+    "payload": {
+      "work": {
+        "workId": "0199a000-0000-7000-8000-000000000050",
+        "externalRequestId": "finding-881",
+        "kind": "OBJECTIVE",
+        "goal": "Have one physician confirm having spoken with the radiologist about this finding. Write in private first to Dr. Ana, who ordered the exam, and then to Dr. Leo, who is on duty. If neither answers, call in the group of the team on duty. Give the radiologist's contact to whoever takes it. When the deadline is close and nobody confirmed, tell the radiologist, Dr. Rui, to call.",
+        "mergedIntoWorkId": null,
+        "status": "OPEN",
+        "waitingFor": "EXTERNAL",
+        "participants": [
+          {
+            "person": {
+              "personId": "0199a000-0000-7000-8000-000000000001",
+              "externalPersonId": "dr-ana",
+              "name": "Dr. Ana",
+              "address": {
+                "channel": "WHATSAPP",
+                "address": "+550000000001"
+              }
+            },
+            "status": "WAITING",
+            "contactedAt": null,
+            "firstReplyAt": null,
+            "outcome": null
+          },
+          {
+            "person": {
+              "personId": "0199a000-0000-7000-8000-000000000002",
+              "externalPersonId": "dr-leo",
+              "name": "Dr. Leo",
+              "address": {
+                "channel": "WHATSAPP",
+                "address": "+550000000002"
+              }
+            },
+            "status": "WAITING",
+            "contactedAt": null,
+            "firstReplyAt": null,
+            "outcome": null
+          }
+        ],
+        "approvals": [],
+        "outcome": null
+      }
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000101",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": "finding-881",
+    "sequence": 2,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "QUESTION_ASKED",
+    "payload": {
+      "questionId": "0199a000-0000-7000-8000-000000000070",
+      "question": "Is the pipe PVC or copper?",
+      "answerBy": "2026-12-24T18:01:05Z"
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000102",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": "finding-881",
+    "sequence": 3,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "CONFIRMATION_REQUESTED",
+    "payload": {
+      "outcome": {
+        "result": "RESOLVED",
+        "summary": "Dr. Leo received the finding and spoke with the radiologist.",
+        "failureReason": null,
+        "evidence": {
+          "type": "PARTICIPANT_CONFIRMATION",
+          "message": {
+            "messageId": "0199a000-0000-7000-8000-000000000060",
+            "occurredAt": "2026-12-24T17:31:00Z",
+            "direction": "INBOUND",
+            "person": {
+              "personId": "0199a000-0000-7000-8000-000000000002",
+              "externalPersonId": "dr-leo",
+              "name": "Dr. Leo",
+              "address": {
+                "channel": "WHATSAPP",
+                "address": "+550000000002"
+              }
+            },
+            "content": {
+              "contentKind": "TEXT",
+              "text": "Spoke with Rui just now."
+            },
+            "groupId": null
+          }
+        },
+        "data": {
+          "receivedBy": "dr-leo",
+          "receivedAt": "2026-12-24T17:15:00Z"
+        }
+      }
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000103",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": "finding-881",
+    "sequence": 4,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "DEADLINE_PASSED",
+    "payload": {
+      "deadline": "2026-12-24T18:00:00Z"
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000104",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": "finding-881",
+    "sequence": 5,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "PERSON_UNREACHABLE",
+    "payload": {
+      "person": {
+        "personId": "0199a000-0000-7000-8000-000000000001",
+        "externalPersonId": "dr-ana",
+        "name": "Dr. Ana",
+        "address": {
+          "channel": "WHATSAPP",
+          "address": "+550000000001"
+        }
+      }
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000105",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": null,
+    "sequence": 6,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "CONTACT_REFUSED",
+    "payload": {
+      "person": {
+        "personId": "0199a000-0000-7000-8000-000000000003",
+        "externalPersonId": null,
+        "name": null,
+        "address": {
+          "channel": "WHATSAPP",
+          "address": "+550000000003"
+        }
+      }
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000106",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": "finding-881",
+    "sequence": 7,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "SEND_UNCERTAIN",
+    "payload": {
+      "messageId": "0199a000-0000-7000-8000-000000000061",
+      "person": null
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000107",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": "finding-881",
+    "sequence": 8,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "WORK_CLOSED",
+    "payload": {
+      "work": {
+        "workId": "0199a000-0000-7000-8000-000000000050",
+        "externalRequestId": "finding-881",
+        "kind": "OBJECTIVE",
+        "goal": "Have one physician confirm having spoken with the radiologist about this finding. Write in private first to Dr. Ana, who ordered the exam, and then to Dr. Leo, who is on duty. If neither answers, call in the group of the team on duty. Give the radiologist's contact to whoever takes it. When the deadline is close and nobody confirmed, tell the radiologist, Dr. Rui, to call.",
+        "mergedIntoWorkId": null,
+        "status": "CLOSED",
+        "waitingFor": null,
+        "participants": [
+          {
+            "person": {
+              "personId": "0199a000-0000-7000-8000-000000000001",
+              "externalPersonId": "dr-ana",
+              "name": "Dr. Ana",
+              "address": {
+                "channel": "WHATSAPP",
+                "address": "+550000000001"
+              }
+            },
+            "status": "RELEASED",
+            "contactedAt": "2026-12-24T17:02:00Z",
+            "firstReplyAt": null,
+            "outcome": null
+          },
+          {
+            "person": {
+              "personId": "0199a000-0000-7000-8000-000000000002",
+              "externalPersonId": "dr-leo",
+              "name": "Dr. Leo",
+              "address": {
+                "channel": "WHATSAPP",
+                "address": "+550000000002"
+              }
+            },
+            "status": "REPLIED",
+            "contactedAt": "2026-12-24T17:13:00Z",
+            "firstReplyAt": "2026-12-24T17:15:00Z",
+            "outcome": null
+          }
+        ],
+        "approvals": [
+          {
+            "action": "share-contact",
+            "description": "Give Dr. Leo the radiologist's contact",
+            "requestedAt": "2026-12-24T17:15:30Z",
+            "decidedAt": "2026-12-24T17:16:00Z",
+            "status": "APPROVED",
+            "decidedBy": {
+              "personId": "0199a000-0000-7000-8000-000000000001",
+              "externalPersonId": "dr-ana",
+              "name": "Dr. Ana",
+              "address": {
+                "channel": "WHATSAPP",
+                "address": "+550000000001"
+              }
+            }
+          }
+        ],
+        "outcome": {
+          "result": "RESOLVED",
+          "summary": "Dr. Leo received the finding and spoke with the radiologist.",
+          "failureReason": null,
+          "evidence": {
+            "type": "PARTICIPANT_CONFIRMATION",
+            "message": {
+              "messageId": "0199a000-0000-7000-8000-000000000060",
+              "occurredAt": "2026-12-24T17:31:00Z",
+              "direction": "INBOUND",
+              "person": {
+                "personId": "0199a000-0000-7000-8000-000000000002",
+                "externalPersonId": "dr-leo",
+                "name": "Dr. Leo",
+                "address": {
+                  "channel": "WHATSAPP",
+                  "address": "+550000000002"
+                }
+              },
+              "content": {
+                "contentKind": "TEXT",
+                "text": "Spoke with Rui just now."
+              },
+              "groupId": null
+            }
+          },
+          "data": {
+            "receivedBy": "dr-leo",
+            "receivedAt": "2026-12-24T17:15:00Z"
+          },
+          "closedAt": "2026-12-24T17:31:05Z"
+        }
+      }
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000108",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": "finding-881",
+    "sequence": 9,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "WORK_CLOSED",
+    "payload": {
+      "work": {
+        "workId": "0199a000-0000-7000-8000-000000000050",
+        "externalRequestId": "finding-881",
+        "kind": "OBJECTIVE",
+        "goal": "Have one physician confirm having spoken with the radiologist about this finding. Write in private first to Dr. Ana, who ordered the exam, and then to Dr. Leo, who is on duty. If neither answers, call in the group of the team on duty. Give the radiologist's contact to whoever takes it. When the deadline is close and nobody confirmed, tell the radiologist, Dr. Rui, to call.",
+        "mergedIntoWorkId": null,
+        "status": "CLOSED",
+        "waitingFor": null,
+        "participants": [
+          {
+            "person": {
+              "personId": "0199a000-0000-7000-8000-000000000001",
+              "externalPersonId": "dr-ana",
+              "name": "Dr. Ana",
+              "address": {
+                "channel": "WHATSAPP",
+                "address": "+550000000001"
+              }
+            },
+            "status": "RELEASED",
+            "contactedAt": "2026-12-24T17:02:00Z",
+            "firstReplyAt": null,
+            "outcome": null
+          },
+          {
+            "person": {
+              "personId": "0199a000-0000-7000-8000-000000000002",
+              "externalPersonId": "dr-leo",
+              "name": "Dr. Leo",
+              "address": {
+                "channel": "WHATSAPP",
+                "address": "+550000000002"
+              }
+            },
+            "status": "REPLIED",
+            "contactedAt": "2026-12-24T17:13:00Z",
+            "firstReplyAt": "2026-12-24T17:15:00Z",
+            "outcome": null
+          }
+        ],
+        "approvals": [
+          {
+            "action": "share-contact",
+            "description": "Give Dr. Leo the radiologist's contact",
+            "requestedAt": "2026-12-24T17:15:30Z",
+            "decidedAt": "2026-12-24T17:16:00Z",
+            "status": "APPROVED",
+            "decidedBy": {
+              "personId": "0199a000-0000-7000-8000-000000000001",
+              "externalPersonId": "dr-ana",
+              "name": "Dr. Ana",
+              "address": {
+                "channel": "WHATSAPP",
+                "address": "+550000000001"
+              }
+            }
+          }
+        ],
+        "outcome": {
+          "result": "FAILED",
+          "summary": "Nobody confirmed after two attempts each.",
+          "failureReason": "PARTICIPANTS_UNRESPONSIVE",
+          "evidence": null,
+          "data": null,
+          "closedAt": "2026-12-24T19:00:00Z"
+        }
+      }
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000109",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": "finding-881",
+    "sequence": 10,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "WORK_CLOSED",
+    "payload": {
+      "work": {
+        "workId": "0199a000-0000-7000-8000-000000000050",
+        "externalRequestId": "finding-881",
+        "kind": "OBJECTIVE",
+        "goal": "Have one physician confirm having spoken with the radiologist about this finding. Write in private first to Dr. Ana, who ordered the exam, and then to Dr. Leo, who is on duty. If neither answers, call in the group of the team on duty. Give the radiologist's contact to whoever takes it. When the deadline is close and nobody confirmed, tell the radiologist, Dr. Rui, to call.",
+        "mergedIntoWorkId": "0199a000-0000-7000-8000-000000000051",
+        "status": "CLOSED",
+        "waitingFor": null,
+        "participants": [
+          {
+            "person": {
+              "personId": "0199a000-0000-7000-8000-000000000001",
+              "externalPersonId": "dr-ana",
+              "name": "Dr. Ana",
+              "address": {
+                "channel": "WHATSAPP",
+                "address": "+550000000001"
+              }
+            },
+            "status": "RELEASED",
+            "contactedAt": "2026-12-24T17:02:00Z",
+            "firstReplyAt": null,
+            "outcome": null
+          },
+          {
+            "person": {
+              "personId": "0199a000-0000-7000-8000-000000000002",
+              "externalPersonId": "dr-leo",
+              "name": "Dr. Leo",
+              "address": {
+                "channel": "WHATSAPP",
+                "address": "+550000000002"
+              }
+            },
+            "status": "REPLIED",
+            "contactedAt": "2026-12-24T17:13:00Z",
+            "firstReplyAt": "2026-12-24T17:15:00Z",
+            "outcome": null
+          }
+        ],
+        "approvals": [
+          {
+            "action": "share-contact",
+            "description": "Give Dr. Leo the radiologist's contact",
+            "requestedAt": "2026-12-24T17:15:30Z",
+            "decidedAt": "2026-12-24T17:16:00Z",
+            "status": "APPROVED",
+            "decidedBy": {
+              "personId": "0199a000-0000-7000-8000-000000000001",
+              "externalPersonId": "dr-ana",
+              "name": "Dr. Ana",
+              "address": {
+                "channel": "WHATSAPP",
+                "address": "+550000000001"
+              }
+            }
+          }
+        ],
+        "outcome": null
+      }
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000110",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": "finding-881",
+    "sequence": 11,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "WORK_REOPENED",
+    "payload": {
+      "reason": "The problem came back."
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000111",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": "finding-881",
+    "sequence": 12,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "MESSAGE_AFTER_CLOSE",
+    "payload": {
+      "message": {
+        "messageId": "0199a000-0000-7000-8000-000000000062",
+        "occurredAt": "2026-12-24T17:31:00Z",
+        "direction": "INBOUND",
+        "person": {
+          "personId": "0199a000-0000-7000-8000-000000000003",
+          "externalPersonId": null,
+          "name": null,
+          "address": {
+            "channel": "WHATSAPP",
+            "address": "+550000000003"
+          }
+        },
+        "content": {
+          "contentKind": "IMAGE",
+          "file": {
+            "fileId": "0199a000-0000-7000-8000-000000000091",
+            "contentType": "application/pdf",
+            "byteSize": 1024,
+            "fileName": "report.pdf"
+          },
+          "caption": "Here"
+        },
+        "groupId": "group-on-duty"
+      }
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000112",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": "finding-881",
+    "sequence": 13,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "MESSAGE_AFTER_CLOSE",
+    "payload": {
+      "message": {
+        "messageId": "0199a000-0000-7000-8000-000000000063",
+        "occurredAt": "2026-12-24T17:31:00Z",
+        "direction": "INBOUND",
+        "person": {
+          "personId": "0199a000-0000-7000-8000-000000000003",
+          "externalPersonId": null,
+          "name": null,
+          "address": {
+            "channel": "WHATSAPP",
+            "address": "+550000000003"
+          }
+        },
+        "content": {
+          "contentKind": "AUDIO",
+          "file": {
+            "fileId": "0199a000-0000-7000-8000-000000000091",
+            "contentType": "application/pdf",
+            "byteSize": 1024,
+            "fileName": "report.pdf"
+          }
+        },
+        "groupId": null
+      }
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000113",
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "externalRequestId": "finding-881",
+    "sequence": 14,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "MESSAGE_AFTER_CLOSE",
+    "payload": {
+      "message": {
+        "messageId": "0199a000-0000-7000-8000-000000000064",
+        "occurredAt": "2026-12-24T17:31:00Z",
+        "direction": "INBOUND",
+        "person": {
+          "personId": "0199a000-0000-7000-8000-000000000003",
+          "externalPersonId": null,
+          "name": null,
+          "address": {
+            "channel": "WHATSAPP",
+            "address": "+550000000003"
+          }
+        },
+        "content": {
+          "contentKind": "FILE",
+          "file": {
+            "fileId": "0199a000-0000-7000-8000-000000000091",
+            "contentType": "application/pdf",
+            "byteSize": 1024,
+            "fileName": "report.pdf"
+          }
+        },
+        "groupId": null
+      }
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000214",
+    "externalTenantId": "hospital-1",
+    "workId": null,
+    "externalRequestId": null,
+    "sequence": null,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "PERSON_ERASED",
+    "payload": {
+      "personId": "0199a000-0000-7000-8000-000000000001",
+      "externalPersonId": "dr-ana",
+      "erasedAt": "2026-12-24T17:31:05Z"
+    }
+  },
+  {
+    "id": "0199a000-0000-7000-8000-000000000215",
+    "externalTenantId": "hospital-1",
+    "workId": null,
+    "externalRequestId": null,
+    "sequence": null,
+    "createdAt": "2026-12-24T17:31:05Z",
+    "event": "SPENDING_WARNING",
+    "payload": {
+      "month": "2026-12",
+      "spentUsd": "40.10",
+      "limitUsd": "50.00"
+    }
+  }
+]

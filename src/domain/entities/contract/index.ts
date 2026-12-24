@@ -1,0 +1,32 @@
+/**
+ * The integration contract of Envoy, the same through its API, MCP and A2A.
+ *
+ * What an application sends is strict: an unknown field is refused. What Envoy sends has two schemas: the strict one
+ * is Envoy's, and the one that starts with Received is the application's, which accepts what a newer Envoy added.
+ * The contract only grows, and a new field is always optional.
+ */
+export { CapabilitySettingsSchema, ResultSchemaSchema } from "./bounded-json.ts";
+export * from "./calls.ts";
+export * from "./capability-settings.ts";
+export * from "./group.ts";
+export * from "./message.ts";
+export * from "./outbox-event.ts";
+export * from "./outcome.ts";
+export {
+  type Address,
+  AddressSchema,
+  ChannelSchema,
+  type KnownPerson,
+  KnownPersonSchema,
+  type Person,
+  type PersonReference,
+  PersonReferenceSchema,
+  PersonSchema,
+  type ReceivedAddress,
+  ReceivedAddressSchema,
+  type ReceivedKnownPerson,
+  ReceivedKnownPersonSchema,
+} from "./person.ts";
+export * from "./request.ts";
+export * from "./tenant-settings.ts";
+export * from "./work.ts";

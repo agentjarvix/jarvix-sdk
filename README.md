@@ -6,6 +6,7 @@ would otherwise repeat. Tables, queries, rules, prompts and configuration stay w
 | Import | Content |
 |---|---|
 | `@jarvix/sdk/access` | Check of the accesses that an external OAuth provider issues to applications |
+| `@jarvix/sdk/contract` | What applications and Envoy send each other, the same through the API, MCP and A2A |
 | `@jarvix/sdk/i18n` | Locale resolution and message rendering, from the caller's catalogs |
 | `@jarvix/sdk/overture` | Reader of Overture's catalog and Parquet files. The project installs `hyparquet` |
 | `@jarvix/sdk/ownership` | One run at a time, held by a PostgreSQL session. The project installs `pg` |

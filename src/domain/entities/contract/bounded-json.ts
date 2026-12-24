@@ -1,0 +1,60 @@
+import { z } from "zod";
+
+const maximumDepth = 20;
+const maximumBytes = 16 * 1024;
+const jsonSchemaDialect = "https://json-schema.org/draft/2020-12/schema";
+
+interface NestedValue
+{
+  readonly value: unknown;
+  readonly depth: number;
+}
+
+/** Without recursion, so that a deeply nested value is refused instead of exhausting the stack. */
+function fitsDepth(root: unknown): boolean
+{
+  const pending: NestedValue[] = [{ value: root, depth: 1 }];
+  for (let nested = pending.pop(); nested !== undefined; nested = pending.pop())
+  {
+    if (typeof nested.value !== "object" || nested.value === null) continue;
+    if (nested.depth > maximumDepth) return false;
+    for (const value of Object.values(nested.value)) pending.push({ value, depth: nested.depth + 1 });
+  }
+  return true;
+}
+
+function fitsBytes(value: unknown): boolean
+{
+  return new TextEncoder().encode(JSON.stringify(value)).length <= maximumBytes;
+}
+
+/** Whether every reference stays in the schema itself, so that validating with it never fetches a URL. */
+function refersOnlyToItself(schema: unknown): boolean
+{
+  const pending = [schema];
+  while (pending.length > 0)
+  {
+    const value = pending.pop();
+    if (typeof value !== "object" || value === null) continue;
+    for (const [key, nested] of Object.entries(value))
+    {
+      if (typeof nested !== "string") pending.push(nested);
+      else if ((key === "$ref" || key === "$dynamicRef") && !nested.startsWith("#")) return false;
+      else if (key === "$schema" && nested !== jsonSchemaDialect) return false;
+    }
+  }
+  return true;
+}
+
+/** Settings of one capability. Envoy checks them against the capability's own manifest. */
+export const CapabilitySettingsSchema = z.record(z.string(), z.unknown())
+  .refine(fitsDepth, { error: "The settings are nested too deeply.", abort: true })
+  .refine(fitsBytes, { error: "The settings are too large.", abort: true })
+  .pipe(z.record(z.string(), z.json()));
+
+/** The shape of the data an application wants back: a JSON Schema 2020-12 of an object, used only to validate. */
+export const ResultSchemaSchema = z.looseObject({ type: z.literal("object") })
+  .refine(fitsDepth, { error: "The schema is nested too deeply.", abort: true })
+  .refine(fitsBytes, { error: "The schema is too large.", abort: true })
+  .refine(refersOnlyToItself, { error: "The schema refers to something outside itself.", abort: true })
+  .pipe(z.looseObject({ type: z.literal("object") }).catchall(z.json()));

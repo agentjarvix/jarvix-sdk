@@ -1,0 +1,395 @@
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { z } from "zod";
+import {
+  type Action,
+  AnswerQuestionSchema,
+  CancelRequestSchema,
+  ChangeRequestSchema,
+  ConfirmObjectiveSchema,
+  ErasePersonSchema,
+  FinishOrCancelWorkSchema,
+  GetWorkSchema,
+  GroupPageSchema,
+  IdentifyPersonSchema,
+  ListGroupsSchema,
+  ListOutboxEventsSchema,
+  ListWorkSchema,
+  OutboxEventNameSchema,
+  OutboxEventPageSchema,
+  OutboxEventSchema,
+  ReceivedGroupPageSchema,
+  type ReceivedOutboxEvent,
+  ReceivedOutboxEventPageSchema,
+  ReceivedOutboxEventSchema,
+  RequestSchema,
+  TenantSettingsSchema,
+} from "../src/domain/entities/contract/index.ts";
+import events from "./fixtures/contract-0.1.0/events.json" with { type: "json" };
+import inputs from "./fixtures/contract-0.1.0/inputs.json" with { type: "json" };
+
+/** Every kind of input of the version 0.1.0. Never edited: a later version must still accept all of them. */
+const acceptedInputs: readonly [string, z.ZodType, unknown][] = [
+  ["tenant settings", TenantSettingsSchema, inputs.tenantSettings],
+  ["critical finding", RequestSchema, inputs.requests.criticalFinding],
+  ["quotes", RequestSchema, inputs.requests.quotes],
+  ["conversation", RequestSchema, inputs.requests.conversation],
+  ["fact", RequestSchema, inputs.requests.fact],
+  ["change", ChangeRequestSchema, inputs.changeRequest],
+  ["cancel", CancelRequestSchema, inputs.cancelRequest],
+  ["answer", AnswerQuestionSchema, inputs.answerQuestion[0]],
+  ["unknown answer", AnswerQuestionSchema, inputs.answerQuestion[1]],
+  ["confirmed", ConfirmObjectiveSchema, inputs.confirmObjective[0]],
+  ["not confirmed", ConfirmObjectiveSchema, inputs.confirmObjective[1]],
+  ["get work", GetWorkSchema, inputs.getWork],
+  ["list work", ListWorkSchema, inputs.listWork],
+  ["list groups", ListGroupsSchema, inputs.listGroups],
+  ["finish or cancel", FinishOrCancelWorkSchema, inputs.finishOrCancelWork],
+  ["join addresses", IdentifyPersonSchema, inputs.identifyPerson[0]],
+  ["give an id", IdentifyPersonSchema, inputs.identifyPerson[1]],
+  ["erase by the application's id", ErasePersonSchema, inputs.erasePerson[0]],
+  ["erase by Envoy's id", ErasePersonSchema, inputs.erasePerson[1]],
+  ["list events", ListOutboxEventsSchema, inputs.listOutboxEvents],
+];
+
+const AnyObjectSchema = z.record(z.string(), z.unknown());
+type UnknownEvent = Extract<ReceivedOutboxEvent, Record<"event", "UNKNOWN">>;
+
+const finding = inputs.requests.criticalFinding;
+const fact = inputs.requests.fact;
+
+function accepts(schema: z.ZodType, value: unknown): boolean
+{
+  return schema.safeParse(value).success;
+}
+
+function eventNamed(name: string): (typeof events)[number]
+{
+  const event = events.find((candidate) => candidate.event === name);
+  if (event === undefined) throw new Error(`No fixture of ${name}`);
+  return event;
+}
+
+/** The same value with a field that no version knows in every object of it. */
+function withNewFields(value: unknown): unknown
+{
+  if (Array.isArray(value)) return value.map(withNewFields);
+  if (typeof value !== "object" || value === null) return value;
+  return {
+    ...Object.fromEntries(Object.entries(value).map(([key, nested]) => [key, withNewFields(nested)])),
+    addedLater: true,
+  };
+}
+
+/** An object schema whose deepest object is at `depth`. */
+function schemaOfDepth(depth: number): unknown
+{
+  let nested: unknown = {};
+  for (let level = depth; level > 2; level -= 1) nested = { not: nested };
+  return { type: "object", not: nested };
+}
+
+/** An object schema of exactly `bytes` bytes. */
+function schemaOfBytes(bytes: number): unknown
+{
+  const empty = JSON.stringify({ type: "object", title: "" }).length;
+  return { type: "object", title: "x".repeat(bytes - empty) };
+}
+
+describe("What an application sends", () =>
+{
+  it.each(acceptedInputs)("accepts the 0.1.0 %s and refuses a misspelled field", (_name, schema, input) =>
+  {
+    expect(schema.safeParse(input).error).toBeUndefined();
+    expect(accepts(schema, { ...AnyObjectSchema.parse(input), misspelled: true })).toBe(
+      false,
+    );
+  });
+
+  it("fills in the defaults of a request, and an action that says nothing needs an OK", () =>
+  {
+    const action = { name: "book", description: "Book the room" };
+    expect(RequestSchema.parse({ ...fact, actions: [action] })).toEqual({
+      ...fact,
+      urgency: "NORMAL",
+      validOutsideHours: false,
+      needsApplicationConfirmation: false,
+      actions: [{ ...action, approval: "REQUIRED" }],
+    });
+    expectTypeOf<Action["approval"]>().toEqualTypeOf<"FREE" | "REQUIRED">();
+  });
+
+  it("carries a goal or a fact, according to its kind", () =>
+  {
+    expect(accepts(RequestSchema, { ...fact, kind: "OBJECTIVE" })).toBe(false);
+    expect(accepts(RequestSchema, { ...finding, fact: "It is overdue." })).toBe(false);
+  });
+
+  it("changes only the fields given, with no default", () =>
+  {
+    expect(ChangeRequestSchema.parse(inputs.changeRequest)).toEqual(inputs.changeRequest);
+    const { externalTenantId, externalRequestId } = inputs.changeRequest;
+    expect(accepts(ChangeRequestSchema, { externalTenantId, externalRequestId })).toBe(false);
+    expect(accepts(ChangeRequestSchema, { ...inputs.changeRequest, goal: "One", fact: "Two" })).toBe(false);
+    expect(accepts(ChangeRequestSchema, { ...inputs.changeRequest, kind: "FACT" })).toBe(false);
+  });
+
+  it("names a person by one id, once", () =>
+  {
+    const personId = inputs.requests.conversation.people[0]?.personId;
+    const external = { externalPersonId: "dr-ana" };
+    expect(accepts(RequestSchema, { ...fact, people: [external, { personId }] })).toBe(true);
+    expect(accepts(RequestSchema, { ...fact, people: [{ ...external, personId }] })).toBe(false);
+    expect(accepts(RequestSchema, { ...fact, people: [{ name: "Ana" }] })).toBe(false);
+    expect(accepts(RequestSchema, { ...fact, people: [external, external] })).toBe(false);
+  });
+
+  it("refuses a group without the text of what can be said there", () =>
+  {
+    const group = { groupId: "group-on-duty", text: "Can someone take it?" };
+    const using = (...groups: readonly unknown[]): unknown => ({ ...finding, groups });
+    expect(accepts(RequestSchema, using(group))).toBe(true);
+    expect(accepts(RequestSchema, using({ groupId: group.groupId }))).toBe(false);
+    expect(accepts(RequestSchema, using({ ...group, text: " " }))).toBe(false);
+    expect(accepts(RequestSchema, using(group, group))).toBe(false);
+    expect(accepts(ChangeRequestSchema, { ...inputs.changeRequest, groups: [{ groupId: group.groupId }] }))
+      .toBe(false);
+  });
+
+  it("gives the application 30 minutes to answer, unless the tenant or the request says otherwise", () =>
+  {
+    const { applicationAnswerMinutes, ...settings } = inputs.tenantSettings;
+    expect(TenantSettingsSchema.parse(inputs.tenantSettings).applicationAnswerMinutes)
+      .toBe(applicationAnswerMinutes);
+    expect(TenantSettingsSchema.parse(settings).applicationAnswerMinutes).toBe(30);
+    expect(RequestSchema.parse(finding).applicationAnswerMinutes).toBe(10);
+    expect(RequestSchema.parse(fact).applicationAnswerMinutes).toBeUndefined();
+  });
+
+  it("needs the offset of an instant", () =>
+  {
+    expect(accepts(RequestSchema, { ...fact, deadline: "2026-12-24T15:00:00Z" })).toBe(true);
+    expect(accepts(RequestSchema, { ...fact, deadline: "2026-12-24T15:00:00" })).toBe(false);
+  });
+
+  it("takes money as decimal text only", () =>
+  {
+    for (const [limit, accepted] of [
+      ["50.00", true],
+      ["50", true],
+      [50, false],
+      ["50.001", false],
+      ["-1", false],
+    ])
+    {
+      expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, monthlySpendingLimitUsd: limit }))
+        .toBe(accepted);
+    }
+  });
+
+  it("types follow-up and negotiation, and leaves the settings of the others to their manifests", () =>
+  {
+    const withSettings = (capabilitySettings: unknown): unknown => ({ ...fact, capabilitySettings });
+    expect(accepts(RequestSchema, withSettings({ "follow-up": {}, negotiation: {} }))).toBe(true);
+    expect(accepts(RequestSchema, withSettings({ "follow-up": { maximumAttempts: 0 } }))).toBe(false);
+    expect(accepts(RequestSchema, withSettings({ negotiation: { limits: 300 } }))).toBe(false);
+    expect(accepts(RequestSchema, withSettings({ "of-the-application": { any: ["thing"] } }))).toBe(true);
+    expect(accepts(TenantSettingsSchema, {
+      ...inputs.tenantSettings,
+      capabilities: { "follow-up": { enabled: true, settings: { every: "hour" } } },
+    })).toBe(false);
+  });
+
+  it.each([
+    ["goal", 4_000, (size: number) => ({ ...finding, goal: "x".repeat(size) })],
+    ["fact", 4_000, (size: number) => ({ ...fact, fact: "x".repeat(size) })],
+    ["context", 20_000, (size: number) => ({ ...fact, context: "x".repeat(size) })],
+    ["people", 100, (size: number) => ({
+      ...fact,
+      people: Array.from({ length: size }, (_, index) => ({ externalPersonId: String(index) })),
+    })],
+    ["addresses", 10, (size: number) => ({
+      ...fact,
+      people: [{
+        externalPersonId: "ana",
+        addresses: Array.from({ length: size }, () => ({ channel: "WHATSAPP", address: "+550000000001" })),
+      }],
+    })],
+    ["actions", 50, (size: number) => ({
+      ...fact,
+      actions: Array.from({ length: size }, (_, index) => ({ name: String(index), description: "x" })),
+    })],
+    ["groups", 20, (size: number) => ({
+      ...fact,
+      groups: Array.from({ length: size }, (_, index) => ({ groupId: String(index), text: "x" })),
+    })],
+    ["files", 20, (size: number) => ({
+      ...fact,
+      files: Array.from({ length: size }, () => ({ fileId: inputs.getWork.workId })),
+    })],
+    ["capabilities with settings", 100, (size: number) => ({
+      ...fact,
+      capabilitySettings: Object.fromEntries(
+        Array.from({ length: size }, (_, index) => [`c${String(index)}`, {}]),
+      ),
+    })],
+    ["depth of the result schema", 20, (size: number) => ({ ...fact, resultSchema: schemaOfDepth(size) })],
+    [
+      "bytes of the result schema",
+      16_384,
+      (size: number) => ({ ...fact, resultSchema: schemaOfBytes(size) }),
+    ],
+  ])("limits %s to %i", (_name, limit, request) =>
+  {
+    expect(RequestSchema.safeParse(request(limit)).error).toBeUndefined();
+    expect(accepts(RequestSchema, request(limit + 1))).toBe(false);
+  });
+
+  it("refuses, without failing, a value nested deeply enough to exhaust the stack", () =>
+  {
+    expect(accepts(RequestSchema, { ...fact, resultSchema: schemaOfDepth(200_000) })).toBe(false);
+    expect(accepts(RequestSchema, { ...fact, capabilitySettings: { other: schemaOfDepth(200_000) } })).toBe(
+      false,
+    );
+  });
+
+  it("refuses a result schema that refers to something outside itself", () =>
+  {
+    const withResult = (resultSchema: unknown): unknown => ({ ...fact, resultSchema });
+    const property = (schema: unknown): unknown =>
+      withResult({ type: "object", properties: { price: schema } });
+    expect(accepts(RequestSchema, property({ $ref: "#/$defs/price" }))).toBe(true);
+    expect(accepts(RequestSchema, withResult({ type: "object", properties: { $ref: { type: "string" } } })))
+      .toBe(true);
+    expect(accepts(RequestSchema, property({ $ref: "https://example.test/price.json" }))).toBe(false);
+    expect(accepts(RequestSchema, property({ anyOf: [{ $dynamicRef: "other.json#price" }] }))).toBe(false);
+    expect(accepts(RequestSchema, withResult({ type: "object", $schema: "https://example.test/schema" })))
+      .toBe(false);
+    expect(accepts(RequestSchema, withResult({ type: "array" }))).toBe(false);
+  });
+
+  it("gives MCP a JSON Schema of every input", () =>
+  {
+    for (const [, schema] of acceptedInputs)
+    {
+      expect(() => z.toJSONSchema(schema, { io: "input" })).not.toThrow();
+    }
+  });
+});
+
+describe("What Envoy sends", () =>
+{
+  it("has a fixture of every event", () =>
+  {
+    expect(new Set(events.map((event) => event.event))).toEqual(new Set(OutboxEventNameSchema.options));
+  });
+
+  it.each(events.map((event) => [event.event, event] as const))(
+    "reads the 0.1.0 %s on both sides",
+    (_name, event) =>
+    {
+      expect(OutboxEventSchema.parse(event)).toEqual(event);
+      expect(ReceivedOutboxEventSchema.parse(event)).toEqual(event);
+    },
+  );
+
+  it.each(events.map((event) => [event.event, event] as const))("ignores new fields of %s", (_name, event) =>
+  {
+    const newer = withNewFields(event);
+    expect(accepts(OutboxEventSchema, newer)).toBe(false);
+    const data = event.payload.outcome?.data ?? event.payload.work?.outcome?.data;
+    // The data is the application's own shape, so nothing is taken from it.
+    if (data == null) expect(ReceivedOutboxEventSchema.parse(newer)).toEqual(event);
+    else expect(ReceivedOutboxEventSchema.parse(newer)).toMatchObject(event);
+  });
+
+  it("keeps an event it does not know, with its name and payload", () =>
+  {
+    const newer = { ...eventNamed("DEADLINE_PASSED"), event: "ADDED_LATER", payload: { anything: [1] } };
+    expect(ReceivedOutboxEventSchema.parse(newer)).toEqual({
+      ...newer,
+      event: "UNKNOWN",
+      unknownEvent: "ADDED_LATER",
+    });
+    const page = { events: [...events, newer], next: null };
+    expect(ReceivedOutboxEventPageSchema.parse(page).events).toHaveLength(events.length + 1);
+    expect(accepts(OutboxEventPageSchema, page)).toBe(false);
+    expectTypeOf<UnknownEvent["unknownEvent"]>().toEqualTypeOf<string>();
+  });
+
+  it("does not take a known event with a broken payload for an unknown one", () =>
+  {
+    expect(accepts(ReceivedOutboxEventSchema, { ...eventNamed("DEADLINE_PASSED"), payload: {} })).toBe(false);
+  });
+
+  it("reads a value it does not know as UNKNOWN", () =>
+  {
+    const text = JSON.stringify(events)
+      .replaceAll(
+        /"(?:WHATSAPP|OBJECTIVE|EXTERNAL|WAITING|RELEASED|REPLIED|APPROVED|RESOLVED|FAILED|OPEN|CLOSED|INBOUND|TEXT|IMAGE|AUDIO|FILE|PARTICIPANT_CONFIRMATION|PARTICIPANTS_UNRESPONSIVE)"/gu,
+        "\"ADDED_LATER\"",
+      );
+    const read = ReceivedOutboxEventPageSchema.parse(JSON.parse(`{"events":${text},"next":null}`));
+    const again = JSON.stringify(read);
+    expect(again).not.toContain("ADDED_LATER");
+    expect(again.match(/"UNKNOWN"/gu)).toHaveLength(text.match(/"ADDED_LATER"/gu)?.length ?? 0);
+  });
+
+  it("leaves an event of no work without work, request and order, all together", () =>
+  {
+    const { workId, sequence } = eventNamed("DEADLINE_PASSED");
+    for (const name of ["PERSON_ERASED", "SPENDING_WARNING"])
+    {
+      for (const field of [{ workId }, { sequence }, { externalRequestId: "finding-881" }])
+      {
+        expect(accepts(OutboxEventSchema, { ...eventNamed(name), ...field })).toBe(false);
+      }
+    }
+    expect(accepts(OutboxEventSchema, { ...eventNamed("DEADLINE_PASSED"), workId: null })).toBe(false);
+    expect(accepts(OutboxEventSchema, { ...eventNamed("DEADLINE_PASSED"), sequence: null })).toBe(false);
+  });
+
+  it("tells who was erased and nothing else about the person", () =>
+  {
+    const erased = eventNamed("PERSON_ERASED");
+    expect(Object.keys(erased.payload).sort()).toEqual(["erasedAt", "externalPersonId", "personId"]);
+    expect(accepts(OutboxEventSchema, { ...erased, payload: { ...erased.payload, name: "Dr. Ana" } })).toBe(
+      false,
+    );
+  });
+
+  it("lists the groups of the tenant's number, and the application ignores new fields", () =>
+  {
+    const page = { groups: [{ groupId: "group-on-duty", name: "On duty" }], next: null };
+    expect(GroupPageSchema.parse(page)).toEqual(page);
+    expect(ReceivedGroupPageSchema.parse(withNewFields(page))).toEqual(page);
+  });
+
+  it("sends instants in UTC", () =>
+  {
+    const event = eventNamed("DEADLINE_PASSED");
+    expect(accepts(OutboxEventSchema, { ...event, createdAt: "2026-12-24T14:31:05-03:00" })).toBe(false);
+  });
+
+  it.each([
+    ["resolved without evidence", { evidence: null }],
+    ["failed without a reason", { result: "FAILED" }],
+    ["cancelled with a reason", { result: "CANCELLED", failureReason: "NO_PARTICIPANT" }],
+  ])("refuses an outcome %s", (_name, change) =>
+  {
+    const event = eventNamed("WORK_CLOSED");
+    const { work } = event.payload;
+    const changed = { ...work, outcome: { ...work?.outcome, ...change } };
+    expect(accepts(OutboxEventSchema, { ...event, payload: { work: changed } })).toBe(false);
+  });
+
+  it.each([
+    ["closed without an outcome", { outcome: null }],
+    ["open with an outcome", { status: "OPEN" }],
+    ["closed and waiting", { waitingFor: "EXTERNAL" }],
+  ])("refuses work %s", (_name, change) =>
+  {
+    const event = eventNamed("WORK_CLOSED");
+    const changed = { ...event.payload.work, ...change };
+    expect(accepts(OutboxEventSchema, { ...event, payload: { work: changed } })).toBe(false);
+  });
+});

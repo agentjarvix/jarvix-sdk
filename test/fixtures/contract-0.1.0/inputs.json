@@ -1,0 +1,345 @@
+{
+  "tenantSettings": {
+    "externalTenantId": "hospital-1",
+    "name": "Hospital One",
+    "contactHours": [
+      {
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "start": "08:00",
+        "end": "18:00"
+      }
+    ],
+    "timeZone": "America/Sao_Paulo",
+    "locale": "pt-BR",
+    "monthlySpendingLimitUsd": "50.00",
+    "personality": {
+      "name": "Nina",
+      "tone": "Calm",
+      "personality": "Direct",
+      "disclosesVirtualAssistant": true,
+      "otherSubjects": "Returns to the matter"
+    },
+    "retentionDays": 365,
+    "approvalRequirements": [
+      {
+        "action": "reschedule",
+        "approver": {
+          "externalPersonId": "head"
+        }
+      }
+    ],
+    "team": [
+      {
+        "externalPersonId": "head",
+        "name": "Head",
+        "addresses": [
+          {
+            "channel": "WHATSAPP",
+            "address": "+550000000009"
+          }
+        ]
+      }
+    ],
+    "capabilities": {
+      "follow-up": {
+        "enabled": true,
+        "settings": {
+          "intervalMinutes": 60,
+          "maximumAttempts": 3
+        }
+      },
+      "negotiation": {
+        "enabled": false
+      },
+      "groups": {
+        "enabled": true,
+        "settings": {
+          "when": [
+            "CALLED"
+          ]
+        }
+      }
+    },
+    "applicationAnswerMinutes": 15
+  },
+  "requests": {
+    "criticalFinding": {
+      "kind": "OBJECTIVE",
+      "externalTenantId": "hospital-1",
+      "externalRequestId": "finding-881",
+      "goal": "Have one physician confirm having spoken with the radiologist about this finding. Write in private first to Dr. Ana, who ordered the exam, and then to Dr. Leo, who is on duty. If neither answers, call in the group of the team on duty. Give the radiologist's contact to whoever takes it. When the deadline is close and nobody confirmed, tell the radiologist, Dr. Rui, to call.",
+      "people": [
+        {
+          "externalPersonId": "dr-ana",
+          "name": "Dr. Ana",
+          "addresses": [
+            {
+              "channel": "WHATSAPP",
+              "address": "+550000000001"
+            }
+          ]
+        },
+        {
+          "externalPersonId": "dr-leo",
+          "name": "Dr. Leo",
+          "addresses": [
+            {
+              "channel": "WHATSAPP",
+              "address": "+550000000002"
+            }
+          ]
+        },
+        {
+          "externalPersonId": "dr-rui",
+          "name": "Dr. Rui",
+          "addresses": [
+            {
+              "channel": "WHATSAPP",
+              "address": "+550000000009"
+            }
+          ]
+        }
+      ],
+      "urgency": "EMERGENCY",
+      "validOutsideHours": true,
+      "deadline": "2026-12-24T15:00:00-03:00",
+      "capabilities": [
+        "follow-up",
+        "coordination",
+        "groups"
+      ],
+      "capabilitySettings": {
+        "follow-up": {
+          "intervalMinutes": 5,
+          "maximumAttempts": 2
+        }
+      },
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "receivedBy",
+          "receivedAt"
+        ],
+        "properties": {
+          "receivedBy": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "groups": [
+        {
+          "groupId": "group-on-duty",
+          "text": "There is a critical finding waiting for a physician of the team on duty. Whoever can take it, please answer here."
+        }
+      ],
+      "applicationAnswerMinutes": 10
+    },
+    "quotes": {
+      "kind": "OBJECTIVE",
+      "externalTenantId": "jarvix-assistant",
+      "externalRequestId": "quote-52",
+      "onBehalfOf": {
+        "externalPersonId": "bia"
+      },
+      "goal": "Get a plumber to fix the kitchen leak this week, and close with the option Bia chooses.",
+      "context": "Leak under the kitchen sink since yesterday. Neighborhood: Centro.",
+      "people": [
+        {
+          "externalPersonId": "provider-1",
+          "name": "Plumber 1",
+          "addresses": [
+            {
+              "channel": "WHATSAPP",
+              "address": "+550000000011"
+            }
+          ]
+        },
+        {
+          "externalPersonId": "provider-2",
+          "name": "Plumber 2",
+          "addresses": [
+            {
+              "channel": "WHATSAPP",
+              "address": "+550000000012"
+            }
+          ]
+        },
+        {
+          "externalPersonId": "provider-3",
+          "name": "Plumber 3",
+          "addresses": [
+            {
+              "channel": "WHATSAPP",
+              "address": "+550000000013"
+            }
+          ]
+        }
+      ],
+      "capabilities": [
+        "follow-up",
+        "coordination",
+        "negotiation",
+        "approval"
+      ],
+      "capabilitySettings": {
+        "negotiation": {
+          "limits": "Up to BRL 300, on weekdays."
+        }
+      },
+      "needsApplicationConfirmation": true,
+      "actions": [
+        {
+          "name": "accept-quote",
+          "description": "Close with one provider",
+          "approval": "REQUIRED",
+          "approver": {
+            "externalPersonId": "bia"
+          }
+        }
+      ],
+      "files": [
+        {
+          "fileId": "0199a000-0000-7000-8000-000000000090",
+          "caption": "The leak"
+        }
+      ],
+      "resultSchema": {
+        "type": "object",
+        "properties": {
+          "chosen": {
+            "type": "string"
+          },
+          "priceBrl": {
+            "type": "number"
+          },
+          "date": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "conversation": {
+      "kind": "CONVERSATION",
+      "externalTenantId": "band-1",
+      "externalRequestId": "ask-1",
+      "goal": "Ask Lucas whether he can play on Sunday.",
+      "people": [
+        {
+          "personId": "0199a000-0000-7000-8000-000000000005"
+        }
+      ]
+    },
+    "fact": {
+      "kind": "FACT",
+      "externalTenantId": "gym-1",
+      "externalRequestId": "overdue-7",
+      "fact": "João's payment is overdue."
+    }
+  },
+  "changeRequest": {
+    "externalTenantId": "hospital-1",
+    "externalRequestId": "finding-881",
+    "urgency": "HIGH",
+    "deadline": null
+  },
+  "cancelRequest": {
+    "externalTenantId": "hospital-1",
+    "externalRequestId": "finding-881",
+    "reason": "The exam was cancelled."
+  },
+  "answerQuestion": [
+    {
+      "externalTenantId": "jarvix-assistant",
+      "questionId": "0199a000-0000-7000-8000-000000000070",
+      "answer": "PVC"
+    },
+    {
+      "externalTenantId": "jarvix-assistant",
+      "questionId": "0199a000-0000-7000-8000-000000000070",
+      "unknown": true
+    }
+  ],
+  "confirmObjective": [
+    {
+      "externalTenantId": "jarvix-assistant",
+      "workId": "0199a000-0000-7000-8000-000000000050",
+      "confirmed": true
+    },
+    {
+      "externalTenantId": "jarvix-assistant",
+      "workId": "0199a000-0000-7000-8000-000000000050",
+      "confirmed": false,
+      "reason": "The leak came back."
+    }
+  ],
+  "getWork": {
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050"
+  },
+  "listWork": {
+    "externalTenantId": "hospital-1",
+    "capability": "groups",
+    "after": "next-page"
+  },
+  "finishOrCancelWork": {
+    "externalTenantId": "hospital-1",
+    "capability": "groups",
+    "decision": "FINISH"
+  },
+  "identifyPerson": [
+    {
+      "externalTenantId": "hospital-1",
+      "person": {
+        "externalPersonId": "dr-ana"
+      },
+      "addresses": [
+        {
+          "channel": "WHATSAPP",
+          "address": "+550000000001"
+        },
+        {
+          "channel": "WHATSAPP",
+          "address": "+550000000008"
+        }
+      ]
+    },
+    {
+      "externalTenantId": "hospital-1",
+      "personId": "0199a000-0000-7000-8000-000000000005",
+      "externalPersonId": "dr-new"
+    }
+  ],
+  "erasePerson": [
+    {
+      "externalTenantId": "hospital-1",
+      "person": {
+        "externalPersonId": "dr-ana"
+      }
+    },
+    {
+      "externalTenantId": "hospital-1",
+      "person": {
+        "personId": "0199a000-0000-7000-8000-000000000005"
+      }
+    }
+  ],
+  "listOutboxEvents": {
+    "externalTenantId": "hospital-1",
+    "workId": "0199a000-0000-7000-8000-000000000050",
+    "after": "next-page"
+  },
+  "listGroups": {
+    "externalTenantId": "hospital-1",
+    "after": "next-page"
+  }
+}

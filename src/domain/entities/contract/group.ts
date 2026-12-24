@@ -1,0 +1,33 @@
+import { z } from "zod";
+import { CursorSchema, LongTextSchema } from "./values.ts";
+
+/** Envoy's own id of a group, taken from GroupPage and sent back as it came. */
+export const GroupIdSchema = z.string().min(1).max(200);
+
+/**
+ * A group that a request uses, with the text of what can be said there. Everything else in the request is private:
+ * when Envoy writes in the group, its agent receives this text and not the rest.
+ */
+export const RequestGroupSchema = z.strictObject({ groupId: GroupIdSchema, text: LongTextSchema });
+export type RequestGroup = z.infer<typeof RequestGroupSchema>;
+
+const groupFields = { groupId: GroupIdSchema, name: z.string() };
+
+export const GroupSchema = z.strictObject(groupFields);
+export type Group = z.infer<typeof GroupSchema>;
+
+export const ReceivedGroupSchema = z.object(groupFields);
+export type ReceivedGroup = z.infer<typeof ReceivedGroupSchema>;
+
+/** The answer to ListGroups: the groups that the tenant's number is in. A null cursor ends the list. */
+export const GroupPageSchema = z.strictObject({
+  groups: z.array(GroupSchema),
+  next: CursorSchema.nullable(),
+});
+export type GroupPage = z.infer<typeof GroupPageSchema>;
+
+export const ReceivedGroupPageSchema = z.object({
+  groups: z.array(ReceivedGroupSchema),
+  next: CursorSchema.nullable(),
+});
+export type ReceivedGroupPage = z.infer<typeof ReceivedGroupPageSchema>;

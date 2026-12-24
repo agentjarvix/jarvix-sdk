@@ -82,9 +82,7 @@ export class OvertureReader
   {
     const root = await this.json(catalogUrl, signal);
     const releases = links(root).filter((link) => link.rel === "child").map((link) =>
-      textValue(objectValue(root)["latest"]) === new URL(link.href).pathname.split("/")[1]
-        ? textValue(objectValue(root)["latest"])
-        : new URL(link.href).pathname.split("/")[1]
+      new URL(link.href).pathname.split("/")[1]
     );
     if (releases.some((release) => release === undefined || !/^\d{4}-\d{2}-\d{2}\.\d+$/u.test(release)))
     {

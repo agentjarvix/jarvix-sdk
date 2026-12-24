@@ -1,0 +1,113 @@
+import { z } from "zod";
+import { OutcomeSchema, ReceivedOutcomeSchema } from "./outcome.ts";
+import { KnownPersonSchema, ReceivedKnownPersonSchema } from "./person.ts";
+import { CursorSchema, UnknownValueSchema, UtcInstantSchema } from "./values.ts";
+
+export const ParticipantStatusSchema = z.enum(["WAITING", "CONTACTED", "REPLIED", "RELEASED", "UNREACHABLE"]);
+/** What a reply said of the contact: a closed business, a wrong number or a refusal of this work. */
+export const ParticipantOutcomeSchema = z.enum(["CLOSED", "WRONG_NUMBER", "REFUSED"]);
+
+const participantFields = {
+  contactedAt: UtcInstantSchema.nullable(),
+  firstReplyAt: UtcInstantSchema.nullable(),
+};
+
+/** A person with whom a piece of work talks. */
+export const ParticipantSchema = z.strictObject({
+  ...participantFields,
+  person: KnownPersonSchema,
+  status: ParticipantStatusSchema,
+  outcome: ParticipantOutcomeSchema.nullable(),
+});
+export type Participant = z.infer<typeof ParticipantSchema>;
+
+export const ReceivedParticipantSchema = z.object({
+  ...participantFields,
+  person: ReceivedKnownPersonSchema,
+  status: ParticipantStatusSchema.or(UnknownValueSchema),
+  outcome: ParticipantOutcomeSchema.or(UnknownValueSchema).nullable(),
+});
+export type ReceivedParticipant = z.infer<typeof ReceivedParticipantSchema>;
+
+export const ApprovalStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED", "EXPIRED"]);
+
+const approvalFields = {
+  /** The name of the action, and what exactly was approved. */
+  action: z.string().min(1),
+  description: z.string().min(1),
+  requestedAt: UtcInstantSchema,
+  decidedAt: UtcInstantSchema.nullable(),
+};
+
+/** An OK for one exact action. When a condition changes, it takes another one. */
+export const ApprovalSchema = z.strictObject({
+  ...approvalFields,
+  status: ApprovalStatusSchema,
+  /** Null while pending, or when that person was erased. */
+  decidedBy: KnownPersonSchema.nullable(),
+});
+export type Approval = z.infer<typeof ApprovalSchema>;
+
+export const ReceivedApprovalSchema = z.object({
+  ...approvalFields,
+  status: ApprovalStatusSchema.or(UnknownValueSchema),
+  decidedBy: ReceivedKnownPersonSchema.nullable(),
+});
+export type ReceivedApproval = z.infer<typeof ReceivedApprovalSchema>;
+
+/** A fact is not a kind of work: the work it starts is an objective or a conversation. */
+export const WorkKindSchema = z.enum(["OBJECTIVE", "CONVERSATION"]);
+export const WorkStatusSchema = z.enum(["OPEN", "CLOSED"]);
+export const WaitingForSchema = z.enum(["REQUESTER", "EXTERNAL", "INTERVENTION"]);
+
+const workFields = {
+  workId: z.uuidv7(),
+  /** Null when the work started in a chat. */
+  externalRequestId: z.string().nullable(),
+  goal: z.string().min(1),
+  /** The work that continues this one, when both were about the same problem. */
+  mergedIntoWorkId: z.uuidv7().nullable(),
+};
+
+/** What Envoy does to answer a request or someone who wrote, from the start to the result. */
+export const WorkSchema = z.strictObject({
+  ...workFields,
+  kind: WorkKindSchema,
+  status: WorkStatusSchema,
+  /** What open work waits for; null when it waits for nothing. */
+  waitingFor: WaitingForSchema.nullable(),
+  participants: z.array(ParticipantSchema),
+  approvals: z.array(ApprovalSchema),
+  outcome: OutcomeSchema.nullable(),
+}).refine(
+  (work) => (work.status === "CLOSED") === (work.outcome !== null || work.mergedIntoWorkId !== null),
+  {
+    path: ["outcome"],
+    error: "Only closed work has an outcome or continues in another one, and it has one of them.",
+  },
+).refine((work) => work.status === "OPEN" || work.waitingFor === null, {
+  path: ["waitingFor"],
+  error: "Closed work waits for nothing.",
+});
+export type Work = z.infer<typeof WorkSchema>;
+
+export const ReceivedWorkSchema = z.object({
+  ...workFields,
+  kind: WorkKindSchema.or(UnknownValueSchema),
+  status: WorkStatusSchema.or(UnknownValueSchema),
+  waitingFor: WaitingForSchema.or(UnknownValueSchema).nullable(),
+  participants: z.array(ReceivedParticipantSchema),
+  approvals: z.array(ReceivedApprovalSchema),
+  outcome: ReceivedOutcomeSchema.nullable(),
+});
+export type ReceivedWork = z.infer<typeof ReceivedWorkSchema>;
+
+/** The answer to ListWork. A null cursor ends the list. */
+export const WorkPageSchema = z.strictObject({ work: z.array(WorkSchema), next: CursorSchema.nullable() });
+export type WorkPage = z.infer<typeof WorkPageSchema>;
+
+export const ReceivedWorkPageSchema = z.object({
+  work: z.array(ReceivedWorkSchema),
+  next: CursorSchema.nullable(),
+});
+export type ReceivedWorkPage = z.infer<typeof ReceivedWorkPageSchema>;

@@ -1,0 +1,231 @@
+import { z } from "zod";
+import { MessageSchema, ReceivedMessageSchema } from "./message.ts";
+import { ProposedOutcomeSchema, ReceivedProposedOutcomeSchema } from "./outcome.ts";
+import { KnownPersonSchema, ReceivedKnownPersonSchema } from "./person.ts";
+import { CursorSchema, UsdSchema, UtcInstantSchema } from "./values.ts";
+import { ReceivedWorkSchema, WorkSchema } from "./work.ts";
+
+/**
+ * The headers of a delivery, in the open Standard Webhooks format. The id is the event's, the same in every
+ * attempt. The signature may list several, separated by spaces, while the application's secret is being changed.
+ */
+export const outboxEventHeaders = {
+  id: "webhook-id",
+  timestamp: "webhook-timestamp",
+  signature: "webhook-signature",
+} as const;
+
+const eventFields = {
+  /** The same event may arrive twice, and its id tells it apart. */
+  id: z.uuidv7(),
+  externalTenantId: z.string().min(1),
+  createdAt: UtcInstantSchema,
+};
+
+const workEventFields = {
+  ...eventFields,
+  workId: z.uuidv7(),
+  /** Null when the work started in a chat. */
+  externalRequestId: z.string().nullable(),
+  /** It grows within the work and may skip numbers, because erasing a person deletes the events about them. */
+  sequence: z.int().positive(),
+};
+
+/** An event of the tenant, not of a piece of work. It has no order and never holds back another event. */
+const tenantEventFields = {
+  ...eventFields,
+  workId: z.null(),
+  externalRequestId: z.null(),
+  sequence: z.null(),
+};
+
+const questionAskedFields = {
+  questionId: z.uuidv7(),
+  question: z.string().min(1),
+  /** After it, Envoy asks the tenant's team. */
+  answerBy: UtcInstantSchema,
+};
+const deadlinePassedFields = { deadline: UtcInstantSchema };
+const workReopenedFields = { reason: z.string().min(1) };
+/** Only the ids, because everything else about the person is gone. */
+const personErasedFields = {
+  personId: z.uuidv7(),
+  externalPersonId: z.string().nullable(),
+  erasedAt: UtcInstantSchema,
+};
+const spendingWarningFields = {
+  month: z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])$/u),
+  spentUsd: UsdSchema,
+  limitUsd: UsdSchema,
+};
+
+export const OutboxEventNameSchema = z.enum([
+  "WORK_STARTED",
+  "QUESTION_ASKED",
+  "CONFIRMATION_REQUESTED",
+  "DEADLINE_PASSED",
+  "PERSON_UNREACHABLE",
+  "CONTACT_REFUSED",
+  "SEND_UNCERTAIN",
+  "WORK_CLOSED",
+  "WORK_REOPENED",
+  "MESSAGE_AFTER_CLOSE",
+  "PERSON_ERASED",
+  "SPENDING_WARNING",
+]);
+
+/** What Envoy tells the application, kept until it is delivered and available to fetch afterwards. */
+export const OutboxEventSchema = z.discriminatedUnion("event", [
+  z.strictObject({
+    ...workEventFields,
+    event: z.literal("WORK_STARTED"),
+    payload: z.strictObject({ work: WorkSchema }),
+  }),
+  z.strictObject({
+    ...workEventFields,
+    event: z.literal("QUESTION_ASKED"),
+    payload: z.strictObject(questionAskedFields),
+  }),
+  z.strictObject({
+    ...workEventFields,
+    event: z.literal("CONFIRMATION_REQUESTED"),
+    payload: z.strictObject({ outcome: ProposedOutcomeSchema }),
+  }),
+  z.strictObject({
+    ...workEventFields,
+    event: z.literal("DEADLINE_PASSED"),
+    payload: z.strictObject(deadlinePassedFields),
+  }),
+  z.strictObject({
+    ...workEventFields,
+    event: z.literal("PERSON_UNREACHABLE"),
+    payload: z.strictObject({ person: KnownPersonSchema }),
+  }),
+  z.strictObject({
+    ...workEventFields,
+    event: z.literal("CONTACT_REFUSED"),
+    payload: z.strictObject({ person: KnownPersonSchema }),
+  }),
+  z.strictObject({
+    ...workEventFields,
+    event: z.literal("SEND_UNCERTAIN"),
+    payload: z.strictObject({ messageId: z.uuidv7(), person: KnownPersonSchema.nullable() }),
+  }),
+  z.strictObject({
+    ...workEventFields,
+    event: z.literal("WORK_CLOSED"),
+    payload: z.strictObject({ work: WorkSchema }),
+  }),
+  z.strictObject({
+    ...workEventFields,
+    event: z.literal("WORK_REOPENED"),
+    payload: z.strictObject(workReopenedFields),
+  }),
+  z.strictObject({
+    ...workEventFields,
+    event: z.literal("MESSAGE_AFTER_CLOSE"),
+    payload: z.strictObject({ message: MessageSchema }),
+  }),
+  z.strictObject({
+    ...tenantEventFields,
+    event: z.literal("PERSON_ERASED"),
+    payload: z.strictObject(personErasedFields),
+  }),
+  z.strictObject({
+    ...tenantEventFields,
+    event: z.literal("SPENDING_WARNING"),
+    payload: z.strictObject(spendingWarningFields),
+  }),
+]);
+export type OutboxEvent = z.infer<typeof OutboxEventSchema>;
+
+/** An event that Envoy started sending after this version of the SDK, with its own name and payload kept. */
+const UnknownEventSchema = z.object({
+  ...eventFields,
+  workId: z.uuidv7().nullable(),
+  externalRequestId: z.string().nullable(),
+  sequence: z.int().positive().nullable(),
+  event: z.string().refine((name) => !OutboxEventNameSchema.safeParse(name).success),
+  payload: z.record(z.string(), z.json()),
+}).transform(({ event, ...fields }) => ({ ...fields, event: "UNKNOWN" as const, unknownEvent: event }));
+
+/** An event as an application reads it: what a newer Envoy added is ignored or comes as UNKNOWN, and never fails. */
+export const ReceivedOutboxEventSchema = z.union([
+  z.discriminatedUnion("event", [
+    z.object({
+      ...workEventFields,
+      event: z.literal("WORK_STARTED"),
+      payload: z.object({ work: ReceivedWorkSchema }),
+    }),
+    z.object({
+      ...workEventFields,
+      event: z.literal("QUESTION_ASKED"),
+      payload: z.object(questionAskedFields),
+    }),
+    z.object({
+      ...workEventFields,
+      event: z.literal("CONFIRMATION_REQUESTED"),
+      payload: z.object({ outcome: ReceivedProposedOutcomeSchema }),
+    }),
+    z.object({
+      ...workEventFields,
+      event: z.literal("DEADLINE_PASSED"),
+      payload: z.object(deadlinePassedFields),
+    }),
+    z.object({
+      ...workEventFields,
+      event: z.literal("PERSON_UNREACHABLE"),
+      payload: z.object({ person: ReceivedKnownPersonSchema }),
+    }),
+    z.object({
+      ...workEventFields,
+      event: z.literal("CONTACT_REFUSED"),
+      payload: z.object({ person: ReceivedKnownPersonSchema }),
+    }),
+    z.object({
+      ...workEventFields,
+      event: z.literal("SEND_UNCERTAIN"),
+      payload: z.object({ messageId: z.uuidv7(), person: ReceivedKnownPersonSchema.nullable() }),
+    }),
+    z.object({
+      ...workEventFields,
+      event: z.literal("WORK_CLOSED"),
+      payload: z.object({ work: ReceivedWorkSchema }),
+    }),
+    z.object({
+      ...workEventFields,
+      event: z.literal("WORK_REOPENED"),
+      payload: z.object(workReopenedFields),
+    }),
+    z.object({
+      ...workEventFields,
+      event: z.literal("MESSAGE_AFTER_CLOSE"),
+      payload: z.object({ message: ReceivedMessageSchema }),
+    }),
+    z.object({
+      ...tenantEventFields,
+      event: z.literal("PERSON_ERASED"),
+      payload: z.object(personErasedFields),
+    }),
+    z.object({
+      ...tenantEventFields,
+      event: z.literal("SPENDING_WARNING"),
+      payload: z.object(spendingWarningFields),
+    }),
+  ]),
+  UnknownEventSchema,
+]);
+export type ReceivedOutboxEvent = z.infer<typeof ReceivedOutboxEventSchema>;
+
+/** The answer to ListOutboxEvents. A null cursor ends the list. */
+export const OutboxEventPageSchema = z.strictObject({
+  events: z.array(OutboxEventSchema),
+  next: CursorSchema.nullable(),
+});
+export type OutboxEventPage = z.infer<typeof OutboxEventPageSchema>;
+
+export const ReceivedOutboxEventPageSchema = z.object({
+  events: z.array(ReceivedOutboxEventSchema),
+  next: CursorSchema.nullable(),
+});
+export type ReceivedOutboxEventPage = z.infer<typeof ReceivedOutboxEventPageSchema>;
