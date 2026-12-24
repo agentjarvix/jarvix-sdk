@@ -52,7 +52,8 @@ export const ApprovalSchema = z.strictObject({
   status: ApprovalStatusSchema,
   /**
    * The one person asked, even after the decision. Null while nobody is named: Envoy waits for the application to say
-   * who decides. Absent when Envoy did not say.
+   * who decides. In work for a group with nobody named, it is the member who asked, and any member may decide. Absent
+   * when Envoy did not say.
    */
   waitingFor: KnownPersonSchema.nullable().optional(),
   /** Null while pending, or when that person was erased. */
