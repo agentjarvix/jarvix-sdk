@@ -74,6 +74,7 @@
       "externalTenantId": "hospital-1",
       "externalRequestId": "finding-881",
       "goal": "Have one physician confirm having spoken with the radiologist about this finding. Write in private first to Dr. Ana, who ordered the exam, and then to Dr. Leo, who is on duty. If neither answers, call in the group of the team on duty. Give the radiologist's contact to whoever takes it. When the deadline is close and nobody confirmed, tell the radiologist, Dr. Rui, to call.",
+      "context": "Patient: Maria Example. Finding, as the radiologist wrote it: \"Acute pulmonary embolism.\" Report: https://hospital.example/reports/881 (opens after a login).",
       "people": [
         {
           "externalPersonId": "dr-ana",
