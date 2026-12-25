@@ -577,16 +577,20 @@ describe("What an application sends", () =>
     }
   });
 
-  it("types follow-up and negotiation, and leaves the settings of the others to their manifests", () =>
+  it("leaves the settings of every capability to its manifest", () =>
   {
     const withSettings = (capabilitySettings: unknown): unknown => ({ ...fact, capabilitySettings });
-    expect(accepts(RequestSchema, withSettings({ "follow-up": {}, negotiation: {} }))).toBe(true);
-    expect(accepts(RequestSchema, withSettings({ "follow-up": { maximumAttempts: 0 } }))).toBe(false);
-    expect(accepts(RequestSchema, withSettings({ negotiation: { limits: 300 } }))).toBe(false);
+    const daily = { "follow-up": { unrequestedDailyLimit: 1 } };
+    expect(RequestSchema.parse(withSettings(daily))).toMatchObject({ capabilitySettings: daily });
     expect(accepts(RequestSchema, withSettings({ "of-the-application": { any: ["thing"] } }))).toBe(true);
+    expect(accepts(RequestSchema, withSettings({ negotiation: "up to 300" }))).toBe(false);
+    const capabilities = { "follow-up": { enabled: true, settings: daily["follow-up"] } };
+    expect(TenantSettingsSchema.parse({ ...inputs.tenantSettings, capabilities })).toMatchObject({
+      capabilities,
+    });
     expect(accepts(TenantSettingsSchema, {
       ...inputs.tenantSettings,
-      capabilities: { "follow-up": { enabled: true, settings: { every: "hour" } } },
+      capabilities: { "follow-up": { settings: daily["follow-up"] } },
     })).toBe(false);
   });
 
