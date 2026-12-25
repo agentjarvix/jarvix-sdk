@@ -56,7 +56,6 @@ describe("an application's own capability", () =>
     ["settings", withExtension({ settings: { type: "object" } })],
     ["model aliases", withExtension({ modelAliases: ["decision"] })],
     ["access", withExtension({ access: [{ kind: "READ_MEMORY" }] })],
-    ["costs", withExtension({ costs: [{ unit: "SEARCH", usd: "0.01", description: "A search" }] })],
     ["another capability", withExtension({ requires: ["web-search"] })],
     ["the kind of an installed one", withExtension({ kind: "CORE" })],
     ["a timer", withExtension({ wakes: [{ on: "TIMER" }] })],

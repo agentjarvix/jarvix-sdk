@@ -47,16 +47,6 @@ export const CapabilityAccessSchema = z.discriminatedUnion("kind", [
 ]);
 export type CapabilityAccess = z.infer<typeof CapabilityAccessSchema>;
 
-/** A cost of its own, beyond the models it uses through the Runtime's aliases, which the Runtime meters by itself. */
-export const CapabilityCostSchema = z.strictObject({
-  /** What is counted, such as SEARCH. */
-  unit: z.string().regex(/^[A-Z][A-Z0-9_]{0,49}$/u),
-  /** US dollars per unit, as decimal text. */
-  usd: z.string().regex(/^\d{1,6}(?:\.\d{1,6})?$/u),
-  description: z.string().min(1).max(500),
-});
-export type CapabilityCost = z.infer<typeof CapabilityCostSchema>;
-
 /** The Runtime's part of a manifest, the same for a core and a community capability. */
 export const RuntimeExtensionSchema = z.strictObject({
   /** CORE runs in the Runtime's process; COMMUNITY runs in a separate process that the Runtime starts and stops. */
@@ -92,7 +82,6 @@ export const RuntimeExtensionSchema = z.strictObject({
   /** The model aliases it uses, such as decision; the application fills each one. */
   modelAliases: z.array(NameSchema).max(10).readonly().default([]),
   access: z.array(CapabilityAccessSchema).max(20).readonly().default([]),
-  costs: z.array(CapabilityCostSchema).max(10).readonly().default([]),
 });
 export type RuntimeExtension = z.infer<typeof RuntimeExtensionSchema>;
 

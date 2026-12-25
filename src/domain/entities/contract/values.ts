@@ -46,9 +46,6 @@ export const LocaleSchema = z.string().max(100).refine(supportedLocale, "Unsuppo
 
 export const TimeZoneSchema = z.string().max(100).refine(supportedTimeZone, "Unsupported time zone");
 
-/** US dollars as decimal text, such as "150.00", because a number would round them. */
-export const UsdSchema = z.string().regex(/^\d{1,10}(?:\.\d{1,2})?$/u);
-
 /** An instant that an application sends, with its offset. */
 export const InstantSchema = z.iso.datetime({ offset: true });
 

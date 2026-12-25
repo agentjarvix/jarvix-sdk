@@ -15,7 +15,7 @@ const MessageWakeSchema = z.strictObject({
   scope: z.enum(["PRIVATE", "GROUP", "ANY"]),
 });
 
-/** It has no code, settings, models, access or costs of its own, so any of them is an unknown field. */
+/** It has no code, settings, models or access of its own, so any of them is an unknown field. */
 const ApplicationExtensionSchema = z.strictObject({
   kind: z.literal("APPLICATION"),
   wakes: z.array(MessageWakeSchema).min(1).max(2),

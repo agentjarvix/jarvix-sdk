@@ -17,7 +17,6 @@
     ],
     "timeZone": "America/Sao_Paulo",
     "locale": "pt-BR",
-    "monthlySpendingLimitUsd": "50.00",
     "personality": {
       "name": "Nina",
       "tone": "Calm",

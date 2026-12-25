@@ -8,7 +8,6 @@ import {
   NameSchema,
   ShortTextSchema,
   TimeZoneSchema,
-  UsdSchema,
 } from "./values.ts";
 
 /** A period of the week in the tenant's time zone; weekdays go from 1, Monday, to 7, Sunday. */
@@ -82,8 +81,6 @@ export const requiredTenantFields = {
 export const TenantSettingsSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
   ...requiredTenantFields,
-  /** Without one, there is no limit. */
-  monthlySpendingLimitUsd: UsdSchema.optional(),
   personality: PersonalitySchema.optional(),
   /** Without it, conversations and memories are kept until someone asks to erase them. */
   retentionDays: RetentionDaysSchema.optional(),
@@ -125,7 +122,6 @@ export const ChangeTenantSettingsSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
   ...z.strictObject(requiredTenantFields).partial().shape,
   status: TenantStatusSchema.optional(),
-  monthlySpendingLimitUsd: UsdSchema.nullable().optional(),
   personality: PersonalitySchema.nullable().optional(),
   retentionDays: RetentionDaysSchema.nullable().optional(),
   approvalRequirements: ApprovalRequirementsSchema.nullable().optional(),

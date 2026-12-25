@@ -556,19 +556,5 @@
       "externalPersonId": "dr-ana",
       "erasedAt": "2026-12-24T17:31:05Z"
     }
-  },
-  {
-    "id": "0199a000-0000-7000-8000-000000000215",
-    "externalTenantId": "hospital-1",
-    "workId": null,
-    "externalRequestId": null,
-    "sequence": null,
-    "createdAt": "2026-12-24T17:31:05Z",
-    "event": "SPENDING_WARNING",
-    "payload": {
-      "month": "2026-12",
-      "spentUsd": "40.10",
-      "limitUsd": "50.00"
-    }
   }
 ]

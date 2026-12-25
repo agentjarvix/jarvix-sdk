@@ -15,21 +15,13 @@ import {
   TenantDataPeopleSchema,
   TenantStatusSchema,
 } from "./tenant-settings.ts";
-import {
-  AnswerMinutesSchema,
-  ExternalIdSchema,
-  UnknownValueSchema,
-  UsdSchema,
-  UtcInstantSchema,
-} from "./values.ts";
+import { AnswerMinutesSchema, ExternalIdSchema, UnknownValueSchema, UtcInstantSchema } from "./values.ts";
 
 /** A tenant as the Runtime answers it: its settings, with nothing left out. */
 export const TenantSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
   ...requiredTenantFields,
   status: TenantStatusSchema,
-  /** Null is no limit. */
-  monthlySpendingLimitUsd: UsdSchema.nullable(),
   /** Only what the tenant chose for itself. */
   personality: PersonalitySchema,
   /** Null keeps conversations and memories until someone asks to erase them. */
@@ -58,7 +50,6 @@ export const ReceivedTenantSchema = z.object({
   timeZone: z.string(),
   locale: z.string(),
   status: TenantStatusSchema.or(UnknownValueSchema),
-  monthlySpendingLimitUsd: z.string().nullable(),
   personality: z.object({
     name: z.string().optional(),
     tone: z.string().optional(),

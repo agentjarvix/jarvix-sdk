@@ -3,7 +3,6 @@
     "externalTenantId": "hospital-1",
     "name": "Hospital One North",
     "status": "INACTIVE",
-    "monthlySpendingLimitUsd": null,
     "retentionDays": null
   },
   "tenant": {
@@ -24,7 +23,6 @@
     ],
     "timeZone": "America/Sao_Paulo",
     "locale": "pt-BR",
-    "monthlySpendingLimitUsd": "50.00",
     "personality": {
       "name": "Nina",
       "tone": "Calm",
@@ -96,7 +94,6 @@
     "timeZone": "America/Sao_Paulo",
     "locale": "pt-BR",
     "status": "INACTIVE",
-    "monthlySpendingLimitUsd": null,
     "personality": {},
     "retentionDays": null,
     "approvalRequirements": [],

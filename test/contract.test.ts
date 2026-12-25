@@ -51,7 +51,10 @@ import events from "./fixtures/contract-0.1.0/events.json" with { type: "json" }
 import inputs from "./fixtures/contract-0.1.0/inputs.json" with { type: "json" };
 import tenants from "./fixtures/contract-0.1.0/tenants.json" with { type: "json" };
 
-/** Every kind of input of the version 0.1.0. Never edited: a later version must still accept all of them. */
+/**
+ * Every kind of input of the version 0.1.0. Never edited: a later version must still accept all of them.
+ * 0.1.0 fixtures edited once, to remove the spending limit before any version was published or used by a client.
+ */
 const acceptedInputs: readonly [string, z.ZodType, unknown][] = [
   ["tenant settings", TenantSettingsSchema, inputs.tenantSettings],
   ["change of a tenant", ChangeTenantSettingsSchema, tenants.change],
@@ -331,7 +334,6 @@ describe("What an application sends", () =>
   });
 
   it.each([
-    ["monthlySpendingLimitUsd", true],
     ["personality", true],
     ["retentionDays", true],
     ["approvalRequirements", true],
@@ -562,19 +564,13 @@ describe("What an application sends", () =>
     expect(accepts(RequestSchema, { ...fact, deadline: "2026-12-24T15:00:00" })).toBe(false);
   });
 
-  it("takes money as decimal text only", () =>
+  it("takes no spending limit, neither of a tenant nor of a request", () =>
   {
-    for (const [limit, accepted] of [
-      ["50.00", true],
-      ["50", true],
-      [50, false],
-      ["50.001", false],
-      ["-1", false],
-    ])
-    {
-      expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, monthlySpendingLimitUsd: limit }))
-        .toBe(accepted);
-    }
+    const limit = { monthlySpendingLimitUsd: "50.00" };
+    const { externalTenantId } = tenants.change;
+    expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, ...limit })).toBe(false);
+    expect(accepts(ChangeTenantSettingsSchema, { externalTenantId, ...limit })).toBe(false);
+    expect(accepts(RequestSchema, { ...fact, ...limit })).toBe(false);
   });
 
   it("leaves the settings of every capability to its manifest", () =>
@@ -814,12 +810,9 @@ describe("What the Runtime sends", () =>
   it("leaves an event of no work without work, request and order, all together", () =>
   {
     const { workId, sequence } = eventNamed("DEADLINE_PASSED");
-    for (const name of ["PERSON_ERASED", "SPENDING_WARNING"])
+    for (const field of [{ workId }, { sequence }, { externalRequestId: "finding-881" }])
     {
-      for (const field of [{ workId }, { sequence }, { externalRequestId: "finding-881" }])
-      {
-        expect(accepts(OutboxEventSchema, { ...eventNamed(name), ...field })).toBe(false);
-      }
+      expect(accepts(OutboxEventSchema, { ...eventNamed("PERSON_ERASED"), ...field })).toBe(false);
     }
     expect(accepts(OutboxEventSchema, { ...eventNamed("DEADLINE_PASSED"), workId: null })).toBe(false);
     expect(accepts(OutboxEventSchema, { ...eventNamed("DEADLINE_PASSED"), sequence: null })).toBe(false);

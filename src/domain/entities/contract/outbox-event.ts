@@ -8,7 +8,7 @@ import {
   ReceivedKnownPersonSchema,
   ReceivedPersonReferenceSchema,
 } from "./person.ts";
-import { CursorSchema, UnknownValueSchema, UsdSchema, UtcInstantSchema } from "./values.ts";
+import { CursorSchema, UnknownValueSchema, UtcInstantSchema } from "./values.ts";
 import {
   ApprovalSchema,
   ParticipantSchema,
@@ -58,11 +58,6 @@ const personErasedFields = {
   personId: z.uuidv7(),
   externalPersonId: z.string().nullable(),
   erasedAt: UtcInstantSchema,
-};
-const spendingWarningFields = {
-  month: z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])$/u),
-  spentUsd: UsdSchema,
-  limitUsd: UsdSchema,
 };
 
 const PersonOrGroupSchema = z.union([
@@ -118,7 +113,6 @@ export const OutboxEventNameSchema = z.enum([
   "WORK_REOPENED",
   "MESSAGE_AFTER_CLOSE",
   "PERSON_ERASED",
-  "SPENDING_WARNING",
   "TALKED_WITH",
   "CONTACT_CHECKED",
   "CONVERSATION_WITH_TEAM",
@@ -204,11 +198,6 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
     ...tenantEventFields,
     event: z.literal("PERSON_ERASED"),
     payload: z.strictObject(personErasedFields),
-  }),
-  z.strictObject({
-    ...tenantEventFields,
-    event: z.literal("SPENDING_WARNING"),
-    payload: z.strictObject(spendingWarningFields),
   }),
   z.strictObject({
     ...tenantEventFields,
@@ -323,11 +312,6 @@ export const ReceivedOutboxEventSchema = z.union([
       ...tenantEventFields,
       event: z.literal("PERSON_ERASED"),
       payload: z.object(personErasedFields),
-    }),
-    z.object({
-      ...tenantEventFields,
-      event: z.literal("SPENDING_WARNING"),
-      payload: z.object(spendingWarningFields),
     }),
     z.object({
       ...tenantEventFields,
