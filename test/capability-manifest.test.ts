@@ -65,6 +65,18 @@ describe("capability manifest", () =>
     expect(CapabilityManifestSchema.safeParse(withOpensWork("yes")).success).toBe(false);
   });
 
+  test("joins the works that another capability opened unless it says not to", () =>
+  {
+    const joins = (stated: object) =>
+      CapabilityManifestSchema.safeParse({
+        ...followUp,
+        extensions: { [runtimeExtensionKey]: { ...followUp.extensions[runtimeExtensionKey], ...stated } },
+      }).data?.extensions[runtimeExtensionKey].joinsOpenedWork;
+    expect(joins({})).toBe(true);
+    expect(joins({ joinsOpenedWork: false })).toBe(false);
+    expect(joins({ joinsOpenedWork: "no" })).toBeUndefined();
+  });
+
   test("keeps fields of Agent Plugins and of other vendors that the Runtime does not read", () =>
   {
     const parsed = CapabilityManifestSchema.parse({

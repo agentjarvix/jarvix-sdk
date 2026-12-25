@@ -65,9 +65,15 @@ export const RuntimeExtensionSchema = z.strictObject({
   entry: z.string().min(1).optional(),
   /**
    * Its tool opens works of its own, as Delegated Conversations does. Its WORK instructions then reach only the works
-   * it opened, and the application's never reach those. Any other capability's reach every work.
+   * it opened, and the application's never reach those. Any other capability joins every work, unless
+   * `joinsOpenedWork` says otherwise.
    */
   opensWork: z.boolean().default(false),
+  /**
+   * False keeps it out of the works that another capability opened: there, it brings no instructions, tools or
+   * context. Follow-up says so, because a delegated conversation tells the person once and does not insist.
+   */
+  joinsOpenedWork: z.boolean().default(true),
   /** Filled by the application, then by the tenant, then by each request, field by field. */
   settings: SettingsSchemaSchema.optional(),
   wakes: z.array(CapabilityWakeSchema).max(10).readonly().default([]),
