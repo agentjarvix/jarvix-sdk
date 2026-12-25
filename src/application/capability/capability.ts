@@ -52,6 +52,11 @@ export interface CapabilityRun
   readonly owner: CapabilityDataOwner;
   /** The capability whose tool opened the work of this run; null for any other work, and when there is none. */
   readonly workCapability: string | null;
+  /**
+   * What woke the work: the same in every run of one wake, also one that is retried or that goes on after its steps
+   * ended, and another one when something new wakes the work. Null outside a work.
+   */
+  readonly wakeId: string | null;
   /** The conversation's. */
   readonly locale: string;
   /** The person's, or the operational one for a group or a person without one, as Jarvix reads it. */
@@ -162,6 +167,8 @@ export interface CapabilitySend
   readonly unanswered: number;
   /** The same for a send that is repeated after a crash. */
   readonly operationId: string;
+  /** Whether it is the notice of a capability; absent for the messages of the work itself. */
+  readonly notice?: boolean;
 }
 
 /** Someone the work talks with, without their address; who only decides an OK is not one. */

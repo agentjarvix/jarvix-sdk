@@ -45,6 +45,9 @@ export const TeamSchema = z.array(PersonSchema).max(50).refine(hasDistinctPeople
 
 export const RetentionDaysSchema = z.int().positive();
 
+/** How many people the Runtime talks to at the same time for one work. */
+export const MaximumActiveContactsSchema = z.int().positive();
+
 /** Who decides in work opened in a group, when nobody is named: only the member who asked, or any member. */
 export const GroupWorkDecidedBySchema = z.enum(["REQUESTER", "ANY_MEMBER"]);
 
@@ -86,6 +89,7 @@ export const TenantSettingsSchema = z.strictObject({
   retentionDays: RetentionDaysSchema.optional(),
   approvalRequirements: ApprovalRequirementsSchema.optional(),
   applicationAnswerMinutes: AnswerMinutesSchema.default(30),
+  maximumActiveContacts: MaximumActiveContactsSchema.default(3),
   /** Whom the Runtime asks, in this order, when the application does not answer a question. */
   team: TeamSchema.optional(),
   /** Whether the Runtime takes part in groups. While it is off, every group is as if it were blocked. */
@@ -126,6 +130,7 @@ export const ChangeTenantSettingsSchema = z.strictObject({
   retentionDays: RetentionDaysSchema.nullable().optional(),
   approvalRequirements: ApprovalRequirementsSchema.nullable().optional(),
   applicationAnswerMinutes: AnswerMinutesSchema.nullable().optional(),
+  maximumActiveContacts: MaximumActiveContactsSchema.nullable().optional(),
   team: TeamSchema.nullable().optional(),
   groupsEnabled: z.boolean().nullable().optional(),
   groupSpeaksBySelf: GroupSpeaksBySelfListSchema.nullable().optional(),

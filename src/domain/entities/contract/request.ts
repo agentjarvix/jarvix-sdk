@@ -69,7 +69,7 @@ const requestFields = {
   externalRequestId: ExternalIdSchema,
   /** What the work needs to know. */
   context: LongTextSchema.optional(),
-  /** Whom to talk with. The order means nothing: how to contact them belongs to the coordination capability. */
+  /** Whom to talk with. The order means nothing: the Runtime talks to maximumActiveContacts of them at a time. */
   people: PeopleSchema.optional(),
   groups: GroupsSchema.optional(),
   /** For whom the work is done; without it, the work is the application's own. */

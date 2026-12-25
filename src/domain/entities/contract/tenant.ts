@@ -6,6 +6,7 @@ import {
   GroupSpeaksBySelfListSchema,
   GroupSpeaksBySelfSchema,
   GroupWorkDecidedBySchema,
+  MaximumActiveContactsSchema,
   MemoryExcludedSubjectsSchema,
   PersonalitySchema,
   requiredTenantFields,
@@ -37,6 +38,7 @@ export const TenantSchema = z.strictObject({
   applicationAnswerMinutes: AnswerMinutesSchema,
   team: TeamSchema,
   /** Absent, as the ones down to answersStrangers, when the Runtime did not say. */
+  maximumActiveContacts: MaximumActiveContactsSchema.optional(),
   groupsEnabled: z.boolean().optional(),
   groupSpeaksBySelf: GroupSpeaksBySelfListSchema.optional(),
   groupWorkDecidedBy: GroupWorkDecidedBySchema.optional(),
@@ -68,6 +70,7 @@ export const ReceivedTenantSchema = z.object({
   approvalRequirements: z.array(z.object({ action: z.string(), approver: ReceivedPersonReferenceSchema })),
   applicationAnswerMinutes: z.int(),
   team: z.array(ReceivedPersonSchema),
+  maximumActiveContacts: z.int().optional(),
   groupsEnabled: z.boolean().optional(),
   groupSpeaksBySelf: z.array(GroupSpeaksBySelfSchema.or(UnknownValueSchema)).optional(),
   groupWorkDecidedBy: GroupWorkDecidedBySchema.or(UnknownValueSchema).optional(),

@@ -321,6 +321,7 @@ describe("What an application sends", () =>
     ["retentionDays", true],
     ["approvalRequirements", true],
     ["applicationAnswerMinutes", true],
+    ["maximumActiveContacts", true],
     ["team", true],
     ["groupWorkDecidedBy", true],
     ["memoryExcludedSubjects", true],
@@ -405,6 +406,24 @@ describe("What an application sends", () =>
     expect(ReceivedTenantSchema.parse(tenant)).toEqual(tenant);
     expect(ReceivedTenantSchema.parse({ ...tenant, groupWorkDecidedBy: "ADDED_LATER" }).groupWorkDecidedBy)
       .toBe("UNKNOWN");
+  });
+
+  it("talks to 3 people at a time for one work, unless the application gives another number", () =>
+  {
+    expect(TenantSettingsSchema.parse(inputs.tenantSettings).maximumActiveContacts).toBe(3);
+    const said = { maximumActiveContacts: 10 };
+    expect(TenantSettingsSchema.parse({ ...inputs.tenantSettings, ...said })).toMatchObject(said);
+    const change = { externalTenantId: "hospital-1", ...said };
+    expect(ChangeTenantSettingsSchema.parse(change)).toEqual(change);
+    for (const maximumActiveContacts of [0, -1, 1.5])
+    {
+      expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, maximumActiveContacts })).toBe(false);
+      expect(accepts(ChangeTenantSettingsSchema, { ...change, maximumActiveContacts })).toBe(false);
+    }
+    const tenant = { ...tenants.tenant, ...said };
+    expect(TenantSchema.parse(tenant)).toEqual(tenant);
+    expect(ReceivedTenantSchema.parse(tenant)).toEqual(tenant);
+    expect(TenantSchema.parse(tenants.tenant).maximumActiveContacts).toBeUndefined();
   });
 
   it("lets nobody see the whole tenant's data, unless the application names up to 50 people, each once", () =>

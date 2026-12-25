@@ -46,6 +46,7 @@ export {
   ContactHoursSchema,
   GroupSpeaksBySelfSchema,
   GroupWorkDecidedBySchema,
+  MaximumActiveContactsSchema,
   MemoryExcludedSubjectsSchema,
   type Personality,
   PersonalitySchema,
