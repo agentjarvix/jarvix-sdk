@@ -35,7 +35,7 @@ export const MessageContentSchema = z.discriminatedUnion("contentKind", [
 ]);
 export type MessageContent = z.infer<typeof MessageContentSchema>;
 
-/** Content of a kind that Envoy started sending after this version of the SDK. */
+/** Content of a kind that the Runtime started sending after this version of the SDK. */
 const UnknownContentSchema = z.object({
   contentKind: z.string().refine((kind) => !ContentKindSchema.safeParse(kind).success).pipe(
     UnknownValueSchema,
@@ -70,10 +70,10 @@ const messageFields = {
   occurredAt: UtcInstantSchema,
 };
 
-/** A message between Envoy and a person, as Envoy sends it to the application. */
+/** A message between the Runtime and a person, as the Runtime sends it to the application. */
 export const MessageSchema = z.strictObject({
   ...messageFields,
-  /** Whom Envoy wrote to or heard from; null when it wrote to a group. */
+  /** Whom the Runtime wrote to or heard from; null when it wrote to a group. */
   person: KnownPersonSchema.nullable(),
   direction: MessageDirectionSchema,
   content: MessageContentSchema,

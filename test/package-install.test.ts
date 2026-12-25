@@ -20,7 +20,7 @@ describe("the SDK without its optional packages", () =>
   {
     project = await mkdtemp(path.join(tmpdir(), "jarvix-sdk-install-"));
     const modules = path.join(project, "node_modules");
-    const installed = path.join(modules, "@jarvix/sdk");
+    const installed = path.join(modules, "@agentjarvix/sdk");
     const { dependencies } = PackageSchema.parse(
       JSON.parse(await readFile(path.join(root, "package.json"), "utf8")),
     );
@@ -56,8 +56,8 @@ describe("the SDK without its optional packages", () =>
   });
 
   it.each([
-    ["@jarvix/sdk/access", "readServiceCaller"],
-    ["@jarvix/sdk/capability", "defineCapability"],
+    ["@agentjarvix/sdk/access", "readServiceCaller"],
+    ["@agentjarvix/sdk/capability", "defineCapability"],
   ])("runs %s", async (name, exported) =>
   {
     expect(await imported(name)).toContain(exported);

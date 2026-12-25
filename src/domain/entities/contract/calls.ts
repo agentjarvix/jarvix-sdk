@@ -10,7 +10,7 @@ import {
   TimeZoneSchema,
 } from "./values.ts";
 
-/** The answer to a QUESTION_ASKED. When the application does not know, Envoy asks the tenant's team. */
+/** The answer to a QUESTION_ASKED. When the application does not know, the Runtime asks the tenant's team. */
 export const AnswerQuestionSchema = z.union([
   z.strictObject({ externalTenantId: ExternalIdSchema, questionId: z.uuidv7(), answer: TextSchema }),
   z.strictObject({ externalTenantId: ExternalIdSchema, questionId: z.uuidv7(), unknown: z.literal(true) }),
@@ -71,7 +71,7 @@ export type FinishOrCancelWork = z.infer<typeof FinishOrCancelWorkSchema>;
 
 /**
  * Says who someone is, which only the application can do: that these addresses are the same person, or which of its
- * own ids belongs to someone Envoy already knows.
+ * own ids belongs to someone the Runtime already knows.
  */
 export const IdentifyPersonSchema = z.union([
   z.strictObject({
@@ -96,7 +96,7 @@ export type GetGroup = z.infer<typeof GetGroupSchema>;
 export const CreateGroupSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
   name: NameSchema,
-  /** People Envoy already knows. */
+  /** People the Runtime already knows. */
   members: z.array(PersonReferenceSchema).min(1).max(50).refine(
     hasDistinctPeople,
     "A person is listed once.",
@@ -108,7 +108,7 @@ export const RenameGroupSchema = z.strictObject({ ...groupReferenceFields, name:
 export type RenameGroup = z.infer<typeof RenameGroupSchema>;
 
 /**
- * Changes how Envoy takes part in a group of WhatsApp that the tenant's number is in. Who may do it is the
+ * Changes how the Runtime takes part in a group of WhatsApp that the tenant's number is in. Who may do it is the
  * application's rule. A group of a person's own number is refused: only that person changes it, in their chat.
  */
 export const ChangeGroupParticipationSchema = z.strictObject({
@@ -139,9 +139,9 @@ export const DeleteGroupSchema = z.strictObject(groupReferenceFields);
 export type DeleteGroup = z.infer<typeof DeleteGroupSchema>;
 
 /**
- * Hands back to Envoy the conversation with a person, or of a group of WhatsApp, that the tenant's team took over by
- * writing in it by hand, from the tenant's number. Envoy answers there again from the next message on. Returning one
- * that the team does not have changes nothing.
+ * Hands back to the Runtime the conversation with a person, or of a group of WhatsApp, that the tenant's team took over
+ * by writing in it by hand, from the tenant's number. The Runtime answers there again from the next message on.
+ * Returning one that the team does not have changes nothing.
  */
 export const ReturnConversationSchema = z.union([
   z.strictObject({ externalTenantId: ExternalIdSchema, person: PersonReferenceSchema }),
@@ -149,7 +149,7 @@ export const ReturnConversationSchema = z.union([
 ]);
 export type ReturnConversation = z.infer<typeof ReturnConversationSchema>;
 
-/** Who has this address, among the people Envoy already knows. */
+/** Who has this address, among the people the Runtime already knows. */
 export const FindPersonSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
   address: AddressSchema,

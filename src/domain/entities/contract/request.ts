@@ -23,7 +23,7 @@ export const ActionSchema = z.strictObject({
 });
 export type Action = z.infer<typeof ActionSchema>;
 
-/** A file for Envoy to send, already stored: its contents never travel in a request. */
+/** A file for the Runtime to send, already stored: its contents never travel in a request. */
 export const RequestFileSchema = z.strictObject({
   fileId: z.uuidv7(),
   caption: ShortTextSchema.optional(),
@@ -39,7 +39,7 @@ interface TimedRequest
   readonly validOutsideHours?: boolean | undefined;
 }
 
-/** Only an urgent request lets Envoy write first outside the tenant's hours. */
+/** Only an urgent request lets the Runtime write first outside the tenant's hours. */
 function respectsHours(request: TimedRequest): boolean
 {
   return request.validOutsideHours !== true || request.urgency === undefined
@@ -84,22 +84,24 @@ const requestFields = {
   deadline: InstantSchema.optional(),
   /** Without it, the tenant's applies. */
   applicationAnswerMinutes: AnswerMinutesSchema.optional(),
-  /** Whether Envoy may write first outside the tenant's hours; only with HIGH or EMERGENCY. */
+  /** Whether the Runtime may write first outside the tenant's hours; only with HIGH or EMERGENCY. */
   validOutsideHours: z.boolean().default(false),
-  /** Whether the application confirms that the objective is finished; otherwise Envoy's conclusion stands. */
+  /** Whether the application confirms that the objective is finished; otherwise the Runtime's conclusion stands. */
   needsApplicationConfirmation: z.boolean().default(false),
   resultSchema: ResultSchemaSchema.optional(),
   actions: ActionsSchema.optional(),
   files: FilesSchema.optional(),
 };
 
-/** What an application sends to Envoy: an objective, a single conversation, or a fact that a capability reacts to. */
+/**
+ * What an application sends to the Runtime: an objective, a single conversation, or a fact that a capability reacts to.
+ */
 export const RequestSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("OBJECTIVE"), goal: TextSchema, ...requestFields }),
   z.strictObject({ kind: z.literal("CONVERSATION"), goal: TextSchema, ...requestFields }),
   z.strictObject({ kind: z.literal("FACT"), fact: TextSchema, ...requestFields }),
 ]).refine(respectsHours, outsideHoursError);
-/** A request as Envoy reads it, with the defaults filled in. */
+/** A request as the Runtime reads it, with the defaults filled in. */
 export type Request = z.infer<typeof RequestSchema>;
 /** A request as an application writes it. */
 export type RequestInput = z.input<typeof RequestSchema>;

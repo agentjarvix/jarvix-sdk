@@ -2,7 +2,7 @@ import type { RequestContext } from "@mastra/core/request-context";
 import { z } from "zod";
 
 /** The images this run rendered, in the order they were numbered; only successful renders are here. */
-export const richReplyRendersKey = "envoy.images.renders";
+export const richReplyRendersKey = "runtime.images.renders";
 
 export const RenderedImageSchema = z.strictObject({
   imageNumber: z.int().positive(),

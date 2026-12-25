@@ -17,7 +17,7 @@ export type ReceivedAddress = z.infer<typeof ReceivedAddressSchema>;
 /** Addresses that are the same person, because the application says so. */
 export const AddressesSchema = z.array(AddressSchema).min(1).max(10);
 
-/** A person by the application's own id, or by Envoy's when the application has none. */
+/** A person by the application's own id, or by the Runtime's when the application has none. */
 export const PersonReferenceSchema = z.union([
   z.strictObject({ externalPersonId: ExternalIdSchema }),
   z.strictObject({ personId: z.uuidv7() }),
@@ -59,20 +59,20 @@ export type ReceivedPerson = z.infer<typeof ReceivedPersonSchema>;
 export function hasDistinctPeople(people: readonly PersonReference[]): boolean
 {
   const identities = people.map((person) =>
-    "personId" in person ? `envoy:${person.personId}` : `application:${person.externalPersonId}`
+    "personId" in person ? `runtime:${person.personId}` : `application:${person.externalPersonId}`
   );
   return new Set(identities).size === identities.length;
 }
 
 const knownPersonFields = {
-  /** Envoy's own id. */
+  /** The Runtime's own id. */
   personId: z.uuidv7(),
   /** Null when the application gave none, such as for someone from outside who wrote first. */
   externalPersonId: z.string().nullable(),
   name: z.string().nullable(),
 };
 
-/** A person as Envoy knows them, with the address used in the matter at hand. */
+/** A person as the Runtime knows them, with the address used in the matter at hand. */
 export const KnownPersonSchema = z.strictObject({ ...knownPersonFields, address: AddressSchema });
 export type KnownPerson = z.infer<typeof KnownPersonSchema>;
 
@@ -80,7 +80,7 @@ export const ReceivedKnownPersonSchema = z.object({ ...knownPersonFields, addres
 export type ReceivedKnownPerson = z.infer<typeof ReceivedKnownPersonSchema>;
 
 const personProfileFields = {
-  /** Envoy's own id. */
+  /** The Runtime's own id. */
   personId: z.uuidv7(),
   /** Null when the application gave none. */
   externalPersonId: z.string().nullable(),
@@ -89,7 +89,7 @@ const personProfileFields = {
   timeZone: z.string().nullable(),
 };
 
-/** What a person goes by and the time zone they use, as Envoy keeps them. */
+/** What a person goes by and the time zone they use, as the Runtime keeps them. */
 export const PersonProfileSchema = z.strictObject(personProfileFields);
 export type PersonProfile = z.infer<typeof PersonProfileSchema>;
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** The largest file, in bytes: Envoy's own default limit for media, 25 MiB. */
+/** The largest file, in bytes: the Runtime's own default limit for media, 25 MiB. */
 export const maximumMcpFileBytes = 25 * 1024 * 1024;
 
 const notBlank = /\S/u;

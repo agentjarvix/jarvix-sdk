@@ -2,7 +2,7 @@
 import { GenericContainer, Wait } from "testcontainers";
 
 export const urlVariable = "SDK_TEST_POSTGRES_URL";
-/** The image Envoy uses, so both share one download. The SDK needs only plain PostgreSQL. */
+/** The image the Runtime uses, so both share one download. The SDK needs only plain PostgreSQL. */
 const image = "pgvector/pgvector:1.0.0-pg19-trixie";
 
 /**

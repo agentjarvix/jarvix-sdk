@@ -1,9 +1,9 @@
 /**
- * The integration contract of Envoy, the same through its API, MCP and A2A.
+ * The integration contract of the Runtime, the same through its API, MCP and A2A.
  *
- * What an application sends is strict: an unknown field is refused. What Envoy sends has two schemas: the strict one
- * is Envoy's, and the one that starts with Received is the application's, which accepts what a newer Envoy added.
- * The contract only grows, and a new field is always optional.
+ * What an application sends is strict: an unknown field is refused. What the Runtime sends has two schemas: the strict
+ * one is the Runtime's, and the one that starts with Received is the application's, which accepts what a newer Runtime
+ * added. The contract only grows, and a new field is always optional.
  */
 export * from "./application-capability.ts";
 export { CapabilitySettingsSchema, ResultSchemaSchema } from "./bounded-json.ts";

@@ -14,9 +14,12 @@ const participantFields = {
   contactedAt: UtcInstantSchema.nullable(),
   /** The first reply that a person wrote. */
   firstReplyAt: UtcInstantSchema.nullable(),
-  /** Whether this is who the work chose. Absent when Envoy did not say. */
+  /** Whether this is who the work chose. Absent when the Runtime did not say. */
   chosen: z.boolean().optional(),
-  /** When Envoy writes to them, while the number's limit for the day holds the message back. Absent when Envoy did not say. */
+  /**
+   * When the Runtime writes to them, while the number's limit for the day holds the message back. Absent when the
+   * Runtime did not say.
+   */
   nextAttemptAt: UtcInstantSchema.nullable().optional(),
 };
 
@@ -26,7 +29,10 @@ export const ParticipantSchema = z.strictObject({
   person: KnownPersonSchema,
   status: ParticipantStatusSchema,
   outcome: ParticipantOutcomeSchema.nullable(),
-  /** Null while they did not confirm nor say that they cannot, such as after a question. Absent when Envoy did not say. */
+  /**
+   * Null while they did not confirm nor say that they cannot, such as after a question. Absent when the Runtime did not
+   * say.
+   */
   answer: ParticipantAnswerSchema.nullable().optional(),
 });
 export type Participant = z.infer<typeof ParticipantSchema>;
@@ -44,7 +50,7 @@ export type ReceivedParticipant = z.infer<typeof ReceivedParticipantSchema>;
 export const ApprovalStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED", "EXPIRED", "WITHDRAWN"]);
 
 const approvalFields = {
-  /** What NameApprover answers to. Absent when Envoy did not say. */
+  /** What NameApprover answers to. Absent when the Runtime did not say. */
   approvalId: z.uuidv7().optional(),
   /** The name of the action, and what exactly was approved. */
   action: z.string().min(1),
@@ -59,9 +65,9 @@ export const ApprovalSchema = z.strictObject({
   ...approvalFields,
   status: ApprovalStatusSchema,
   /**
-   * The one person asked, even after the decision. Null while nobody is named: Envoy waits for the application to say
-   * who decides. In work opened in a group with nobody named, it is the member who asked, and any member may decide
-   * when the tenant's groupWorkDecidedBy is ANY_MEMBER. Absent when Envoy did not say.
+   * The one person asked, even after the decision. Null while nobody is named: the Runtime waits for the application to
+   * say who decides. In work opened in a group with nobody named, it is the member who asked, and any member may decide
+   * when the tenant's groupWorkDecidedBy is ANY_MEMBER. Absent when the Runtime did not say.
    */
   waitingFor: KnownPersonSchema.nullable().optional(),
   /** Null while pending, or when that person was erased. */
@@ -91,7 +97,7 @@ const workFields = {
   mergedIntoWorkId: z.uuidv7().nullable(),
 };
 
-/** What Envoy does to answer a request or someone who wrote, from the start to the result. */
+/** What the Runtime does to answer a request or someone who wrote, from the start to the result. */
 export const WorkSchema = z.strictObject({
   ...workFields,
   kind: WorkKindSchema,

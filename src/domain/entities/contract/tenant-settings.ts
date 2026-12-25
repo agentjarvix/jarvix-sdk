@@ -49,15 +49,15 @@ export const RetentionDaysSchema = z.int().positive();
 export const GroupWorkDecidedBySchema = z.enum(["REQUESTER", "ANY_MEMBER"]);
 
 /**
- * When Envoy speaks in a group without being called: about the work in progress there, or whenever it is certain that
- * it helps.
+ * When the Runtime speaks in a group without being called: about the work in progress there, or whenever it is certain
+ * that it helps.
  */
 export const GroupSpeaksBySelfSchema = z.enum(["WORK_IN_PROGRESS", "CAN_HELP"]);
 
 export const GroupSpeaksBySelfListSchema = z.array(GroupSpeaksBySelfSchema).max(2)
   .refine((reasons) => new Set(reasons).size === reasons.length, "Each reason is listed once.");
 
-/** What Envoy never keeps in its memory, each one in plain words, such as "anything clinical". */
+/** What the Runtime never keeps in its memory, each one in plain words, such as "anything clinical". */
 export const MemoryExcludedSubjectsSchema = z.array(ShortTextSchema).max(20);
 
 /** The people who may see the data of the whole tenant, and not only their own. */
@@ -69,7 +69,7 @@ export const TenantStatusSchema = z.enum(["ACTIVE", "INACTIVE"]);
 /** What every tenant has. */
 export const requiredTenantFields = {
   name: NameSchema,
-  /** When Envoy may write first. */
+  /** When the Runtime may write first. */
   contactHours: z.array(ContactHoursSchema).min(1).max(50),
   timeZone: TimeZoneSchema,
   locale: LocaleSchema,
@@ -86,24 +86,27 @@ export const TenantSettingsSchema = z.strictObject({
   retentionDays: RetentionDaysSchema.optional(),
   approvalRequirements: ApprovalRequirementsSchema.optional(),
   applicationAnswerMinutes: AnswerMinutesSchema.default(30),
-  /** Whom Envoy asks, in this order, when the application does not answer a question. */
+  /** Whom the Runtime asks, in this order, when the application does not answer a question. */
   team: TeamSchema.optional(),
-  /** Whether Envoy takes part in groups. While it is off, every group is as if it were blocked. */
+  /** Whether the Runtime takes part in groups. While it is off, every group is as if it were blocked. */
   groupsEnabled: z.boolean().default(false),
   /** Being called always gets an answer; an empty list is only that. */
   groupSpeaksBySelf: GroupSpeaksBySelfListSchema.default(["WORK_IN_PROGRESS"]),
   /** Whose word changes the objective or gives an OK there. */
   groupWorkDecidedBy: GroupWorkDecidedBySchema.default("REQUESTER"),
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema.default([]),
-  /** Envoy tells a service so with `x-envoy-tenant-access`, only in a private conversation with one of them. */
+  /** The Runtime tells a service so with `x-jarvix-tenant-access`, only in a private conversation with one of them. */
   tenantDataPeople: TenantDataPeopleSchema.default([]),
-  /** Whether Envoy asks for the OKs. While it is off, an action that needs one waits, and is never done without it. */
+  /**
+   * Whether the Runtime asks for the OKs. While it is off, an action that needs one waits, and is never done without
+   * it.
+   */
   approvalEnabled: z.boolean().default(true),
   /** Whether it answers someone who writes without being part of any work in progress. */
   answersStrangers: z.boolean().default(false),
   capabilities: TenantCapabilitiesSchema.optional(),
 });
-/** The settings as Envoy reads them, with the defaults filled in. */
+/** The settings as the Runtime reads them, with the defaults filled in. */
 export type TenantSettings = z.infer<typeof TenantSettingsSchema>;
 /** The settings as an application writes them. */
 export type TenantSettingsInput = z.input<typeof TenantSettingsSchema>;

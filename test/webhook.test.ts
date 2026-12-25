@@ -39,7 +39,7 @@ afterEach(() =>
 
 describe("The envelope of a notice", () =>
 {
-  it("holds the common fields of every event of Envoy", () =>
+  it("holds the common fields of every event of the Runtime", () =>
   {
     for (const event of events) expect(ReceivedEnvelopeSchema.safeParse(event).error).toBeUndefined();
     expect(outboxEventHeaders).toEqual(webhookHeaders);

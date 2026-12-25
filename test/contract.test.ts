@@ -72,7 +72,7 @@ const acceptedInputs: readonly [string, z.ZodType, unknown][] = [
   ["join addresses", IdentifyPersonSchema, inputs.identifyPerson[0]],
   ["give an id", IdentifyPersonSchema, inputs.identifyPerson[1]],
   ["erase by the application's id", ErasePersonSchema, inputs.erasePerson[0]],
-  ["erase by Envoy's id", ErasePersonSchema, inputs.erasePerson[1]],
+  ["erase by the Runtime's id", ErasePersonSchema, inputs.erasePerson[1]],
   ["list events", ListOutboxEventsSchema, inputs.listOutboxEvents],
 ];
 
@@ -200,11 +200,11 @@ describe("What an application sends", () =>
   it("changes the name of a person, their time zone or both, and nothing else", () =>
   {
     const person = { externalTenantId: "home", person: { externalPersonId: "ana" } };
-    const byEnvoysId = { ...person, person: { personId: "01900000-0000-7000-8000-000000000001" } };
+    const byRuntimesId = { ...person, person: { personId: "01900000-0000-7000-8000-000000000001" } };
     for (const change of [{ name: "Ana" }, { timeZone: "Europe/Lisbon" }])
     {
       expect(ChangePersonProfileSchema.parse({ ...person, ...change })).toEqual({ ...person, ...change });
-      expect(accepts(ChangePersonProfileSchema, { ...byEnvoysId, ...change })).toBe(true);
+      expect(accepts(ChangePersonProfileSchema, { ...byRuntimesId, ...change })).toBe(true);
     }
     expect(accepts(ChangePersonProfileSchema, person)).toBe(false);
     expect(accepts(ChangePersonProfileSchema, { ...person, name: " " })).toBe(false);
@@ -518,7 +518,7 @@ describe("What an application sends", () =>
     const change = { ...inputs.changeRequest, validOutsideHours: true };
     expect(accepts(ChangeRequestSchema, { ...change, urgency: "HIGH" })).toBe(true);
     expect(accepts(ChangeRequestSchema, { ...change, urgency: "NORMAL" })).toBe(false);
-    // Without an urgency here, the one of the request decides, and only Envoy knows it.
+    // Without an urgency here, the one of the request decides, and only the Runtime knows it.
     expect(accepts(ChangeRequestSchema, { ...change, urgency: undefined })).toBe(true);
   });
 
@@ -684,7 +684,7 @@ describe("What an application sends", () =>
   });
 });
 
-describe("What Envoy sends", () =>
+describe("What the Runtime sends", () =>
 {
   it("has a fixture of every event", () =>
   {
@@ -957,7 +957,7 @@ describe("What Envoy sends", () =>
     },
   );
 
-  it("reads what a newer Envoy added to a tenant", () =>
+  it("reads what a newer Runtime added to a tenant", () =>
   {
     const added = { enabled: true, settings: { addedLater: [1] }, addedLater: true };
     const newer = { ...tenants.tenant, status: "ADDED_LATER", capabilities: { "follow-up": added } };

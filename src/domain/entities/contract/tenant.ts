@@ -22,7 +22,7 @@ import {
   UtcInstantSchema,
 } from "./values.ts";
 
-/** A tenant as Envoy answers it: its settings, with nothing left out. */
+/** A tenant as the Runtime answers it: its settings, with nothing left out. */
 export const TenantSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
   ...requiredTenantFields,
@@ -36,7 +36,7 @@ export const TenantSchema = z.strictObject({
   approvalRequirements: ApprovalRequirementsSchema,
   applicationAnswerMinutes: AnswerMinutesSchema,
   team: TeamSchema,
-  /** Absent, as the ones down to answersStrangers, when Envoy did not say. */
+  /** Absent, as the ones down to answersStrangers, when the Runtime did not say. */
   groupsEnabled: z.boolean().optional(),
   groupSpeaksBySelf: GroupSpeaksBySelfListSchema.optional(),
   groupWorkDecidedBy: GroupWorkDecidedBySchema.optional(),

@@ -71,7 +71,7 @@ function isPort(address: AddressInfo | string | null): address is AddressInfo
   return typeof address === "object" && address !== null;
 }
 
-function send(url = "https://receiver.example/hooks?from=envoy"): Promise<WebhookDelivery>
+function send(url = "https://receiver.example/hooks?from=runtime"): Promise<WebhookDelivery>
 {
   return sendWebhook({ url, id, body, secrets: [secret] });
 }
@@ -111,7 +111,7 @@ it("delivers a signed notice, connecting to the address that was checked", async
   expect(fixture.connections[0]).toMatchObject({
     hostname: "8.8.8.8",
     port: 443,
-    path: "/hooks?from=envoy",
+    path: "/hooks?from=runtime",
     servername: "receiver.example",
     headers: { host: "receiver.example" },
     agent: false,

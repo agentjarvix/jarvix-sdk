@@ -47,8 +47,8 @@ function refersOnlyToItself(schema: unknown): boolean
 }
 
 /**
- * Whether no text is matched against a pattern: one written by an application could take Envoy's process forever. A
- * property may still be named `pattern` or `format`, because its value is then a schema and not a text.
+ * Whether no text is matched against a pattern: one written by an application could take the Runtime's process forever.
+ * A property may still be named `pattern` or `format`, because its value is then a schema and not a text.
  */
 function hasNoPattern(schema: unknown): boolean
 {
@@ -67,7 +67,7 @@ function hasNoPattern(schema: unknown): boolean
   return true;
 }
 
-/** Settings of one capability. Envoy checks them against the capability's own manifest. */
+/** Settings of one capability. The Runtime checks them against the capability's own manifest. */
 export const CapabilitySettingsSchema = z.record(z.string(), z.unknown())
   .refine(fitsDepth, { error: "The settings are nested too deeply.", abort: true })
   .refine(fitsBytes, { error: "The settings are too large.", abort: true })

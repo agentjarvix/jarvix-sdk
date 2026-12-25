@@ -1,19 +1,19 @@
 import { z } from "zod";
 import { CursorSchema, LongTextSchema, UtcInstantSchema } from "./values.ts";
 
-/** Envoy's own id of a group, taken from one of its answers and sent back as it came. */
+/** The Runtime's own id of a group, taken from one of its answers and sent back as it came. */
 export const GroupIdSchema = z.string().min(1).max(200);
 
 /**
  * A group that a request uses, with the text of what can be said there. Everything else in the request is private:
- * when Envoy writes in the group, its agent receives this text and not the rest.
+ * when the Runtime writes in the group, its agent receives this text and not the rest.
  */
 export const RequestGroupSchema = z.strictObject({ groupId: GroupIdSchema, text: LongTextSchema });
 export type RequestGroup = z.infer<typeof RequestGroupSchema>;
 
 /**
- * How Envoy takes part in a group of WhatsApp. In BLOCKED, it does not follow the group. In OBSERVE, it follows and
- * never writes there. In PARTICIPATE, it answers there.
+ * How the Runtime takes part in a group of WhatsApp. In BLOCKED, it does not follow the group. In OBSERVE, it follows
+ * and never writes there. In PARTICIPATE, it answers there.
  */
 export const GroupParticipationSchema = z.enum(["BLOCKED", "OBSERVE", "PARTICIPATE"]);
 export type GroupParticipation = z.infer<typeof GroupParticipationSchema>;
@@ -40,7 +40,7 @@ export const ReceivedGroupPageSchema = z.object({
 export type ReceivedGroupPage = z.infer<typeof ReceivedGroupPageSchema>;
 
 const groupMemberFields = {
-  /** Envoy's own id. */
+  /** The Runtime's own id. */
   personId: z.uuidv7(),
   /** Null when the application gave none. */
   externalPersonId: z.string().nullable(),

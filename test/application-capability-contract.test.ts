@@ -11,7 +11,7 @@ const manifest = {
   name: "household",
   version: "1.0.0",
   description: "How this assistant treats the family.",
-  extensions: { "org.jarvix.envoy": extension },
+  extensions: { "com.agentjarvix": extension },
 };
 const instructions = {
   conversation: { text: "Answer in few words.", runs: ["CONVERSATION"] },
@@ -28,7 +28,7 @@ const stored = {
 function withExtension(change: object): object
 {
   return {
-    manifest: { ...manifest, extensions: { "org.jarvix.envoy": { ...extension, ...change } } },
+    manifest: { ...manifest, extensions: { "com.agentjarvix": { ...extension, ...change } } },
     instructions,
   };
 }
@@ -84,7 +84,7 @@ describe("an application's own capability", () =>
     expect(PutApplicationCapabilitySchema.safeParse(sent("a".repeat(half - 1) + "é")).success).toBe(false);
   });
 
-  it("is read by an application whose SDK is older than Envoy", () =>
+  it("is read by an application whose SDK is older than the Runtime", () =>
   {
     const answer = { manifest, instructions: stored, createdAt: "2026-12-24T00:00:00Z" };
     expect(ApplicationCapabilitySchema.parse(answer)).toEqual(answer);

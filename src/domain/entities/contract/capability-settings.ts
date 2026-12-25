@@ -2,14 +2,14 @@ import { z } from "zod";
 import { CapabilitySettingsSchema } from "./bounded-json.ts";
 import { TextSchema } from "./values.ts";
 
-/** The pace of insistence. What neither the request nor the tenant sets, Envoy decides from the case. */
+/** The pace of insistence. What neither the request nor the tenant sets, the Runtime decides from the case. */
 export const FollowUpSettingsSchema = z.strictObject({
   intervalMinutes: z.int().positive().optional(),
   maximumAttempts: z.int().positive().optional(),
 });
 export type FollowUpSettings = z.infer<typeof FollowUpSettingsSchema>;
 
-/** How far Envoy may go, in plain words, such as "Up to BRL 300, on weekdays". */
+/** How far the Runtime may go, in plain words, such as "Up to BRL 300, on weekdays". */
 export const NegotiationSettingsSchema = z.strictObject({ limits: TextSchema.optional() });
 export type NegotiationSettings = z.infer<typeof NegotiationSettingsSchema>;
 

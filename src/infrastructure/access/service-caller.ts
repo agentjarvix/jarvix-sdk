@@ -20,7 +20,7 @@ export interface VerifiedCaller
 {
   /** What the `AccessVerifier` returned. */
   readonly applicationId: string;
-  /** Whether the service was set to trust this caller to ask for any application, as it trusts Envoy. */
+  /** Whether the service was set to trust this caller to ask for any application, as it trusts the Runtime. */
   readonly trusted: boolean;
 }
 
@@ -29,7 +29,7 @@ export interface ServiceCaller
 {
   readonly applicationId: string;
   readonly tenantId: string;
-  /** Absent when the call is on nobody's behalf. It is Envoy's id for a person without one of the application. */
+  /** Absent when the call is on nobody's behalf. It is the Runtime's id for a person without one of the application. */
   readonly personId?: string;
   /** The person's IANA time zone. */
   readonly timeZone?: string;
@@ -39,13 +39,13 @@ export interface ServiceCaller
   readonly groupId?: string;
   /** The people of that group, in a group's call, each by the same id as `personId`. */
   readonly groupMemberIds?: readonly string[];
-  /** The kind of Envoy's run that calls; UNKNOWN for one that this version does not know. */
+  /** The kind of the Runtime's run that calls; UNKNOWN for one that this version does not know. */
   readonly run?: InstructionRun | "UNKNOWN";
   /** The piece of work that the call is part of. It says nothing of what the caller may see. */
   readonly workId?: string;
   /**
-   * The person may see the data of the whole tenant. Envoy says so only in a private conversation, when the current
-   * person is in the tenant's tenantDataPeople, and never in a group's run.
+   * The person may see the data of the whole tenant. The Runtime says so only in a private conversation, when the
+   * current person is in the tenant's tenantDataPeople, and never in a group's run.
    */
   readonly tenantAccess?: true;
 }
@@ -101,18 +101,18 @@ function readIds(
  */
 export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller): ServiceCaller
 {
-  const named = readHeader(headers, "x-envoy-application", ExternalIdSchema);
-  if (named === undefined && caller.trusted) throw new CallerHeaderInvalid("x-envoy-application");
+  const named = readHeader(headers, "x-jarvix-application", ExternalIdSchema);
+  if (named === undefined && caller.trusted) throw new CallerHeaderInvalid("x-jarvix-application");
   if (named !== undefined && named !== caller.applicationId && !caller.trusted) throw new CallerRefused();
-  const tenantId = readHeader(headers, "x-envoy-tenant", ExternalIdSchema);
-  if (tenantId === undefined) throw new CallerHeaderInvalid("x-envoy-tenant");
-  const personId = readHeader(headers, "x-envoy-person", ExternalIdSchema);
-  const timeZone = readHeader(headers, "x-envoy-time-zone", TimeZoneSchema);
-  const personGroupIds = readIds(headers, "x-envoy-person-groups", GroupIdsSchema);
-  const groupId = readHeader(headers, "x-envoy-group", GroupIdSchema);
-  const groupMemberIds = readIds(headers, "x-envoy-group-members", PersonIdsSchema);
-  const run = readHeader(headers, "x-envoy-run", ReceivedRunSchema);
-  const workId = readHeader(headers, "x-envoy-work", WorkIdSchema);
+  const tenantId = readHeader(headers, "x-jarvix-tenant", ExternalIdSchema);
+  if (tenantId === undefined) throw new CallerHeaderInvalid("x-jarvix-tenant");
+  const personId = readHeader(headers, "x-jarvix-person", ExternalIdSchema);
+  const timeZone = readHeader(headers, "x-jarvix-time-zone", TimeZoneSchema);
+  const personGroupIds = readIds(headers, "x-jarvix-person-groups", GroupIdsSchema);
+  const groupId = readHeader(headers, "x-jarvix-group", GroupIdSchema);
+  const groupMemberIds = readIds(headers, "x-jarvix-group-members", PersonIdsSchema);
+  const run = readHeader(headers, "x-jarvix-run", ReceivedRunSchema);
+  const workId = readHeader(headers, "x-jarvix-work", WorkIdSchema);
   return {
     applicationId: named ?? caller.applicationId,
     tenantId,
@@ -124,6 +124,6 @@ export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller):
     ...(run === undefined ? {} : { run }),
     ...(workId === undefined ? {} : { workId }),
     // Anything else gives no access, and is no error.
-    ...(headers.get("x-envoy-tenant-access") === "true" ? { tenantAccess: true } : {}),
+    ...(headers.get("x-jarvix-tenant-access") === "true" ? { tenantAccess: true } : {}),
   };
 }

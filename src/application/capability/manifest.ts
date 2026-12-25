@@ -1,10 +1,10 @@
 import { z } from "zod";
 
 /**
- * The key under which Envoy's own part of a manifest lives. Agent Plugins keeps vendor data only under `extensions`,
- * with a reverse-domain key, and clients ignore the keys they do not know.
+ * The key under which the Runtime's own part of a manifest lives. Agent Plugins keeps vendor data only under
+ * `extensions`, with a reverse-domain key, and clients ignore the keys they do not know.
  */
-export const envoyExtensionKey = "org.jarvix.envoy";
+export const runtimeExtensionKey = "com.agentjarvix";
 
 const NameSchema = z.string().regex(/^[a-z0-9][a-z0-9.-]{0,99}$/u);
 
@@ -29,17 +29,17 @@ export const CapabilityWakeSchema = z.discriminatedUnion("on", [
 export type CapabilityWake = z.infer<typeof CapabilityWakeSchema>;
 
 /**
- * What a capability may reach through Envoy. A core capability declares it too, so that every capability reads the
- * same way, but only a community capability is held to it: the operator approves it when installing.
+ * What a capability may reach through the Runtime. A core capability declares it too, so that every capability reads
+ * the same way, but only a community capability is held to it: the operator approves it when installing.
  */
 export const CapabilityAccessSchema = z.discriminatedUnion("kind", [
   /** The conversation's history, beyond the turn it was called in. */
   z.strictObject({ kind: z.literal("READ_CONVERSATION") }),
-  /** What Envoy remembers of the person or group of the conversation. */
+  /** What the Runtime remembers of the person or group of the conversation. */
   z.strictObject({ kind: z.literal("READ_MEMORY") }),
   /** Calling the application's own tools, by name. */
   z.strictObject({ kind: z.literal("CALL_APPLICATION"), tools: z.array(NameSchema).min(1).readonly() }),
-  /** Calling these hosts over HTTPS; Envoy makes the call on its behalf. */
+  /** Calling these hosts over HTTPS; the Runtime makes the call on its behalf. */
   z.strictObject({
     kind: z.literal("NETWORK"),
     hosts: z.array(z.string().min(1).max(253)).min(1).readonly(),
@@ -47,7 +47,7 @@ export const CapabilityAccessSchema = z.discriminatedUnion("kind", [
 ]);
 export type CapabilityAccess = z.infer<typeof CapabilityAccessSchema>;
 
-/** A cost of its own, beyond the models it uses through Envoy's aliases, which Envoy meters by itself. */
+/** A cost of its own, beyond the models it uses through the Runtime's aliases, which the Runtime meters by itself. */
 export const CapabilityCostSchema = z.strictObject({
   /** What is counted, such as SEARCH. */
   unit: z.string().regex(/^[A-Z][A-Z0-9_]{0,49}$/u),
@@ -57,9 +57,9 @@ export const CapabilityCostSchema = z.strictObject({
 });
 export type CapabilityCost = z.infer<typeof CapabilityCostSchema>;
 
-/** Envoy's part of a manifest, the same for a core and a community capability. */
-export const EnvoyExtensionSchema = z.strictObject({
-  /** CORE runs in Envoy's process; COMMUNITY runs in a separate process that Envoy starts and stops. */
+/** The Runtime's part of a manifest, the same for a core and a community capability. */
+export const RuntimeExtensionSchema = z.strictObject({
+  /** CORE runs in the Runtime's process; COMMUNITY runs in a separate process that the Runtime starts and stops. */
   kind: z.enum(["CORE", "COMMUNITY"]),
   /** The module, relative to the package, whose default export is the capability. Absent: instructions only. */
   entry: z.string().min(1).optional(),
@@ -83,7 +83,7 @@ export const EnvoyExtensionSchema = z.strictObject({
   access: z.array(CapabilityAccessSchema).max(20).readonly().default([]),
   costs: z.array(CapabilityCostSchema).max(10).readonly().default([]),
 });
-export type EnvoyExtension = z.infer<typeof EnvoyExtensionSchema>;
+export type RuntimeExtension = z.infer<typeof RuntimeExtensionSchema>;
 
 /**
  * `plugin.json` of an Agent Plugins 1.1.0 package. Instructions are `skills/<name>/SKILL.md`; an application's own
@@ -97,6 +97,6 @@ export const CapabilityManifestSchema = z.looseObject({
   license: z.string().optional(),
   homepage: z.string().optional(),
   repository: z.unknown().optional(),
-  extensions: z.looseObject({ [envoyExtensionKey]: EnvoyExtensionSchema }),
+  extensions: z.looseObject({ [runtimeExtensionKey]: RuntimeExtensionSchema }),
 });
 export type CapabilityManifest = z.infer<typeof CapabilityManifestSchema>;

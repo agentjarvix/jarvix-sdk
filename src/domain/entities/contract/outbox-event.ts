@@ -48,7 +48,7 @@ const tenantEventFields = {
 const questionAskedFields = {
   questionId: z.uuidv7(),
   question: z.string().min(1),
-  /** After it, Envoy asks the tenant's team. */
+  /** After it, the Runtime asks the tenant's team. */
   answerBy: UtcInstantSchema,
 };
 const deadlinePassedFields = { deadline: UtcInstantSchema };
@@ -109,7 +109,7 @@ export const OutboxEventNameSchema = z.enum([
   "CONTACT_CHECKED",
 ]);
 
-/** The notices that Envoy only sends to an application that asked for them. */
+/** The notices that the Runtime only sends to an application that asked for them. */
 export const ApplicationNoticeSchema = OutboxEventNameSchema.extract(["TALKED_WITH", "CONTACT_CHECKED"]);
 export type ApplicationNotice = z.infer<typeof ApplicationNoticeSchema>;
 
@@ -117,7 +117,7 @@ export const ApplicationNoticesSchema = z.array(ApplicationNoticeSchema)
   .refine((notices) => new Set(notices).size === notices.length, "A notice is listed once.")
   .default([]);
 
-/** What Envoy tells the application, kept until it is delivered and available to fetch afterwards. */
+/** What the Runtime tells the application, kept until it is delivered and available to fetch afterwards. */
 export const OutboxEventSchema = z.discriminatedUnion("event", [
   z.strictObject({
     ...workEventFields,
@@ -211,7 +211,7 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
 ]);
 export type OutboxEvent = z.infer<typeof OutboxEventSchema>;
 
-/** An event that Envoy started sending after this version of the SDK, with its own name and payload kept. */
+/** An event that the Runtime started sending after this version of the SDK, with its own name and payload kept. */
 const UnknownEventSchema = z.object({
   ...eventFields,
   workId: z.uuidv7().nullable(),
@@ -221,7 +221,7 @@ const UnknownEventSchema = z.object({
   payload: z.record(z.string(), z.json()),
 }).transform(({ event, ...fields }) => ({ ...fields, event: "UNKNOWN" as const, unknownEvent: event }));
 
-/** An event as an application reads it: what a newer Envoy added is ignored or comes as UNKNOWN, and never fails. */
+/** An event as an application reads it: what a newer Runtime added is ignored or comes as UNKNOWN, and never fails. */
 export const ReceivedOutboxEventSchema = z.union([
   z.discriminatedUnion("event", [
     z.object({

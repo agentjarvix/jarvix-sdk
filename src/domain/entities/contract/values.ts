@@ -52,14 +52,14 @@ export const UsdSchema = z.string().regex(/^\d{1,10}(?:\.\d{1,2})?$/u);
 /** An instant that an application sends, with its offset. */
 export const InstantSchema = z.iso.datetime({ offset: true });
 
-/** An instant that Envoy sends, always in UTC. */
+/** An instant that the Runtime sends, always in UTC. */
 export const UtcInstantSchema = z.iso.datetime();
 
-/** How long the application has to answer a question before Envoy asks the tenant's team. */
+/** How long the application has to answer a question before the Runtime asks the tenant's team. */
 export const AnswerMinutesSchema = z.int().positive();
 
-/** A place in a list, given by Envoy and sent back as it came. */
+/** A place in a list, given by the Runtime and sent back as it came. */
 export const CursorSchema = z.string().min(1).max(500);
 
-/** A value that this version of the SDK does not know, because Envoy is newer. */
+/** A value that this version of the SDK does not know, because the Runtime is newer. */
 export const UnknownValueSchema = z.string().transform(() => "UNKNOWN" as const);

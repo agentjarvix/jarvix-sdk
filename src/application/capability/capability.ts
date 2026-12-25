@@ -10,7 +10,7 @@
  * - reading audio, photos and PDFs is the `MediaInference` and PDF conversion that Jarvix's intake calls.
  *
  * The only change is where the dependencies come from: Jarvix passes its repositories from one configuration file,
- * and Envoy passes a host to each capability package, because a capability is a separate package (spec).
+ * and the Runtime passes a host to each capability package, because a capability is a separate package (spec).
  */
 
 import type { LanguageModelV3, SharedV3ProviderOptions } from "@ai-sdk/provider";
@@ -43,7 +43,10 @@ export interface CapabilityRun
   /** Jarvix's `identifiedGroupSpeaker`: a known person talking in a group. */
   readonly identifiedSpeaker: boolean;
   readonly tenantId: string;
-  /** Who is speaking, or for whom the work is; null for someone Envoy did not identify. Jarvix's `bindings.personId`. */
+  /**
+   * Who is speaking, or for whom the work is; null for someone the Runtime did not identify. Jarvix's
+   * `bindings.personId`.
+   */
   readonly personId: string | null;
   /** Whose what this run creates is, such as an image it renders. */
   readonly owner: CapabilityDataOwner;
@@ -57,7 +60,7 @@ export interface CapabilityRun
   readonly timerBinding: CapabilityTimerBinding | null;
   /** The application's, then the tenant's, then the request's settings, field by field; the capability checks them. */
   readonly settings: JsonObject;
-  /** Mastra's, with the selection and the work under the same keys Envoy's base uses. */
+  /** Mastra's, with the selection and the work under the same keys the Runtime's base uses. */
   readonly requestContext: RequestContext;
 }
 
@@ -83,7 +86,7 @@ export interface CapabilityWorkState
   readonly revision: string;
 }
 
-/** Something to do at a set time: a row of Envoy's timer table, checked every minute, as Jarvix's Follow-ups. */
+/** Something to do at a set time: a row of the Runtime's timer table, checked every minute, as Jarvix's Follow-ups. */
 export interface CapabilityTimerRequest
 {
   readonly dueAt: string;
@@ -219,7 +222,7 @@ export interface CapabilityParticipants
   ): Promise<NoticeDelivery>;
 }
 
-/** What someone who received a notice wrote, with what Envoy read from its files. */
+/** What someone who received a notice wrote, with what the Runtime read from its files. */
 export interface ParticipantReply
 {
   readonly workId: string;
@@ -260,7 +263,8 @@ export interface EveryoneAnsweredWakes
 
 /**
  * The audio and images a person sends, and PDFs, read as Jarvix reads them. What cannot be read, a PDF without text
- * included, throws MediaInferenceError: Envoy marks that file as unread and goes on. Any other error passes through.
+ * included, throws MediaInferenceError: the Runtime marks that file as unread and goes on. Any other error passes
+ * through.
  */
 export interface CapabilityMediaReading
 {
@@ -386,7 +390,7 @@ export interface CapabilityDelivery
   ): Promise<TimerDelivery>;
 }
 
-/** Its own data, in Envoy's one shared table, under the run's tenant. */
+/** Its own data, in the Runtime's one shared table, under the run's tenant. */
 export interface CapabilityDataStore
 {
   read(key: string, owner: CapabilityDataOwner, requestContext: RequestContext): Promise<Json | null>;
@@ -395,9 +399,10 @@ export interface CapabilityDataStore
 }
 
 /**
- * Stores a file Envoy will send, such as a rendered image, and returns the id its message refers to. The file is kept
- * under its owner, and only that owner's messages show it: the image of one work never goes out in another, and one
- * rendered for a person of the work never goes to someone else, as Jarvix keeps a Case's and a delegation's renders.
+ * Stores a file the Runtime will send, such as a rendered image, and returns the id its message refers to. The file is
+ * kept under its owner, and only that owner's messages show it: the image of one work never goes out in another, and
+ * one rendered for a person of the work never goes to someone else, as Jarvix keeps a Case's and a delegation's
+ * renders.
  */
 export interface CapabilityMediaStore
 {
@@ -414,8 +419,8 @@ export interface StoredMedia
 }
 
 /**
- * What Envoy hands a capability when it builds it: the dependencies Jarvix passes from its configuration file. It is
- * built once for every tenant, so each call takes the run's `requestContext`, and `runTenant` says whom it is for.
+ * What the Runtime hands a capability when it builds it: the dependencies Jarvix passes from its configuration file. It
+ * is built once for every tenant, so each call takes the run's `requestContext`, and `runTenant` says whom it is for.
  */
 export interface CapabilityHost
 {
@@ -433,7 +438,10 @@ export interface CapabilityHost
   readonly delivery: CapabilityDelivery;
   readonly data: CapabilityDataStore;
   readonly media: CapabilityMediaStore;
-  /** The deployment's own values for this capability: `ENVOY_CAPABILITY_<NAME>_DOCLING_URL` comes as `DOCLING_URL`. */
+  /**
+   * The deployment's own values for this capability: `JARVIX_RUNTIME_CAPABILITY_<NAME>_DOCLING_URL` comes as
+   * `DOCLING_URL`.
+   */
   readonly environment: Readonly<Record<string, string | undefined>>;
 }
 
@@ -453,7 +461,7 @@ export interface PersonOwner
 }
 
 /** The parts of one capability. Every part is optional; one made only of instructions has no entry module. */
-export interface EnvoyCapability
+export interface RuntimeCapability
 {
   /** Its tools for this run, or none, as Jarvix spreads `followUpTools` only where they belong. */
   tools?(run: CapabilityRun): ToolsInput | Promise<ToolsInput>;
@@ -488,11 +496,13 @@ export interface EnvoyCapability
    * turn's state, after the instructions, where Jarvix puts it.
    */
   context?(run: CapabilityRun): Promise<JsonObject>;
-  /** Present only in the capability that reads what the person sends; without it Envoy says it reads only text. */
+  /**
+   * Present only in the capability that reads what the person sends; without it the Runtime says it reads only text.
+   */
   mediaReading?(run: CapabilityRun): CapabilityMediaReading;
   /**
    * A fact the application sent, such as "João's payment is overdue" (spec), for a capability woken by APPLICATION_FACT.
-   * START_WORK has Envoy open work for it with the request's own people and settings. Jarvix has no facts.
+   * START_WORK has the Runtime open work for it with the request's own people and settings. Jarvix has no facts.
    */
   onFact?(fact: CapabilityFact, run: CapabilityRun): Promise<FactResult>;
 }
@@ -520,7 +530,7 @@ export interface FactStartsWork
 }
 
 /** The entry module's default export. */
-export type CapabilityFactory = (host: CapabilityHost) => EnvoyCapability;
+export type CapabilityFactory = (host: CapabilityHost) => RuntimeCapability;
 
 /** Only types the factory, so that an entry reads `export default defineCapability((host) => ({ ... }))`. */
 export function defineCapability(factory: CapabilityFactory): CapabilityFactory

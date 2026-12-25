@@ -10,7 +10,7 @@ import {
 } from "../src/infrastructure/access/index.ts";
 
 const issuer = "https://issuer.test";
-const audience = "https://envoy.test";
+const audience = "https://runtime.test";
 const claims: JWTPayload = { iss: issuer, aud: audience, client_id: "app-hospital" };
 const minute = 60 * 1000;
 const day = 24 * 60 * minute;

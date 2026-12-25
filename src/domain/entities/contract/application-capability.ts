@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { ShortTextSchema, UtcInstantSchema } from "./values.ts";
 
-/** The key of Envoy's own part in the `extensions` of a `plugin.json`. */
-export const envoyExtensionKey = "org.jarvix.envoy";
+/** The key of the Runtime's own part in the `extensions` of a `plugin.json`. */
+export const runtimeExtensionKey = "com.agentjarvix";
 
 const maximumInstructionBytes = 64 * 1024;
 
@@ -26,7 +26,7 @@ export const ApplicationCapabilityManifestSchema = z.strictObject({
   name: CapabilityNameSchema,
   version: z.string().max(100).regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u),
   description: ShortTextSchema,
-  extensions: z.strictObject({ [envoyExtensionKey]: ApplicationExtensionSchema }),
+  extensions: z.strictObject({ [runtimeExtensionKey]: ApplicationExtensionSchema }),
 });
 export type ApplicationCapabilityManifest = z.infer<typeof ApplicationCapabilityManifestSchema>;
 
@@ -72,7 +72,7 @@ export const PutApplicationCapabilitySchema = z.strictObject({
 export type PutApplicationCapability = z.output<typeof PutApplicationCapabilitySchema>;
 export type PutApplicationCapabilityInput = z.input<typeof PutApplicationCapabilitySchema>;
 
-/** The capability as Envoy answers it. */
+/** The capability as the Runtime answers it. */
 export const ApplicationCapabilitySchema = z.strictObject({
   manifest: ApplicationCapabilityManifestSchema,
   instructions: CapabilityInstructionsSchema,
@@ -91,7 +91,7 @@ const ReceivedManifestSchema = z.object({
   version: z.string(),
   description: z.string(),
   extensions: z.object({
-    [envoyExtensionKey]: z.object({
+    [runtimeExtensionKey]: z.object({
       kind: z.string(),
       wakes: z.array(z.object({ on: z.string(), scope: z.string() })),
     }),

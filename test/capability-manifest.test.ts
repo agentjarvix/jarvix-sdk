@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { CapabilityManifestSchema, envoyExtensionKey } from "../src/application/capability/index.ts";
+import { CapabilityManifestSchema, runtimeExtensionKey } from "../src/application/capability/index.ts";
 
 const followUp = {
   name: "follow-up",
   version: "0.1.0",
   description: "Insists when the person does not answer.",
   extensions: {
-    [envoyExtensionKey]: {
+    [runtimeExtensionKey]: {
       kind: "CORE",
       entry: "./src/index.ts",
       settings: {
@@ -28,7 +28,7 @@ const challenge = {
   description: "Posts a monthly challenge in the tenant's groups.",
   license: "Apache-2.0",
   extensions: {
-    [envoyExtensionKey]: {
+    [runtimeExtensionKey]: {
       kind: "COMMUNITY",
       entry: "./dist/index.js",
       settings: { type: "object", properties: { theme: { type: "string" } } },
@@ -44,10 +44,10 @@ describe("capability manifest", () =>
 {
   test("reads a core and a community capability, with defaults for what they leave out", () =>
   {
-    const core = CapabilityManifestSchema.parse(followUp).extensions[envoyExtensionKey];
+    const core = CapabilityManifestSchema.parse(followUp).extensions[runtimeExtensionKey];
     expect(core.requires).toEqual([]);
     expect(core.access).toEqual([]);
-    const community = CapabilityManifestSchema.parse(challenge).extensions[envoyExtensionKey];
+    const community = CapabilityManifestSchema.parse(challenge).extensions[runtimeExtensionKey];
     expect(community.requires).toEqual(["groups"]);
   });
 
@@ -55,16 +55,17 @@ describe("capability manifest", () =>
   {
     const withOpensWork = (opensWork: unknown) => ({
       ...followUp,
-      extensions: { [envoyExtensionKey]: { ...followUp.extensions[envoyExtensionKey], opensWork } },
+      extensions: { [runtimeExtensionKey]: { ...followUp.extensions[runtimeExtensionKey], opensWork } },
     });
-    expect(CapabilityManifestSchema.parse(followUp).extensions[envoyExtensionKey].opensWork).toBe(false);
-    expect(CapabilityManifestSchema.parse(withOpensWork(true)).extensions[envoyExtensionKey].opensWork).toBe(
-      true,
-    );
+    expect(CapabilityManifestSchema.parse(followUp).extensions[runtimeExtensionKey].opensWork).toBe(false);
+    expect(CapabilityManifestSchema.parse(withOpensWork(true)).extensions[runtimeExtensionKey].opensWork)
+      .toBe(
+        true,
+      );
     expect(CapabilityManifestSchema.safeParse(withOpensWork("yes")).success).toBe(false);
   });
 
-  test("keeps fields of Agent Plugins and of other vendors that Envoy does not read", () =>
+  test("keeps fields of Agent Plugins and of other vendors that the Runtime does not read", () =>
   {
     const parsed = CapabilityManifestSchema.parse({
       ...followUp,
@@ -74,19 +75,19 @@ describe("capability manifest", () =>
     expect(parsed["keywords"]).toEqual(["follow-up"]);
   });
 
-  test("refuses a manifest without Envoy's part, an unknown wake and a misspelled field", () =>
+  test("refuses a manifest without the Runtime's part, an unknown wake and a misspelled field", () =>
   {
     expect(CapabilityManifestSchema.safeParse({ ...followUp, extensions: {} }).success).toBe(false);
     const withWake = (wake: unknown) => ({
       ...followUp,
-      extensions: { [envoyExtensionKey]: { ...followUp.extensions[envoyExtensionKey], wakes: [wake] } },
+      extensions: { [runtimeExtensionKey]: { ...followUp.extensions[runtimeExtensionKey], wakes: [wake] } },
     });
     expect(CapabilityManifestSchema.safeParse(withWake({ on: "CRON" })).success).toBe(false);
     expect(
       CapabilityManifestSchema.safeParse({
         ...followUp,
         extensions: {
-          [envoyExtensionKey]: { ...followUp.extensions[envoyExtensionKey], require: ["groups"] },
+          [runtimeExtensionKey]: { ...followUp.extensions[runtimeExtensionKey], require: ["groups"] },
         },
       }).success,
     ).toBe(false);
