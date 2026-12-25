@@ -52,6 +52,8 @@ export interface CapabilityRun
    * `bindings.personId`.
    */
   readonly personId: string | null;
+  /** The id that the application gave to that person; null when it gave none, and when there is nobody. */
+  readonly externalPersonId: string | null;
   /** Whose what this run creates is, such as an image it renders. */
   readonly owner: CapabilityDataOwner;
   /** The capability whose tool opened the work of this run; null for any other work, and when there is none. */
@@ -354,6 +356,11 @@ export interface ConversationHandover
   readonly summary: string;
   /** Who may answer, in the order to try them. */
   readonly answerers: readonly PersonReference[];
+  /**
+   * The application's rule lets the summary go out at any hour; otherwise it waits for the tenant's hours. It comes
+   * from the capability's settings, never from the model.
+   */
+  readonly validOutsideHours: boolean;
 }
 export type HandoverResult = ConversationPassed | HandoverRefused;
 export interface ConversationPassed
@@ -361,6 +368,8 @@ export interface ConversationPassed
   readonly status: "PASSED";
   /** Who receives the summary; null when the Runtime does not know their name. */
   readonly answererName: string | null;
+  /** When the tenant's hours open and the summary goes out, for the reply to say; null when it goes out now. */
+  readonly sendsAt: string | null;
 }
 /** NO_ANSWERER: none of them can be reached on the channel, so the conversation stays with the Runtime. */
 export interface HandoverRefused

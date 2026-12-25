@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { CapabilityManifestSchema, runtimeExtensionKey } from "../src/application/capability/index.ts";
+import { ApplicationCapabilityManifestSchema } from "../src/domain/entities/contract/application-capability.ts";
 
 const followUp = {
   name: "follow-up",
@@ -63,6 +64,33 @@ describe("capability manifest", () =>
         true,
       );
     expect(CapabilityManifestSchema.safeParse(withOpensWork("yes")).success).toBe(false);
+  });
+
+  test("closes within limits only when an installed capability says so", () =>
+  {
+    const closes = (stated: object) =>
+      CapabilityManifestSchema.safeParse({
+        ...followUp,
+        extensions: { [runtimeExtensionKey]: { ...followUp.extensions[runtimeExtensionKey], ...stated } },
+      }).data?.extensions[runtimeExtensionKey].closesWithinLimits;
+    expect(closes({})).toBe(false);
+    expect(closes({ closesWithinLimits: true })).toBe(true);
+    expect(closes({ closesWithinLimits: "yes" })).toBeUndefined();
+    const ofApplication = (stated: object) =>
+      ApplicationCapabilityManifestSchema.safeParse({
+        name: "negotiation",
+        version: "1.0.0",
+        description: "How the assistant negotiates.",
+        extensions: {
+          [runtimeExtensionKey]: {
+            kind: "APPLICATION",
+            wakes: [{ on: "MESSAGE", scope: "ANY" }],
+            ...stated,
+          },
+        },
+      }).success;
+    expect(ofApplication({})).toBe(true);
+    expect(ofApplication({ closesWithinLimits: true })).toBe(false);
   });
 
   test("joins the works that another capability opened unless it says not to", () =>

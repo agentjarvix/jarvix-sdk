@@ -74,6 +74,11 @@ export const RuntimeExtensionSchema = z.strictObject({
    * context. Follow-up says so, because a delegated conversation tells the person once and does not insist.
    */
   joinsOpenedWork: z.boolean().default(true),
+  /**
+   * While it is on, the Runtime may close an offer with an OK from before it, once it checked that the offer is within
+   * the limits of that OK, as Negotiation does. Without it, the person is always shown the exact offer.
+   */
+  closesWithinLimits: z.boolean().default(false),
   /** Filled by the application, then by the tenant, then by each request, field by field. */
   settings: SettingsSchemaSchema.optional(),
   wakes: z.array(CapabilityWakeSchema).max(10).readonly().default([]),
