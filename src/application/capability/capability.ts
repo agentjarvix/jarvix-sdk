@@ -209,11 +209,20 @@ export interface NoticeDeferred
   readonly retryAt: string;
 }
 
-/** The people of a work, and a notice to them. */
+/** A message that a participant wrote to the work, which a capability may keep as the evidence of what they said. */
+export interface ParticipantMessage
+{
+  readonly messageId: string;
+  readonly participantId: string;
+}
+
+/** The people of a work, what they wrote to it and a notice to them. */
 export interface CapabilityParticipants
 {
   /** In the order of their references. */
   list(workId: string, requestContext: RequestContext): Promise<readonly CapabilityParticipant[]>;
+  /** What the participants wrote to the work, oldest first; an audio only once it was read. */
+  replies(workId: string, requestContext: RequestContext): Promise<readonly ParticipantMessage[]>;
   /** With every check of a message to a participant, except how many people the work talks with at the same time. */
   sendNotice(
     notice: ParticipantNotice,
