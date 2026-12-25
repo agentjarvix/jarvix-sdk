@@ -139,9 +139,9 @@ export const DeleteGroupSchema = z.strictObject(groupReferenceFields);
 export type DeleteGroup = z.infer<typeof DeleteGroupSchema>;
 
 /**
- * Hands back to the Runtime the conversation with a person, or of a group of WhatsApp, that the tenant's team took over
- * by writing in it by hand, from the tenant's number. The Runtime answers there again from the next message on.
- * Returning one that the team does not have changes nothing.
+ * Hands back to the Runtime the conversation with a person, or of a group of WhatsApp, that the tenant's team has:
+ * they wrote in it by hand, from the tenant's number, or the Runtime passed it to them. The Runtime answers there again
+ * from the next message on. Returning one that the team does not have changes nothing.
  */
 export const ReturnConversationSchema = z.union([
   z.strictObject({ externalTenantId: ExternalIdSchema, person: PersonReferenceSchema }),

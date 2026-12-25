@@ -65,15 +65,18 @@ const spendingWarningFields = {
   limitUsd: UsdSchema,
 };
 
-/** The person or the group that a piece of work is for; null when it is the application's own. */
-const ForWhomSchema = z.union([
+const PersonOrGroupSchema = z.union([
   z.strictObject({ person: PersonReferenceSchema }),
   z.strictObject({ groupId: GroupIdSchema }),
-]).nullable();
-const ReceivedForWhomSchema = z.union([
+]);
+const ReceivedPersonOrGroupSchema = z.union([
   z.object({ person: ReceivedPersonReferenceSchema }),
   z.object({ groupId: z.string() }),
-]).nullable();
+]);
+
+/** The person or the group that a piece of work is for; null when it is the application's own. */
+const ForWhomSchema = PersonOrGroupSchema.nullable();
+const ReceivedForWhomSchema = ReceivedPersonOrGroupSchema.nullable();
 
 /** Who talked, and with whom: the person, or the group where it was said. Never what was said. */
 const TalkedWithSchema = z.strictObject({
@@ -87,6 +90,17 @@ const TalkedWithSchema = z.strictObject({
 
 /** Whether an address exists on its channel. A check without an answer is never told. */
 export const ContactCheckResultSchema = z.enum(["REGISTERED", "UNREGISTERED"]);
+
+/** Whether someone of the team wrote in it by hand, or the Runtime passed it to them. */
+export const ConversationWithTeamCauseSchema = z.enum(["TEAM_TYPED", "HANDOVER"]);
+/** Whether the application returned it, or someone of the team told the Runtime to go on. */
+export const ConversationBackCauseSchema = z.enum(["APPLICATION", "TEAM_MESSAGE"]);
+
+const conversationWithTeamFields = {
+  conversationId: z.uuidv7(),
+  /** What the team needs to know to go on; only when the Runtime passed the conversation. */
+  summary: z.string().min(1).optional(),
+};
 
 const requestedApprovalFields = { approvalId: true, waitingFor: true } as const;
 
@@ -107,6 +121,8 @@ export const OutboxEventNameSchema = z.enum([
   "SPENDING_WARNING",
   "TALKED_WITH",
   "CONTACT_CHECKED",
+  "CONVERSATION_WITH_TEAM",
+  "CONVERSATION_BACK",
 ]);
 
 /** The notices that the Runtime only sends to an application that asked for them. */
@@ -207,6 +223,22 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
       address: z.e164(),
       result: ContactCheckResultSchema,
     }),
+  }),
+  z.strictObject({
+    ...tenantEventFields,
+    event: z.literal("CONVERSATION_WITH_TEAM"),
+    /** The Runtime stays quiet in this conversation, with the person or of the group, until it comes back. */
+    payload: z.strictObject({
+      ...conversationWithTeamFields,
+      withWhom: PersonOrGroupSchema,
+      cause: ConversationWithTeamCauseSchema,
+    }),
+  }),
+  z.strictObject({
+    ...tenantEventFields,
+    event: z.literal("CONVERSATION_BACK"),
+    /** The Runtime answers again in this conversation. */
+    payload: z.strictObject({ conversationId: z.uuidv7(), cause: ConversationBackCauseSchema }),
   }),
 ]);
 export type OutboxEvent = z.infer<typeof OutboxEventSchema>;
@@ -313,6 +345,23 @@ export const ReceivedOutboxEventSchema = z.union([
         person: ReceivedPersonReferenceSchema,
         address: z.string(),
         result: ContactCheckResultSchema.or(UnknownValueSchema),
+      }),
+    }),
+    z.object({
+      ...tenantEventFields,
+      event: z.literal("CONVERSATION_WITH_TEAM"),
+      payload: z.object({
+        ...conversationWithTeamFields,
+        withWhom: ReceivedPersonOrGroupSchema,
+        cause: ConversationWithTeamCauseSchema.or(UnknownValueSchema),
+      }),
+    }),
+    z.object({
+      ...tenantEventFields,
+      event: z.literal("CONVERSATION_BACK"),
+      payload: z.object({
+        conversationId: z.uuidv7(),
+        cause: ConversationBackCauseSchema.or(UnknownValueSchema),
       }),
     }),
   ]),

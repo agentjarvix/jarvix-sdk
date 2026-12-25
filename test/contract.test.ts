@@ -103,6 +103,21 @@ const contactChecked = {
   event: "CONTACT_CHECKED",
   payload: { person: { externalPersonId: "dr-leo" }, address: "+550000000002", result: "REGISTERED" },
 };
+const withTeam = {
+  ...tenantEvent,
+  event: "CONVERSATION_WITH_TEAM",
+  payload: {
+    conversationId: "0199a000-0000-7000-8000-000000000060",
+    withWhom: { person: { externalPersonId: "dr-ana" } },
+    cause: "HANDOVER",
+    summary: "Ana wants to move her appointment to Friday.",
+  },
+};
+const back = {
+  ...tenantEvent,
+  event: "CONVERSATION_BACK",
+  payload: { conversationId: "0199a000-0000-7000-8000-000000000060", cause: "TEAM_MESSAGE" },
+};
 const participantChanged = {
   ...tenantEvent,
   workId: "0199a000-0000-7000-8000-000000000050",
@@ -707,7 +722,15 @@ describe("What the Runtime sends", () =>
 {
   it("has a fixture of every event", () =>
   {
-    const names = [...events, approvalRequested, participantChanged, talkedWith, contactChecked].map((
+    const names = [
+      ...events,
+      approvalRequested,
+      participantChanged,
+      talkedWith,
+      contactChecked,
+      withTeam,
+      back,
+    ].map((
       event,
     ) => event.event);
     expect(new Set(names)).toEqual(new Set(OutboxEventNameSchema.options));
@@ -798,7 +821,12 @@ describe("What the Runtime sends", () =>
     expect(accepts(OutboxEventSchema, { ...eventNamed("DEADLINE_PASSED"), sequence: null })).toBe(false);
   });
 
-  it.each([["TALKED_WITH", talkedWith], ["CONTACT_CHECKED", contactChecked]])(
+  it.each([
+    ["TALKED_WITH", talkedWith],
+    ["CONTACT_CHECKED", contactChecked],
+    ["CONVERSATION_WITH_TEAM", withTeam],
+    ["CONVERSATION_BACK", back],
+  ])(
     "tells the tenant of %s, on both sides and apart from any work",
     (_name, event) =>
     {
@@ -814,6 +842,27 @@ describe("What the Runtime sends", () =>
       }
     },
   );
+
+  it("tells of a group that the team answers by hand, with no summary, and reads a newer cause as UNKNOWN", () =>
+  {
+    const { summary: _summary, ...payload } = withTeam.payload;
+    const typed = {
+      ...withTeam,
+      payload: {
+        ...payload,
+        withWhom: { groupId: "account-1:120363000000000001@g.us" },
+        cause: "TEAM_TYPED",
+      },
+    };
+    expect(OutboxEventSchema.parse(typed)).toEqual(typed);
+    expect(ReceivedOutboxEventSchema.parse(typed)).toEqual(typed);
+    for (const event of [withTeam, back])
+    {
+      const newer = { ...event, payload: { ...event.payload, cause: "SCHEDULE" } };
+      expect(accepts(OutboxEventSchema, newer)).toBe(false);
+      expect(ReceivedOutboxEventSchema.parse(newer)).toMatchObject({ payload: { cause: "UNKNOWN" } });
+    }
+  });
 
   it("tells that an OK waits, for one person or for the application to say who", () =>
   {

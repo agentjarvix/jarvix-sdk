@@ -21,7 +21,11 @@ import type { InputProcessorOrWorkflow, OutputProcessorOrWorkflow } from "@mastr
 import type { RequestContext } from "@mastra/core/request-context";
 import type { AnyWorkflow } from "@mastra/core/workflows";
 import type { z } from "zod";
-import type { Participant, ParticipantAnswer } from "../../domain/entities/contract/index.ts";
+import type {
+  Participant,
+  ParticipantAnswer,
+  PersonReference,
+} from "../../domain/entities/contract/index.ts";
 
 export type Json = string | number | boolean | null | readonly Json[] | JsonObject;
 export interface JsonObject
@@ -343,6 +347,59 @@ export interface CapabilityRecipients
   ): Promise<ParticipantAdded | RecipientRefused>;
 }
 
+/** The conversation of the turn, to be passed to the tenant's team. */
+export interface ConversationHandover
+{
+  /** What the team needs to know to go on, for whoever answers and for the application. */
+  readonly summary: string;
+  /** Who may answer, in the order to try them. */
+  readonly answerers: readonly PersonReference[];
+}
+export type HandoverResult = ConversationPassed | HandoverRefused;
+export interface ConversationPassed
+{
+  readonly status: "PASSED";
+  /** Who receives the summary; null when the Runtime does not know their name. */
+  readonly answererName: string | null;
+}
+/** NO_ANSWERER: none of them can be reached on the channel, so the conversation stays with the Runtime. */
+export interface HandoverRefused
+{
+  readonly status: "REFUSED";
+  readonly reason: "NO_ANSWERER";
+  /** What the model reads, to know what to tell the person. */
+  readonly detail: string;
+}
+
+/** A conversation that the tenant's team has, where the Runtime stays quiet. */
+export interface ConversationWithTeam
+{
+  readonly conversationId: string;
+  /** The person's or the group's; null when the Runtime does not know it. */
+  readonly name: string | null;
+}
+
+/** The conversations of the tenant and its team, in a turn of a conversation. */
+export interface CapabilityConversations
+{
+  /**
+   * Passes this conversation to the team, together with the turn's reply, and sends the summary to the first answerer
+   * who is on the channel. A turn that runs again passes it once and writes to them once.
+   */
+  handOver(
+    handover: ConversationHandover,
+    requestContext: RequestContext,
+    signal: AbortSignal,
+  ): Promise<HandoverResult>;
+  /** Every conversation of the tenant that the team has. The capability shows it only to whom the application named. */
+  withTeam(requestContext: RequestContext): Promise<readonly ConversationWithTeam[]>;
+  /**
+   * The Runtime answers there again from the next message on; false when the team did not have it. The capability lets
+   * only whom the application named do it.
+   */
+  giveBack(conversationId: string, requestContext: RequestContext): Promise<boolean>;
+}
+
 /** What someone who received a notice wrote, with what the Runtime read from its files. */
 export interface ParticipantReply
 {
@@ -557,6 +614,7 @@ export interface CapabilityHost
   readonly timers: CapabilityTimers;
   readonly participants: CapabilityParticipants;
   readonly recipients: CapabilityRecipients;
+  readonly conversation: CapabilityConversations;
   readonly delivery: CapabilityDelivery;
   readonly data: CapabilityDataStore;
   readonly media: CapabilityMediaStore;
