@@ -233,6 +233,109 @@ export interface CapabilityParticipants
   ): Promise<NoticeDelivery>;
 }
 
+/** Someone whom the person of a turn can have written to there, as the Runtime knows them. */
+export interface ReachableContact
+{
+  readonly contactId: string;
+  readonly name: string;
+  /** The goal of the work that they take part in; null for a member of one of the person's groups. */
+  readonly workGoal: string | null;
+}
+
+/** Whom the person of a turn names: a card that they sent, a number that they wrote or someone whom `find` gave. */
+export type NamedRecipient = NamedByCard | NamedByPhone | NamedByContact;
+export interface NamedByCard
+{
+  readonly by: "CARD";
+  /** Its position among the contact cards that the turn's messages carry or quote, from 0. */
+  readonly position: number;
+}
+export interface NamedByPhone
+{
+  readonly by: "PHONE";
+  /** In international format, such as +550000000001. */
+  readonly phone: string;
+}
+export interface NamedByContact
+{
+  readonly by: "CONTACT";
+  readonly contactId: string;
+}
+
+/** What someone in a conversation asked the Runtime to settle with another person. */
+export interface WorkForRecipient
+{
+  readonly recipient: NamedRecipient;
+  /** The objective of the work, with everything that the person said for it. */
+  readonly goal: string;
+}
+
+/**
+ * NAME_UNKNOWN: whoever asks has to say their own name first, because the Runtime writes in their name. UNREGISTERED:
+ * the number is not on the channel. INDETERMINATE: the recipient is not one reachable person. WORK_LIMIT: the person
+ * has as much open work as one may have.
+ */
+export interface RecipientRefused
+{
+  readonly status: "REFUSED";
+  readonly reason: "NAME_UNKNOWN" | "UNREGISTERED" | "INDETERMINATE" | "WORK_LIMIT";
+  readonly recipientName: string | null;
+  /** What the model reads, to know what to ask the person. */
+  readonly detail: string;
+}
+export interface WorkForRecipientOpened
+{
+  readonly status: "OPENED";
+  readonly recipientName: string | null;
+}
+
+/** Someone new for the work of the run, such as a provider that it found. */
+export interface NewParticipant
+{
+  /** The card's reference as the work shows it, or a number in international format. */
+  readonly contact: CardReference | ContactPhone;
+  /** How whoever named them calls them; it never takes the place of a name that the Runtime has. */
+  readonly name: string | null;
+  /** The application's own id for them, exactly as its tool gave it; null when no tool did. */
+  readonly externalPersonId: string | null;
+}
+export interface CardReference
+{
+  readonly cardReference: string;
+}
+export interface ContactPhone
+{
+  readonly phone: string;
+}
+export interface ParticipantAdded extends Pick<CapabilityParticipant, "participantId" | "reference">
+{
+  readonly status: "ADDED";
+}
+
+/**
+ * Brings someone new into what the Runtime does, only for a capability whose manifest says `opensWork`: without one
+ * that is on, nobody in a conversation can have another person written to.
+ */
+export interface CapabilityRecipients
+{
+  /** In a turn of a conversation: whom its person can reach there by this name, never someone of another person. */
+  find(name: string, requestContext: RequestContext): Promise<readonly ReachableContact[]>;
+  /**
+   * In a turn of a conversation: opens a work of this capability with that one participant, whose updates go to the
+   * conversation. It opens together with the turn's reply, so a turn that runs again never writes to them twice.
+   */
+  openWork(
+    work: WorkForRecipient,
+    requestContext: RequestContext,
+    signal: AbortSignal,
+  ): Promise<WorkForRecipientOpened | RecipientRefused>;
+  /** In a run of a work: its new participant, or the one they already are. Nothing is sent to them yet. */
+  addParticipant(
+    participant: NewParticipant,
+    requestContext: RequestContext,
+  ): Promise<ParticipantAdded | RecipientRefused>;
+}
+
 /** What someone who received a notice wrote, with what the Runtime read from its files. */
 export interface ParticipantReply
 {
@@ -446,6 +549,7 @@ export interface CapabilityHost
   readonly tavilyQuota: TavilyQuota;
   readonly timers: CapabilityTimers;
   readonly participants: CapabilityParticipants;
+  readonly recipients: CapabilityRecipients;
   readonly delivery: CapabilityDelivery;
   readonly data: CapabilityDataStore;
   readonly media: CapabilityMediaStore;
