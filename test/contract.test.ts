@@ -116,6 +116,11 @@ const withTeam = {
     summary: "Ana wants to move her appointment to Friday.",
   },
 };
+const doNotContact = {
+  ...tenantEvent,
+  event: "DO_NOT_CONTACT",
+  payload: { person: { externalPersonId: "dr-rui" } },
+};
 const back = {
   ...tenantEvent,
   event: "CONVERSATION_BACK",
@@ -728,6 +733,7 @@ describe("What the Runtime sends", () =>
       participantChanged,
       talkedWith,
       contactChecked,
+      doNotContact,
       withTeam,
       back,
     ].map((
@@ -821,6 +827,7 @@ describe("What the Runtime sends", () =>
   it.each([
     ["TALKED_WITH", talkedWith],
     ["CONTACT_CHECKED", contactChecked],
+    ["DO_NOT_CONTACT", doNotContact],
     ["CONVERSATION_WITH_TEAM", withTeam],
     ["CONVERSATION_BACK", back],
   ])(

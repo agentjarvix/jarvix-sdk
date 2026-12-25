@@ -115,6 +115,7 @@ export const OutboxEventNameSchema = z.enum([
   "PERSON_ERASED",
   "TALKED_WITH",
   "CONTACT_CHECKED",
+  "DO_NOT_CONTACT",
   "CONVERSATION_WITH_TEAM",
   "CONVERSATION_BACK",
 ]);
@@ -212,6 +213,12 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
       address: z.e164(),
       result: ContactCheckResultSchema,
     }),
+  }),
+  z.strictObject({
+    ...tenantEventFields,
+    event: z.literal("DO_NOT_CONTACT"),
+    /** They asked not to be written to: the Runtime only answers what they write, until they say that it may write again. */
+    payload: z.strictObject({ person: PersonReferenceSchema }),
   }),
   z.strictObject({
     ...tenantEventFields,
@@ -330,6 +337,11 @@ export const ReceivedOutboxEventSchema = z.union([
         address: z.string(),
         result: ContactCheckResultSchema.or(UnknownValueSchema),
       }),
+    }),
+    z.object({
+      ...tenantEventFields,
+      event: z.literal("DO_NOT_CONTACT"),
+      payload: z.object({ person: ReceivedPersonReferenceSchema }),
     }),
     z.object({
       ...tenantEventFields,
