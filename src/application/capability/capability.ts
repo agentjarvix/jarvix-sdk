@@ -168,6 +168,8 @@ export interface CapabilitySend
 export interface CapabilityParticipant extends Pick<Participant, "status" | "outcome">
 {
   readonly participantId: string;
+  /** The owner of what a capability keeps about them, which goes with them when they are erased. */
+  readonly personId: string;
   /** How the model names them, such as P1. */
   readonly reference: string;
   readonly name: string | null;
