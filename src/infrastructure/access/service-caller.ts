@@ -44,6 +44,10 @@ export interface ServiceCaller
   /** The piece of work that the call is part of. It says nothing of what the caller may see. */
   readonly workId?: string;
   /**
+   * The message of the person that this run answers. A run that nothing they wrote woke, such as a timer's, has none.
+   */
+  readonly messageId?: string;
+  /**
    * The person may see the data of the whole tenant. The Runtime says so only in a private conversation, when the
    * current person is in the tenant's tenantDataPeople, and never in a group's run.
    */
@@ -53,6 +57,7 @@ export interface ServiceCaller
 const maximumIds = 256;
 const ReceivedRunSchema = InstructionRunSchema.or(UnknownValueSchema);
 const WorkIdSchema = z.uuidv7();
+const MessageIdSchema = z.uuidv7();
 const GroupIdsSchema = z.array(GroupIdSchema).max(maximumIds);
 const PersonIdsSchema = z.array(ExternalIdSchema).max(maximumIds);
 
@@ -113,6 +118,7 @@ export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller):
   const groupMemberIds = readIds(headers, "x-jarvix-group-members", PersonIdsSchema);
   const run = readHeader(headers, "x-jarvix-run", ReceivedRunSchema);
   const workId = readHeader(headers, "x-jarvix-work", WorkIdSchema);
+  const messageId = readHeader(headers, "x-jarvix-message", MessageIdSchema);
   return {
     applicationId: named ?? caller.applicationId,
     tenantId,
@@ -123,6 +129,7 @@ export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller):
     ...(groupMemberIds === undefined ? {} : { groupMemberIds }),
     ...(run === undefined ? {} : { run }),
     ...(workId === undefined ? {} : { workId }),
+    ...(messageId === undefined ? {} : { messageId }),
     // Anything else gives no access, and is no error.
     ...(headers.get("x-jarvix-tenant-access") === "true" ? { tenantAccess: true } : {}),
   };

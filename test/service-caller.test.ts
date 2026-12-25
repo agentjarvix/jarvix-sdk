@@ -103,6 +103,16 @@ describe("For whom a call to a service is made", () =>
     }
   });
 
+  it("reads the message that the run answers, and refuses what is not its id", () =>
+  {
+    const messageId = "0199a000-0000-7000-8000-000000000060";
+    expect(read({ ...names, "x-jarvix-message": messageId }).messageId).toBe(messageId);
+    expect(read(names)).not.toHaveProperty("messageId");
+    expect(() => read({ ...names, "x-jarvix-message": "finding-881" })).toThrow(
+      new CallerHeaderInvalid("x-jarvix-message"),
+    );
+  });
+
   it("reads the access to the whole tenant only from the exact word, and anything else is no access", () =>
   {
     expect(read({ ...names, "x-jarvix-tenant-access": "true" }).tenantAccess).toBe(true);
