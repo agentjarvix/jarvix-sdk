@@ -76,7 +76,9 @@
     "@ai-sdk/provider": "4.0.39",
     "@eslint/js": "10.0.1",
     "@mastra/core": "1.91.0",
-    "@modelcontextprotocol/sdk": "1.32.3",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/core": "2.6.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
     "dprint": "0.67.2",
@@ -95,7 +97,7 @@
   "peerDependencies": {
     "@ai-sdk/provider": "4.0.39",
     "@mastra/core": "1.91.0",
-    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@modelcontextprotocol/core": "^2.4.0",
     "@types/pg": "^8.23.1",
     "hyparquet": "^1.33.1",
     "pg": "^8.23.1"
@@ -107,7 +109,7 @@
     "@mastra/core": {
       "optional": true
     },
-    "@modelcontextprotocol/sdk": {
+    "@modelcontextprotocol/core": {
       "optional": true
     },
     "@types/pg": {

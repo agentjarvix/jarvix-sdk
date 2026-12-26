@@ -1,6 +1,9 @@
-import { BlobResourceContentsSchema, type EmbeddedResource } from "@modelcontextprotocol/sdk/types.js";
+import { BlobResourceContentsSchema, type EmbeddedResourceSchema } from "@modelcontextprotocol/core";
+import type { z } from "zod";
 import { maximumMcpFileBytes } from "../../domain/entities/mcp/mcp-file.ts";
 import { FileResourceInvalid } from "../../domain/exceptions/mcp/file-resource-invalid.ts";
+
+type EmbeddedResource = z.infer<typeof EmbeddedResourceSchema>;
 
 /** A file that a tool returned. */
 export interface ReturnedFile

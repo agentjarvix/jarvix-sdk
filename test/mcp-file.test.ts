@@ -1,10 +1,6 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
-import { once } from "node:events";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { CallToolResultSchema } from "@modelcontextprotocol/core";
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -27,10 +23,9 @@ const AttachInputSchema = z.strictObject({
   other: McpFileSchema.optional(),
 });
 const AttachOutputSchema = z.strictObject({ attached: z.string() });
-const AddressSchema = z.object({ port: z.number() });
 
 /** A service with one tool, which returns the file it receives. */
-async function answer(request: IncomingMessage, response: ServerResponse): Promise<void>
+function buildService(): McpServer
 {
   const service = new McpServer({ name: "service", version: "1.0.0" });
   service.registerTool(
@@ -44,30 +39,28 @@ async function answer(request: IncomingMessage, response: ServerResponse): Promi
       ],
     }),
   );
-  const transport = new StreamableHTTPServerTransport({
-    enableJsonResponse: true,
-    maxRequestBodySize: 2 * maximumMcpFileBytes,
-  });
-  await service.connect(transport);
-  await transport.handleRequest(request, response);
+  return service;
 }
 
-describe("a file of a service's tool, over HTTP", () =>
+describe("a file of a service's tool, over HTTP, in process", () =>
 {
-  const http = createServer((request, response) => void answer(request, response));
-  const client = new Client({ name: "application", version: "1.0.0" });
+  const handler = createMcpHandler(buildService, { maxRequestBodySize: 2 * maximumMcpFileBytes });
+  const client = new Client(
+    { name: "application", version: "1.0.0" },
+    { versionNegotiation: { mode: "auto" } },
+  );
 
   beforeAll(async () =>
   {
-    http.listen(0, "127.0.0.1");
-    await once(http, "listening");
-    const { port } = AddressSchema.parse(http.address());
-    await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${String(port)}/mcp`)));
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("http://service.test/mcp"), {
+        fetch: (url, init) => handler.fetch(new Request(url, init)),
+      }),
+    );
   });
   afterAll(async () =>
   {
     await client.close();
-    http.close();
   });
 
   it("is marked with the keyword of MCP's draft in the published input, with no pattern in its content", async () =>
