@@ -246,7 +246,7 @@ export interface CapabilityParticipants
   ): Promise<NoticeDelivery>;
 }
 
-/** Someone whom the person of a turn can have written to there, as the Runtime knows them. */
+/** Someone whom the person of a conversation can have written to there, as the Runtime knows them. */
 export interface ReachableContact
 {
   readonly contactId: string;
@@ -305,8 +305,8 @@ export interface WorkForRecipientOpened
 /** Someone new for the work of the run, such as a provider that it found. */
 export interface NewParticipant
 {
-  /** The card's reference as the work shows it, or a number in international format. */
-  readonly contact: CardReference | ContactPhone;
+  /** The card's reference as the work shows it, a number in international format or someone whom `find` gave. */
+  readonly contact: CardReference | ContactPhone | FoundContact;
   /** How whoever named them calls them; it never takes the place of a name that the Runtime has. */
   readonly name: string | null;
   /** The application's own id for them, exactly as its tool gave it; null when no tool did. */
@@ -320,6 +320,10 @@ export interface ContactPhone
 {
   readonly phone: string;
 }
+export interface FoundContact
+{
+  readonly contactId: string;
+}
 export interface ParticipantAdded extends Pick<CapabilityParticipant, "participantId" | "reference">
 {
   readonly status: "ADDED";
@@ -331,7 +335,10 @@ export interface ParticipantAdded extends Pick<CapabilityParticipant, "participa
  */
 export interface CapabilityRecipients
 {
-  /** In a turn of a conversation: whom its person can reach there by this name, never someone of another person. */
+  /**
+   * Whom the person of the turn, or the one the run works for, can reach in that conversation by this name, never
+   * someone of another person. Nobody for a work that no one wrote about.
+   */
   find(name: string, requestContext: RequestContext): Promise<readonly ReachableContact[]>;
   /**
    * In a turn of a conversation: opens a work of this capability with that one participant, whose updates go to the
