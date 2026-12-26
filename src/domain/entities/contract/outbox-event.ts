@@ -3,8 +3,10 @@ import { GroupIdSchema } from "./group.ts";
 import { MessageSchema, ReceivedMessageSchema } from "./message.ts";
 import { ProposedOutcomeSchema, ReceivedProposedOutcomeSchema } from "./outcome.ts";
 import {
+  AddressSchema,
   KnownPersonSchema,
   PersonReferenceSchema,
+  ReceivedAddressSchema,
   ReceivedKnownPersonSchema,
   ReceivedPersonReferenceSchema,
 } from "./person.ts";
@@ -116,6 +118,7 @@ export const OutboxEventNameSchema = z.enum([
   "TALKED_WITH",
   "CONTACT_CHECKED",
   "DO_NOT_CONTACT",
+  "ADDRESS_PROVEN",
   "CONVERSATION_WITH_TEAM",
   "CONVERSATION_BACK",
 ]);
@@ -219,6 +222,19 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
     event: z.literal("DO_NOT_CONTACT"),
     /** They asked not to be written to: the Runtime only answers what they write, until they say that it may write again. */
     payload: z.strictObject({ person: PersonReferenceSchema }),
+  }),
+  z.strictObject({
+    ...tenantEventFields,
+    event: z.literal("ADDRESS_PROVEN"),
+    /** The answer to ProveAddress. Nothing moved yet: IdentifyPerson gives the address to the person. */
+    payload: z.strictObject({
+      person: PersonReferenceSchema,
+      address: AddressSchema,
+      /** Whose address it is now, or null when it is nobody's. */
+      currentPerson: PersonReferenceSchema.nullable(),
+      /** The open work of that person, for them or with them in it. While there is any, the address does not move. */
+      openWorkIds: z.array(z.uuidv7()),
+    }),
   }),
   z.strictObject({
     ...tenantEventFields,
@@ -342,6 +358,16 @@ export const ReceivedOutboxEventSchema = z.union([
       ...tenantEventFields,
       event: z.literal("DO_NOT_CONTACT"),
       payload: z.object({ person: ReceivedPersonReferenceSchema }),
+    }),
+    z.object({
+      ...tenantEventFields,
+      event: z.literal("ADDRESS_PROVEN"),
+      payload: z.object({
+        person: ReceivedPersonReferenceSchema,
+        address: ReceivedAddressSchema,
+        currentPerson: ReceivedPersonReferenceSchema.nullable(),
+        openWorkIds: z.array(z.uuidv7()),
+      }),
     }),
     z.object({
       ...tenantEventFields,

@@ -31,6 +31,7 @@ import {
   OutboxEventPageSchema,
   OutboxEventSchema,
   PersonProfileSchema,
+  ProveAddressSchema,
   ReceivedApprovalSchema,
   ReceivedGroupDetailsSchema,
   ReceivedGroupPageSchema,
@@ -120,6 +121,16 @@ const doNotContact = {
   ...tenantEvent,
   event: "DO_NOT_CONTACT",
   payload: { person: { externalPersonId: "dr-rui" } },
+};
+const addressProven = {
+  ...tenantEvent,
+  event: "ADDRESS_PROVEN",
+  payload: {
+    person: { externalPersonId: "dr-rui" },
+    address: { channel: "WHATSAPP", address: "+550000000009" },
+    currentPerson: { personId: "0199a000-0000-7000-8000-000000000002" },
+    openWorkIds: ["0199a000-0000-7000-8000-000000000050"],
+  },
 };
 const back = {
   ...tenantEvent,
@@ -271,6 +282,24 @@ describe("What an application sends", () =>
     expect(accepts(ListGroupsSchema, { externalTenantId: "home", person: ana })).toBe(true);
     const address = { channel: "WHATSAPP", address: "+550000000001" };
     expect(accepts(FindPersonSchema, { externalTenantId: "home", address })).toBe(true);
+  });
+
+  it("asks for the proof of an address in a text that says the code, and confirms it to who has the address", () =>
+  {
+    const person = { externalPersonId: "ana" };
+    const address = { channel: "WHATSAPP", address: "+550000000001" };
+    const proof = { externalTenantId: "home", person, address, text: "Send {code} from {number}." };
+    expect(ProveAddressSchema.parse(proof)).toEqual(proof);
+    expect(accepts(ProveAddressSchema, { ...proof, text: "Send the code." })).toBe(false);
+    expect(accepts(ProveAddressSchema, withNewFields(proof))).toBe(false);
+    const identified = {
+      externalTenantId: "home",
+      person,
+      addresses: [address],
+      confirmationText: "This number is yours now.",
+    };
+    expect(IdentifyPersonSchema.parse(identified)).toEqual(identified);
+    expect(accepts(IdentifyPersonSchema, { ...identified, confirmationText: " " })).toBe(false);
   });
 
   it("answers a group that an older application still reads after it grows", () =>
@@ -734,6 +763,7 @@ describe("What the Runtime sends", () =>
       talkedWith,
       contactChecked,
       doNotContact,
+      addressProven,
       withTeam,
       back,
     ].map((
@@ -828,6 +858,7 @@ describe("What the Runtime sends", () =>
     ["TALKED_WITH", talkedWith],
     ["CONTACT_CHECKED", contactChecked],
     ["DO_NOT_CONTACT", doNotContact],
+    ["ADDRESS_PROVEN", addressProven],
     ["CONVERSATION_WITH_TEAM", withTeam],
     ["CONVERSATION_BACK", back],
   ])(
@@ -846,6 +877,16 @@ describe("What the Runtime sends", () =>
       }
     },
   );
+
+  it("tells of an address that is nobody's yet", () =>
+  {
+    const free = {
+      ...addressProven,
+      payload: { ...addressProven.payload, currentPerson: null, openWorkIds: [] },
+    };
+    expect(OutboxEventSchema.parse(free)).toEqual(free);
+    expect(ReceivedOutboxEventSchema.parse(free)).toEqual(free);
+  });
 
   it("tells of a group that the team answers by hand, with no summary, and reads a newer cause as UNKNOWN", () =>
   {

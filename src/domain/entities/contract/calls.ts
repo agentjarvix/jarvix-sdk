@@ -71,13 +71,16 @@ export type FinishOrCancelWork = z.infer<typeof FinishOrCancelWorkSchema>;
 
 /**
  * Says who someone is, which only the application can do: that these addresses are the same person, or which of its
- * own ids belongs to someone the Runtime already knows.
+ * own ids belongs to someone the Runtime already knows. An address of someone else moves to this person, and nothing
+ * else of the two becomes one. Refused while that someone else has open work.
  */
 export const IdentifyPersonSchema = z.union([
   z.strictObject({
     externalTenantId: ExternalIdSchema,
     person: PersonReferenceSchema,
     addresses: AddressesSchema,
+    /** Sent once to each of these addresses, as it is, after they are the person's. */
+    confirmationText: TextSchema.optional(),
   }),
   z.strictObject({
     externalTenantId: ExternalIdSchema,
@@ -86,6 +89,24 @@ export const IdentifyPersonSchema = z.union([
   }),
 ]);
 export type IdentifyPerson = z.infer<typeof IdentifyPersonSchema>;
+
+/**
+ * Asks for the proof that an address is of this person: they get a code in their private conversation, and send it
+ * back from the address. An ADDRESS_PROVEN tells when it arrives, and only IdentifyPerson gives them the address. The
+ * code holds until it is used, or until another call for the same person replaces it. Refused when the address is
+ * already theirs, is the tenant's or is not on the channel.
+ */
+export const ProveAddressSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  person: PersonReferenceSchema,
+  address: AddressSchema,
+  /**
+   * What the person reads, in the application's words. The Runtime fills in {code}, which is required, {number}, the
+   * address to prove, and {tenantNumber}, where the code is sent back to.
+   */
+  text: TextSchema.refine((text) => text.includes("{code}"), "The text says {code}."),
+});
+export type ProveAddress = z.infer<typeof ProveAddressSchema>;
 
 const groupReferenceFields = { externalTenantId: ExternalIdSchema, groupId: GroupIdSchema };
 
