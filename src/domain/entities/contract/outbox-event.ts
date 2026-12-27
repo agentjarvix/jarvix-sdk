@@ -131,12 +131,22 @@ export const ApplicationNoticesSchema = z.array(ApplicationNoticeSchema)
   .refine((notices) => new Set(notices).size === notices.length, "A notice is listed once.")
   .default([]);
 
+/** The application's own name of what a work came from, such as an entry of one of its lists. */
+export const OriginReferenceSchema = z.string().min(1).max(200);
+
 /** What the Runtime tells the application, kept until it is delivered and available to fetch afterwards. */
 export const OutboxEventSchema = z.discriminatedUnion("event", [
   z.strictObject({
     ...workEventFields,
     event: z.literal("WORK_STARTED"),
-    payload: z.strictObject({ work: WorkSchema }),
+    payload: z.strictObject({
+      work: WorkSchema,
+      /**
+       * What the work came from, as a tool of the application named it when the person asked for it. The Runtime only
+       * carries it. Absent when the work came from nothing named.
+       */
+      originReference: OriginReferenceSchema.optional(),
+    }),
   }),
   z.strictObject({
     ...workEventFields,
@@ -271,7 +281,7 @@ export const ReceivedOutboxEventSchema = z.union([
     z.object({
       ...workEventFields,
       event: z.literal("WORK_STARTED"),
-      payload: z.object({ work: ReceivedWorkSchema }),
+      payload: z.object({ work: ReceivedWorkSchema, originReference: z.string().optional() }),
     }),
     z.object({
       ...workEventFields,

@@ -1084,6 +1084,23 @@ describe("What the Runtime sends", () =>
     expect(accepts(ApplicationNoticesSchema, ["WORK_CLOSED"])).toBe(false);
   });
 
+  it("tells what a work came from, as the application named it, only when there is something", () =>
+  {
+    const started = eventNamed("WORK_STARTED");
+    expect(started.payload).not.toHaveProperty("originReference");
+    const payload = { ...started.payload, originReference: "list-entry:42" };
+    expect(OutboxEventSchema.parse({ ...started, payload })).toEqual({ ...started, payload });
+    expect(ReceivedOutboxEventSchema.parse({ ...started, payload })).toMatchObject({
+      payload: { originReference: "list-entry:42" },
+    });
+    for (const originReference of ["", "a".repeat(201)])
+    {
+      expect(accepts(OutboxEventSchema, { ...started, payload: { ...payload, originReference } })).toBe(
+        false,
+      );
+    }
+  });
+
   it("tells who was erased and nothing else about the person", () =>
   {
     const erased = eventNamed("PERSON_ERASED");
