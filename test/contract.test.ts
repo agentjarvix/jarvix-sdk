@@ -144,6 +144,21 @@ const back = {
   event: "CONVERSATION_BACK",
   payload: { conversationId: "0199a000-0000-7000-8000-000000000060", cause: "TEAM_MESSAGE" },
 };
+const memberJoined = {
+  ...tenantEvent,
+  event: "GROUP_MEMBER_JOINED",
+  payload: {
+    groupId: "account-1:120363000000000001@g.us",
+    groupName: "Family",
+    person: { personId: "0199a000-0000-7000-8000-000000000002", externalPersonId: "dr-rui" },
+    sourceMessageId: "0199a000-0000-7000-8000-000000000070",
+    firstMember: true,
+    newPerson: false,
+    talkedInPrivate: false,
+    personalAccount: false,
+    participation: "PARTICIPATE",
+  },
+};
 const participantChanged = {
   ...tenantEvent,
   workId: "0199a000-0000-7000-8000-000000000050",
@@ -810,6 +825,7 @@ describe("What the Runtime sends", () =>
       addressProven,
       withTeam,
       back,
+      memberJoined,
     ].map((
       event,
     ) => event.event);
@@ -905,6 +921,7 @@ describe("What the Runtime sends", () =>
     ["ADDRESS_PROVEN", addressProven],
     ["CONVERSATION_WITH_TEAM", withTeam],
     ["CONVERSATION_BACK", back],
+    ["GROUP_MEMBER_JOINED", memberJoined],
   ])(
     "tells the tenant of %s, on both sides and apart from any work",
     (_name, event) =>
@@ -930,6 +947,21 @@ describe("What the Runtime sends", () =>
     };
     expect(OutboxEventSchema.parse(free)).toEqual(free);
     expect(ReceivedOutboxEventSchema.parse(free)).toEqual(free);
+  });
+
+  it("tells of who entered a group without an id of the application, and never in a group that nobody enters", () =>
+  {
+    const withPayload = (fields: object): unknown => ({
+      ...memberJoined,
+      payload: { ...memberJoined.payload, ...fields },
+    });
+    const unnamed = withPayload({ person: { personId: memberJoined.payload.person.personId } });
+    expect(OutboxEventSchema.parse(unnamed)).toEqual(unnamed);
+    expect(ReceivedOutboxEventSchema.parse(unnamed)).toEqual(unnamed);
+    expect(accepts(OutboxEventSchema, withPayload({ participation: "BLOCKED" }))).toBe(false);
+    expect(ReceivedOutboxEventSchema.parse(withPayload({ participation: "ADDED_LATER" }))).toMatchObject({
+      payload: { participation: "UNKNOWN" },
+    });
   });
 
   it("tells of a group that the team answers by hand, with no summary, and reads a newer cause as UNKNOWN", () =>
@@ -1079,7 +1111,8 @@ describe("What the Runtime sends", () =>
   it("sends the notices an application asks for, and none by default", () =>
   {
     expect(ApplicationNoticesSchema.parse(undefined)).toEqual([]);
-    expect(ApplicationNoticesSchema.parse(["CONTACT_CHECKED", "TALKED_WITH"])).toHaveLength(2);
+    const all = ["CONTACT_CHECKED", "GROUP_MEMBER_JOINED", "TALKED_WITH"];
+    expect(ApplicationNoticesSchema.parse(all)).toEqual(all);
     expect(accepts(ApplicationNoticesSchema, ["TALKED_WITH", "TALKED_WITH"])).toBe(false);
     expect(accepts(ApplicationNoticesSchema, ["WORK_CLOSED"])).toBe(false);
   });

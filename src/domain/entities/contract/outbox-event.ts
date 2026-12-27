@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GroupIdSchema } from "./group.ts";
+import { GroupIdSchema, GroupParticipationSchema } from "./group.ts";
 import { MessageSchema, ReceivedMessageSchema } from "./message.ts";
 import { ProposedOutcomeSchema, ReceivedProposedOutcomeSchema } from "./outcome.ts";
 import {
@@ -99,6 +99,23 @@ const conversationWithTeamFields = {
   summary: z.string().min(1).optional(),
 };
 
+/** Someone who entered a group by writing there, and what the application needs to know to welcome them. */
+const groupMemberJoinedFields = {
+  groupName: z.string(),
+  /** The message that they wrote. */
+  sourceMessageId: z.uuidv7(),
+  /** Whether nobody else was in the group for the Runtime until now. */
+  firstMember: z.boolean(),
+  /** Whether the Runtime did not know them before this message. */
+  newPerson: z.boolean(),
+  /** Whether they already wrote to the Runtime in private. */
+  talkedInPrivate: z.boolean(),
+  /** Whether the group is on a person's own number, and not on the tenant's. */
+  personalAccount: z.boolean(),
+};
+/** In a BLOCKED group nobody enters. */
+const EnteredGroupParticipationSchema = GroupParticipationSchema.exclude(["BLOCKED"]);
+
 const requestedApprovalFields = { approvalId: true, waitingFor: true } as const;
 
 export const OutboxEventNameSchema = z.enum([
@@ -121,10 +138,15 @@ export const OutboxEventNameSchema = z.enum([
   "ADDRESS_PROVEN",
   "CONVERSATION_WITH_TEAM",
   "CONVERSATION_BACK",
+  "GROUP_MEMBER_JOINED",
 ]);
 
 /** The notices that the Runtime only sends to an application that asked for them. */
-export const ApplicationNoticeSchema = OutboxEventNameSchema.extract(["TALKED_WITH", "CONTACT_CHECKED"]);
+export const ApplicationNoticeSchema = OutboxEventNameSchema.extract([
+  "TALKED_WITH",
+  "CONTACT_CHECKED",
+  "GROUP_MEMBER_JOINED",
+]);
 export type ApplicationNotice = z.infer<typeof ApplicationNoticeSchema>;
 
 export const ApplicationNoticesSchema = z.array(ApplicationNoticeSchema)
@@ -262,6 +284,17 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
     /** The Runtime answers again in this conversation. */
     payload: z.strictObject({ conversationId: z.uuidv7(), cause: ConversationBackCauseSchema }),
   }),
+  z.strictObject({
+    ...tenantEventFields,
+    event: z.literal("GROUP_MEMBER_JOINED"),
+    /** Sent once for each person who enters a group by writing there, never for whom the application puts in it. */
+    payload: z.strictObject({
+      ...groupMemberJoinedFields,
+      groupId: GroupIdSchema,
+      person: z.strictObject({ personId: z.uuidv7(), externalPersonId: z.string().min(1).optional() }),
+      participation: EnteredGroupParticipationSchema,
+    }),
+  }),
 ]);
 export type OutboxEvent = z.infer<typeof OutboxEventSchema>;
 
@@ -394,6 +427,16 @@ export const ReceivedOutboxEventSchema = z.union([
       payload: z.object({
         conversationId: z.uuidv7(),
         cause: ConversationBackCauseSchema.or(UnknownValueSchema),
+      }),
+    }),
+    z.object({
+      ...tenantEventFields,
+      event: z.literal("GROUP_MEMBER_JOINED"),
+      payload: z.object({
+        ...groupMemberJoinedFields,
+        groupId: z.string(),
+        person: z.object({ personId: z.uuidv7(), externalPersonId: z.string().optional() }),
+        participation: EnteredGroupParticipationSchema.or(UnknownValueSchema),
       }),
     }),
   ]),
