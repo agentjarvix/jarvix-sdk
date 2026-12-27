@@ -93,6 +93,13 @@ const tenantEvent = {
   externalRequestId: null,
   sequence: null,
 };
+const welcome = {
+  kind: "MESSAGE",
+  externalTenantId: "clinic-1",
+  externalRequestId: "welcome-ana",
+  person: { externalPersonId: "ana" },
+  texts: { "pt-BR": "Olá, Ana!\n\nBem-vinda.", en: "Hello, Ana!" },
+};
 const talkedWith = {
   ...tenantEvent,
   event: "TALKED_WITH",
@@ -350,13 +357,7 @@ describe("What an application sends", () =>
 
   it("carries a message word for word, in up to 10 languages, for one person", () =>
   {
-    const message = {
-      kind: "MESSAGE",
-      externalTenantId: "clinic-1",
-      externalRequestId: "welcome-ana",
-      person: { externalPersonId: "ana" },
-      texts: { "pt-BR": "Olá, Ana!\n\nBem-vinda.", en: "Hello, Ana!" },
-    };
+    const message = welcome;
     expect(RequestSchema.parse(message)).toEqual({ ...message, urgency: "NORMAL", validOutsideHours: false });
     const languages = ["pt-BR", "en", "es", "fr", "de", "it", "nl", "sv", "da", "fi", "pl"];
     const textsIn = (locales: readonly string[]) =>
@@ -369,6 +370,26 @@ describe("What an application sends", () =>
     expect(accepts(RequestSchema, { ...message, goal: "Welcome Ana" })).toBe(false);
     expect(accepts(RequestSchema, { ...message, validOutsideHours: true })).toBe(false);
     expect(accepts(RequestSchema, { ...message, urgency: "HIGH", validOutsideHours: true })).toBe(true);
+  });
+
+  it("gives the answer to a goal's question to one group, and to no fact, message or change", () =>
+  {
+    const answersBelongTo = { groupId: "account:chat@g.us" };
+    for (const kind of ["OBJECTIVE", "CONVERSATION"])
+    {
+      expect(RequestSchema.parse({ ...finding, kind, answersBelongTo })).toMatchObject({
+        kind,
+        answersBelongTo,
+      });
+      expect(accepts(RequestSchema, { ...finding, kind, answersBelongTo: { groupId: "" } })).toBe(false);
+      expect(
+        accepts(RequestSchema, { ...finding, kind, answersBelongTo: { ...answersBelongTo, text: "Hi" } }),
+      )
+        .toBe(false);
+    }
+    expect(accepts(RequestSchema, { ...fact, answersBelongTo })).toBe(false);
+    expect(accepts(RequestSchema, { ...welcome, answersBelongTo })).toBe(false);
+    expect(accepts(ChangeRequestSchema, { ...inputs.changeRequest, answersBelongTo })).toBe(false);
   });
 
   it("changes only the fields given, with no default", () =>

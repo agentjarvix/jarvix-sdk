@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ResultSchemaSchema } from "./bounded-json.ts";
 import { SettingsByCapabilitySchema } from "./capability-settings.ts";
-import { RequestGroupSchema } from "./group.ts";
+import { GroupIdSchema, RequestGroupSchema } from "./group.ts";
 import { hasDistinctPeople, PersonReferenceSchema, PersonSchema } from "./person.ts";
 import {
   AnswerMinutesSchema,
@@ -64,6 +64,10 @@ const ActionsSchema = z.array(ActionSchema).max(50).refine(
 );
 const FilesSchema = z.array(RequestFileSchema).max(20);
 
+/** The group whose memory keeps the answer to what a request asks one of its members in private. */
+export const AnswersBelongToSchema = z.strictObject({ groupId: GroupIdSchema });
+export type AnswersBelongTo = z.infer<typeof AnswersBelongToSchema>;
+
 /** The same text in each language that it may go out in. */
 const TextsByLocaleSchema = z.record(LocaleSchema, TextSchema).refine(
   (texts) =>
@@ -108,13 +112,23 @@ const requestFields = {
   files: FilesSchema.optional(),
 };
 
+const goalFields = {
+  goal: TextSchema,
+  ...requestFields,
+  /**
+   * Keeps the person's answer to what this request asks as the memory of a group they are in, and not as their own. It
+   * holds for one message, the one that answers, and only while the person is a member; anything else stays theirs.
+   */
+  answersBelongTo: AnswersBelongToSchema.optional(),
+};
+
 /**
  * What an application sends to the Runtime: an objective, a single conversation, a fact that a capability reacts to, or
  * a message that goes out word for word, once, in the person's private chat.
  */
 export const RequestSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("OBJECTIVE"), goal: TextSchema, ...requestFields }),
-  z.strictObject({ kind: z.literal("CONVERSATION"), goal: TextSchema, ...requestFields }),
+  z.strictObject({ kind: z.literal("OBJECTIVE"), ...goalFields }),
+  z.strictObject({ kind: z.literal("CONVERSATION"), ...goalFields }),
   z.strictObject({ kind: z.literal("FACT"), fact: TextSchema, ...requestFields }),
   z.strictObject({
     kind: z.literal("MESSAGE"),
