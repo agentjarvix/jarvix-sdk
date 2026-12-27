@@ -1028,7 +1028,7 @@ describe("What the Runtime sends", () =>
     expect(accepts(OutboxEventSchema, { ...participantChanged, workId: null })).toBe(false);
   });
 
-  it("tells for whom a closed work was and who was chosen, which the version 0.1.0 did not say", () =>
+  it("tells who was chosen in a closed work", () =>
   {
     const before = eventNamed("WORK_CLOSED");
     const { work } = before.payload;
@@ -1038,12 +1038,37 @@ describe("What the Runtime sends", () =>
     }));
     const event = {
       ...before,
-      payload: { work: { ...work, participants }, forWhom: { groupId: "group-on-duty" } },
+      payload: { ...before.payload, work: { ...work, participants } },
     };
     expect(OutboxEventSchema.parse(event)).toEqual(event);
     expect(ReceivedOutboxEventSchema.parse(event)).toEqual(event);
     expect(participants).toHaveLength(2);
   });
+
+  it.each(["WORK_STARTED", "WORK_CLOSED", "WORK_REOPENED"])(
+    "always tells in %s for whom the work is",
+    (name) =>
+    {
+      const event = eventNamed(name);
+      const telling = (forWhom: unknown): unknown => ({ ...event, payload: { ...event.payload, forWhom } });
+      const owners = [
+        { person: { externalPersonId: "dr-rui" } },
+        { person: { personId: "0199a000-0000-7000-8000-000000000002" } },
+        { groupId: "group-on-duty" },
+        null,
+      ];
+      for (const forWhom of owners)
+      {
+        expect(OutboxEventSchema.parse(telling(forWhom))).toEqual(telling(forWhom));
+        expect(ReceivedOutboxEventSchema.parse(telling(forWhom))).toMatchObject({ payload: { forWhom } });
+      }
+      for (const forWhom of [undefined, {}])
+      {
+        expect(accepts(OutboxEventSchema, telling(forWhom))).toBe(false);
+        expect(accepts(ReceivedOutboxEventSchema, telling(forWhom))).toBe(false);
+      }
+    },
+  );
 
   it("tells what a person answered to a notice and when one held for the next day goes out", () =>
   {

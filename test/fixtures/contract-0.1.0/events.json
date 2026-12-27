@@ -50,6 +50,11 @@
         ],
         "approvals": [],
         "outcome": null
+      },
+      "forWhom": {
+        "person": {
+          "externalPersonId": "dr-ana"
+        }
       }
     }
   },
@@ -273,6 +278,11 @@
           },
           "closedAt": "2026-12-24T17:31:05Z"
         }
+      },
+      "forWhom": {
+        "person": {
+          "externalPersonId": "dr-ana"
+        }
       }
     }
   },
@@ -351,6 +361,9 @@
           "data": null,
           "closedAt": "2026-12-24T19:00:00Z"
         }
+      },
+      "forWhom": {
+        "groupId": "group-on-duty"
       }
     }
   },
@@ -422,7 +435,8 @@
           }
         ],
         "outcome": null
-      }
+      },
+      "forWhom": null
     }
   },
   {
@@ -434,7 +448,12 @@
     "createdAt": "2026-12-24T17:31:05Z",
     "event": "WORK_REOPENED",
     "payload": {
-      "reason": "The problem came back."
+      "reason": "The problem came back.",
+      "forWhom": {
+        "person": {
+          "externalPersonId": "dr-ana"
+        }
+      }
     }
   },
   {

@@ -168,6 +168,7 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
        * carries it. Absent when the work came from nothing named.
        */
       originReference: OriginReferenceSchema.optional(),
+      forWhom: ForWhomSchema,
     }),
   }),
   z.strictObject({
@@ -218,12 +219,12 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
   z.strictObject({
     ...workEventFields,
     event: z.literal("WORK_CLOSED"),
-    payload: z.strictObject({ work: WorkSchema, forWhom: ForWhomSchema.optional() }),
+    payload: z.strictObject({ work: WorkSchema, forWhom: ForWhomSchema }),
   }),
   z.strictObject({
     ...workEventFields,
     event: z.literal("WORK_REOPENED"),
-    payload: z.strictObject(workReopenedFields),
+    payload: z.strictObject({ ...workReopenedFields, forWhom: ForWhomSchema }),
   }),
   z.strictObject({
     ...workEventFields,
@@ -314,7 +315,11 @@ export const ReceivedOutboxEventSchema = z.union([
     z.object({
       ...workEventFields,
       event: z.literal("WORK_STARTED"),
-      payload: z.object({ work: ReceivedWorkSchema, originReference: z.string().optional() }),
+      payload: z.object({
+        work: ReceivedWorkSchema,
+        originReference: z.string().optional(),
+        forWhom: ReceivedForWhomSchema,
+      }),
     }),
     z.object({
       ...workEventFields,
@@ -362,12 +367,12 @@ export const ReceivedOutboxEventSchema = z.union([
     z.object({
       ...workEventFields,
       event: z.literal("WORK_CLOSED"),
-      payload: z.object({ work: ReceivedWorkSchema, forWhom: ReceivedForWhomSchema.optional() }),
+      payload: z.object({ work: ReceivedWorkSchema, forWhom: ReceivedForWhomSchema }),
     }),
     z.object({
       ...workEventFields,
       event: z.literal("WORK_REOPENED"),
-      payload: z.object(workReopenedFields),
+      payload: z.object({ ...workReopenedFields, forWhom: ReceivedForWhomSchema }),
     }),
     z.object({
       ...workEventFields,
