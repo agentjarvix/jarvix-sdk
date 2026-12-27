@@ -348,6 +348,29 @@ describe("What an application sends", () =>
     expect(accepts(RequestSchema, { ...finding, fact: "It is overdue." })).toBe(false);
   });
 
+  it("carries a message word for word, in up to 10 languages, for one person", () =>
+  {
+    const message = {
+      kind: "MESSAGE",
+      externalTenantId: "clinic-1",
+      externalRequestId: "welcome-ana",
+      person: { externalPersonId: "ana" },
+      texts: { "pt-BR": "Olá, Ana!\n\nBem-vinda.", en: "Hello, Ana!" },
+    };
+    expect(RequestSchema.parse(message)).toEqual({ ...message, urgency: "NORMAL", validOutsideHours: false });
+    const languages = ["pt-BR", "en", "es", "fr", "de", "it", "nl", "sv", "da", "fi", "pl"];
+    const textsIn = (locales: readonly string[]) =>
+      Object.fromEntries(locales.map((locale) => [locale, "Hi"]));
+    expect(accepts(RequestSchema, { ...message, texts: textsIn(languages.slice(0, 10)) })).toBe(true);
+    expect(accepts(RequestSchema, { ...message, texts: textsIn(languages) })).toBe(false);
+    expect(accepts(RequestSchema, { ...message, texts: {} })).toBe(false);
+    expect(accepts(RequestSchema, { ...message, texts: { pt_BR: "Olá" } })).toBe(false);
+    expect(accepts(RequestSchema, { ...message, texts: { en: " " } })).toBe(false);
+    expect(accepts(RequestSchema, { ...message, goal: "Welcome Ana" })).toBe(false);
+    expect(accepts(RequestSchema, { ...message, validOutsideHours: true })).toBe(false);
+    expect(accepts(RequestSchema, { ...message, urgency: "HIGH", validOutsideHours: true })).toBe(true);
+  });
+
   it("changes only the fields given, with no default", () =>
   {
     expect(ChangeRequestSchema.parse(inputs.changeRequest)).toEqual(inputs.changeRequest);
@@ -567,8 +590,8 @@ describe("What an application sends", () =>
     expect(TenantSettingsSchema.parse(inputs.tenantSettings).applicationAnswerMinutes)
       .toBe(applicationAnswerMinutes);
     expect(TenantSettingsSchema.parse(settings).applicationAnswerMinutes).toBe(30);
-    expect(RequestSchema.parse(finding).applicationAnswerMinutes).toBe(10);
-    expect(RequestSchema.parse(fact).applicationAnswerMinutes).toBeUndefined();
+    expect(RequestSchema.parse(finding)).toHaveProperty("applicationAnswerMinutes", 10);
+    expect(RequestSchema.parse(fact)).not.toHaveProperty("applicationAnswerMinutes");
   });
 
   it.each([

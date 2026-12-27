@@ -7,6 +7,7 @@ import {
   AnswerMinutesSchema,
   ExternalIdSchema,
   InstantSchema,
+  LocaleSchema,
   LongTextSchema,
   NameSchema,
   ShortTextSchema,
@@ -63,10 +64,27 @@ const ActionsSchema = z.array(ActionSchema).max(50).refine(
 );
 const FilesSchema = z.array(RequestFileSchema).max(20);
 
-const requestFields = {
+/** The same text in each language that it may go out in. */
+const TextsByLocaleSchema = z.record(LocaleSchema, TextSchema).refine(
+  (texts) =>
+  {
+    const { length } = Object.keys(texts);
+    return length >= 1 && length <= 10;
+  },
+  "A message has its text in 1 to 10 languages.",
+);
+
+const sharedFields = {
   externalTenantId: ExternalIdSchema,
   /** Sent again, it is the same request and the first one stands. A change goes through ChangeRequest. */
   externalRequestId: ExternalIdSchema,
+  urgency: UrgencySchema.default("NORMAL"),
+  /** Whether the Runtime may write first outside the tenant's hours; only with HIGH or EMERGENCY. */
+  validOutsideHours: z.boolean().default(false),
+};
+
+const requestFields = {
+  ...sharedFields,
   /** What the work needs to know. */
   context: LongTextSchema.optional(),
   /** Whom to talk with. The order means nothing: the Runtime talks to maximumActiveContacts of them at a time. */
@@ -80,12 +98,9 @@ const requestFields = {
   capabilities: CapabilityNamesSchema.optional(),
   /** What this request changes in the settings of a capability. */
   capabilitySettings: SettingsByCapabilitySchema.optional(),
-  urgency: UrgencySchema.default("NORMAL"),
   deadline: InstantSchema.optional(),
   /** Without it, the tenant's applies. */
   applicationAnswerMinutes: AnswerMinutesSchema.optional(),
-  /** Whether the Runtime may write first outside the tenant's hours; only with HIGH or EMERGENCY. */
-  validOutsideHours: z.boolean().default(false),
   /** Whether the application confirms that the objective is finished; otherwise the Runtime's conclusion stands. */
   needsApplicationConfirmation: z.boolean().default(false),
   resultSchema: ResultSchemaSchema.optional(),
@@ -94,12 +109,20 @@ const requestFields = {
 };
 
 /**
- * What an application sends to the Runtime: an objective, a single conversation, or a fact that a capability reacts to.
+ * What an application sends to the Runtime: an objective, a single conversation, a fact that a capability reacts to, or
+ * a message that goes out word for word, once, in the person's private chat.
  */
 export const RequestSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("OBJECTIVE"), goal: TextSchema, ...requestFields }),
   z.strictObject({ kind: z.literal("CONVERSATION"), goal: TextSchema, ...requestFields }),
   z.strictObject({ kind: z.literal("FACT"), fact: TextSchema, ...requestFields }),
+  z.strictObject({
+    kind: z.literal("MESSAGE"),
+    ...sharedFields,
+    person: PersonReferenceSchema,
+    /** The person reads the one in the language of their conversation; without it, the one in the tenant's. */
+    texts: TextsByLocaleSchema,
+  }),
 ]).refine(respectsHours, outsideHoursError);
 /** A request as the Runtime reads it, with the defaults filled in. */
 export type Request = z.infer<typeof RequestSchema>;
