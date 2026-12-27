@@ -250,6 +250,8 @@ export interface CapabilityParticipants
 export interface ReachableContact
 {
   readonly contactId: string;
+  /** The person by the application's id, or by the Runtime's when it gave none: whom TALKED_WITH says that talked. */
+  readonly personReference: string;
   readonly name: string;
   /** The goal of the work that they take part in; null for a member of one of the person's groups. */
   readonly workGoal: string | null;
