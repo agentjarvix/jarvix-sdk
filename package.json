@@ -1,11 +1,12 @@
 {
   "name": "@agentjarvix/sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shared Jarvix library: integration contracts, common types and common code.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agentjarvix/jarvix-sdk.git"
   },
+  "license": "Apache-2.0",
   "sideEffects": false,
   "type": "module",
   "exports": {
@@ -132,6 +133,7 @@
     "node": ">=26.15.1"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
   }
 }
