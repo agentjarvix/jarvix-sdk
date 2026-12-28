@@ -32,7 +32,7 @@ export function sentryOptions(
     environment: runtimeEnvironment,
     serverName: options.serverName,
     tracesSampleRate: productionTracesSampleRate,
-    // Prompts and outputs of model calls go to Sentry by the user's decision, not by the library default.
+    // Prompts and outputs of model calls go to Sentry too; `beforeSendSpan` can remove them.
     dataCollection: { genAI: { inputs: true, outputs: true } },
     integrations: [...options.integrations],
     ...(options.ignoreErrors === undefined ? {} : { ignoreErrors: [...options.ignoreErrors] }),

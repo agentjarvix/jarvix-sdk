@@ -1,16 +1,11 @@
 /**
- * What a capability's entry module exports, shaped on how Jarvix wires its parts today
+ * What a capability's entry module exports, and what the Runtime hands it:
  *
- * - each part is built once from its dependencies, as `createFollowUpTools(followUps, persons)` or
- *   `createRichReplyTools({ renderers, locale, storage, bucket })` are;
- * - its Mastra tools join a run only where they belong, as the agent's `tools` function spreads `followUpTools`,
- *   `richReplyTools` and `informative_search` by the kind of run and conversation;
- * - its Mastra workflows are registered at boot, as `createFollowUpScheduleWorkflow` is, so a restart resumes them;
- * - the due timers of one person or group are decided by it together, as `decideFollowUps` does;
- * - reading audio, photos and PDFs is the `MediaInference` and PDF conversion that Jarvix's intake calls.
- *
- * The only change is where the dependencies come from: Jarvix passes its repositories from one configuration file,
- * and the Runtime passes a host to each capability package, because a capability is a separate package (spec).
+ * - each part is built once, from the host that the Runtime passes to the package;
+ * - its Mastra tools join a run only where they belong, by the kind of run and conversation;
+ * - its Mastra workflows are registered at boot, so a restart resumes them;
+ * - the due timers of one person or group are decided by it together;
+ * - one capability may read the audio, photos and PDFs that people send.
  */
 
 import type { LanguageModelV3, SharedV3ProviderOptions } from "@ai-sdk/provider";
@@ -34,23 +29,19 @@ export interface JsonObject
 }
 
 /**
- * The run that asks for the capability's parts. Jarvix tells the same runs apart today: the conversation's turn, the
- * Case run (`caseWork`), a composition that answers no input, such as a Follow-up's, and the silent capture of what a
- * group says, such as "the coffee is over".
+ * The run that asks for the capability's parts: the turn of a conversation, a run of a work, a composition that
+ * answers no input, such as a Follow-up's, or the silent capture of what a group says, such as "the coffee is over".
  */
 export interface CapabilityRun
 {
   readonly kind: "CONVERSATION" | "WORK" | "COMPOSITION" | "CAPTURE";
   readonly scope: "PRIVATE" | "GROUP";
-  /** Jarvix's `privateConversation`: the person's own direct conversation. */
+  /** The person's own direct conversation. */
   readonly ownConversation: boolean;
-  /** Jarvix's `identifiedGroupSpeaker`: a known person talking in a group. */
+  /** A known person talking in a group. */
   readonly identifiedSpeaker: boolean;
   readonly tenantId: string;
-  /**
-   * Who is speaking, or for whom the work is; null for someone the Runtime did not identify. Jarvix's
-   * `bindings.personId`.
-   */
+  /** Who is speaking, or for whom the work is; null for someone the Runtime did not identify. */
   readonly personId: string | null;
   /** The id that the application gave to that person; null when it gave none, and when there is nobody. */
   readonly externalPersonId: string | null;
@@ -65,9 +56,9 @@ export interface CapabilityRun
   readonly wakeId: string | null;
   /** The conversation's. */
   readonly locale: string;
-  /** The person's, or the operational one for a group or a person without one, as Jarvix reads it. */
+  /** The person's, or the operational one for a group or a person without one. */
   readonly timeZone: string;
-  /** For whom this run may schedule a timer; null when the conversation has no one, as `caseFollowUpBinding`. */
+  /** For whom this run may schedule a timer; null when the conversation has no one. */
   readonly timerBinding: CapabilityTimerBinding | null;
   /** The application's, then the tenant's, then the request's settings, field by field; the capability checks them. */
   readonly settings: JsonObject;
@@ -82,7 +73,7 @@ export interface TimerAudience
   readonly ownerGroupId: string | null;
 }
 
-/** Jarvix's `CaseFollowUpBinding`, for the conversation's runs too. */
+/** For whom a timer is, where it is delivered and the run that schedules it. */
 export interface CapabilityTimerBinding extends TimerAudience
 {
   /** The group's own conversation, where a timer for the whole group is delivered; null otherwise. */
@@ -97,7 +88,7 @@ export interface CapabilityWorkState
   readonly revision: string;
 }
 
-/** Something to do at a set time: a row of the Runtime's timer table, checked every minute, as Jarvix's Follow-ups. */
+/** Something to do at a set time: a row of the Runtime's timer table, checked every minute. */
 export interface CapabilityTimerRequest
 {
   readonly dueAt: string;
@@ -126,12 +117,12 @@ export interface DueTimer extends CapabilityTimerRequest
 }
 
 /**
- * What became of a due timer. As in Jarvix's Follow-up delivery: DELIVERED with the conversation it was answered in,
- * DROPPED with its reason, DEFERRED when the conversation is busy or the timer was cancelled meanwhile, or RETRY when
- * the delivery failed. The base's sweep tries a DEFERRED one again at its next pass, and a RETRY one after a wait that
- * grows from 1 to 15 minutes, both until the end of the due day. A DEFERRED one with `until` is due again at that
- * instant, and its due day becomes that one. WAKE_WORK is new: a timer of a work alone ends by
- * waking that work, whose model decides what to do, such as writing again to someone who did not answer.
+ * What became of a due timer: DELIVERED with the conversation it was answered in, DROPPED with its reason, DEFERRED
+ * when the conversation is busy or the timer was cancelled meanwhile, or RETRY when the delivery failed. The base's
+ * sweep tries a DEFERRED one again at its next pass, and a RETRY one after a wait that grows from 1 to 15 minutes, both
+ * until the end of the due day. A DEFERRED one with `until` is due again at that instant, and its due day becomes that
+ * one. WAKE_WORK is for a timer of a work alone: it wakes that work, whose model decides what to do, such as writing
+ * again to someone who did not answer.
  */
 export type TimerDelivery = TimerDelivered | TimerDropped | TimerDeferred | TimerRetry | TimerWakesWork;
 export interface TimerResult
@@ -458,7 +449,7 @@ export interface EveryoneAnsweredWakes
 }
 
 /**
- * The audio and images a person sends, and PDFs, read as Jarvix reads them. What cannot be read, a PDF without text
+ * The audio, images and PDFs that a person sends, read as text. What cannot be read, a PDF without text
  * included, throws MediaInferenceError: the Runtime marks that file as unread and goes on. Any other error passes
  * through.
  */
@@ -499,7 +490,7 @@ export interface CapabilityModel
 /** The models of an alias in the order they are tried: the main one, then each reserve. */
 export type CapabilityModels = readonly [CapabilityModel, ...CapabilityModel[]];
 
-/** A model that Cloudflare Workers AI runs, called directly, as Jarvix calls the audio and photo ones. */
+/** A model that Cloudflare Workers AI runs, called directly. */
 export interface WorkersAiModel
 {
   readonly accountId: string;
@@ -527,15 +518,15 @@ export interface CapabilityTimers
   schedule(timer: CapabilityTimerRequest, requestContext: RequestContext): Promise<ScheduledTimer>;
   /** Only a pending timer; one that already ended is left as it is, and false says so. */
   cancel(timerId: string, requestContext: RequestContext): Promise<boolean>;
-  /** Every timer of a work, whatever its status, as `listCaseIdleChecks`. */
+  /** Every timer of a work, whatever its status. */
   list(workId: string, requestContext: RequestContext): Promise<readonly CapabilityTimer[]>;
-  /** The pending timers of an audience, the earliest due first, as `listScheduled`. */
+  /** The pending timers of an audience, the earliest due first. */
   listPending(
     audience: TimerAudience,
     limit: number,
     requestContext: RequestContext,
   ): Promise<readonly CapabilityTimer[]>;
-  /** When each unrequested timer was delivered to an audience since an instant, as `listUnrequestedDeliveries`. */
+  /** When each unrequested timer was delivered to an audience since an instant. */
   unrequestedDeliveries(
     audience: TimerAudience,
     since: string,
@@ -555,7 +546,7 @@ export interface ScheduledTimer
 
 /**
  * One due timer that becomes a message. The base runs the conversation's model, saves its decision and the message
- * together and sends once, as `ModelFollowUpComposer` and `ConversationFollowUpDelivery` do, even after a crash.
+ * together and sends once, even after a crash.
  */
 export interface TimerComposition<Answer>
 {
@@ -597,8 +588,7 @@ export interface CapabilityDataStore
 /**
  * Stores a file the Runtime will send, such as a rendered image, and returns the id its message refers to. The file is
  * kept under its owner, and only that owner's messages show it: the image of one work never goes out in another, and
- * one rendered for a person of the work never goes to someone else, as Jarvix keeps a Case's and a delegation's
- * renders.
+ * one rendered for a person of the work never goes to someone else.
  */
 export interface CapabilityMediaStore
 {
@@ -615,8 +605,7 @@ export interface StoredMedia
 }
 
 /**
- * What the Runtime hands a capability when it builds it: the dependencies Jarvix passes from its configuration file. It
- * is built once for every tenant, so each call takes the run's `requestContext`, and `runTenant` says whom it is for.
+ * What the Runtime hands a capability when it builds it. The capability is built once for every tenant, so each call takes the run's `requestContext`, and `runTenant` says whom it is for.
  */
 export interface CapabilityHost
 {
@@ -661,7 +650,7 @@ export interface PersonOwner
 /** The parts of one capability. Every part is optional; one made only of instructions has no entry module. */
 export interface RuntimeCapability
 {
-  /** Its tools for this run, or none, as Jarvix spreads `followUpTools` only where they belong. */
+  /** Its tools for this run, or none. */
   tools?(run: CapabilityRun): ToolsInput | Promise<ToolsInput>;
   inputProcessors?(run: CapabilityRun): readonly InputProcessorOrWorkflow[];
   outputProcessors?(run: CapabilityRun): readonly OutputProcessorOrWorkflow[];
@@ -674,8 +663,7 @@ export interface RuntimeCapability
     signal: AbortSignal,
   ): Promise<readonly TimerResult[]>;
   /**
-   * Asked before the work is left waiting, where Jarvix calls `createCaseIdleCheckGuard`: null lets it wait, and a
-   * reason is returned to the model instead.
+   * Asked before the work is left waiting: null lets it wait, and a reason is returned to the model instead.
    */
   beforeWait?(run: CapabilityRun): Promise<string | null>;
   /** Asked before the work writes to a participant: null lets it, and a reason is returned to the model instead. */
@@ -691,7 +679,7 @@ export interface RuntimeCapability
   ): Promise<ParticipantReplyResult>;
   /**
    * What the model sees of this capability in the turn, such as the scheduled Follow-ups. The base puts it in the
-   * turn's state, after the instructions, where Jarvix puts it.
+   * turn's state, after the instructions.
    */
   context?(run: CapabilityRun): Promise<JsonObject>;
   /**
@@ -699,8 +687,8 @@ export interface RuntimeCapability
    */
   mediaReading?(run: CapabilityRun): CapabilityMediaReading;
   /**
-   * A fact the application sent, such as "João's payment is overdue" (spec), for a capability woken by APPLICATION_FACT.
-   * START_WORK has the Runtime open work for it with the request's own people and settings. Jarvix has no facts.
+   * A fact the application sent, such as "João's payment is overdue", for a capability woken by APPLICATION_FACT.
+   * START_WORK has the Runtime open work for it with the request's own people and settings.
    */
   onFact?(fact: CapabilityFact, run: CapabilityRun): Promise<FactResult>;
 }

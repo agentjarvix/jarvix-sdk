@@ -2,7 +2,7 @@
 import { GenericContainer, Wait } from "testcontainers";
 
 export const urlVariable = "SDK_TEST_POSTGRES_URL";
-/** The image the Runtime uses, so both share one download. The SDK needs only plain PostgreSQL. */
+/** The tests need only plain PostgreSQL; pgvector is not used. */
 const image = "pgvector/pgvector:1.0.0-pg19-trixie";
 
 /**
