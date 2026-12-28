@@ -101,7 +101,8 @@ jobs:
             echo "Expected only $expected, found: $*" >&2
             exit 1
           fi
-          echo "TARBALL=$expected" >> "$GITHUB_ENV"
+          # The ./ matters: npm reads a bare "package/x.tgz" as a GitHub owner/repo.
+          echo "TARBALL=./$expected" >> "$GITHUB_ENV"
       # No NODE_AUTH_TOKEN: npm authenticates with the OIDC token and adds provenance.
       - run: npm publish "$TARBALL" --access public
 
@@ -124,4 +125,4 @@ jobs:
         run: |
           set -- package/*.tgz
           if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then echo "Expected one tarball, found: $*" >&2; exit 1; fi
-          npm publish "$1" --access public --dry-run
+          npm publish "./$1" --access public --dry-run
