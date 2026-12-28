@@ -1,8 +1,13 @@
 name: Publish
 
 # Publishes @agentjarvix/sdk to the public npm registry when a version tag is pushed.
-# No npm token is stored anywhere: the publish job proves its identity with GitHub's OIDC token
-# (npm trusted publishing), and npm attaches provenance that points back to this workflow run.
+# The publish job proves its identity with GitHub's OIDC token (npm trusted publishing), and npm
+# attaches provenance that points back to this workflow run.
+#
+# First version only: npm can link a package to this workflow only after the package exists, so
+# 0.2.0 is published with a short-lived token the maintainer stored as the NPM_TOKEN secret of the
+# npm environment. Once the package is linked with `npm trust`, the secret is deleted and the
+# NODE_AUTH_TOKEN line below is removed.
 #
 # The tarball is packed once, in the check job, after the full check passes. The publish job
 # does not check out or install anything: it downloads that exact tarball and runs only npm,
@@ -103,8 +108,10 @@ jobs:
           fi
           # The ./ matters: npm reads a bare "package/x.tgz" as a GitHub owner/repo.
           echo "TARBALL=./$expected" >> "$GITHUB_ENV"
-      # No NODE_AUTH_TOKEN: npm authenticates with the OIDC token and adds provenance.
-      - run: npm publish "$TARBALL" --access public
+      # Only this step sees the token. Remove NODE_AUTH_TOKEN once the package trusts this workflow.
+      - run: npm publish "$TARBALL" --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   dry-run:
     if: github.event_name == 'pull_request'
