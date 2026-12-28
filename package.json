@@ -114,8 +114,8 @@
     "vitest": "5.1.2"
   },
   "peerDependencies": {
-    "@ai-sdk/provider": "4.0.39",
-    "@mastra/core": "1.91.0",
+    "@ai-sdk/provider": "^4.0.39",
+    "@mastra/core": "^1.91.0",
     "@modelcontextprotocol/core": "^2.4.0",
     "@modelcontextprotocol/node": "^2.1.2",
     "@types/pg": "^8.23.1",
