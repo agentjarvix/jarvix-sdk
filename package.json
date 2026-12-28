@@ -22,10 +22,6 @@
       "types": "./dist/domain/entities/contract/index.d.ts",
       "default": "./dist/domain/entities/contract/index.js"
     },
-    "./i18n": {
-      "types": "./dist/infrastructure/i18n/index.d.ts",
-      "default": "./dist/infrastructure/i18n/index.js"
-    },
     "./mcp": {
       "types": "./dist/infrastructure/mcp/index.d.ts",
       "default": "./dist/infrastructure/mcp/index.js"
@@ -41,10 +37,6 @@
     "./region-boundary": {
       "types": "./dist/infrastructure/region-boundary/region-boundary.d.ts",
       "default": "./dist/infrastructure/region-boundary/region-boundary.js"
-    },
-    "./sentry": {
-      "types": "./dist/infrastructure/sentry/index.d.ts",
-      "default": "./dist/infrastructure/sentry/index.js"
     },
     "./webhook": {
       "types": "./dist/infrastructure/webhook/index.d.ts",
@@ -65,9 +57,6 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
-    "@formatjs/intl-localematcher": "0.10.4",
-    "@sentry/node": "11.29.0",
-    "intl-messageformat": "13.0.0",
     "ipaddr.js": "2.5.0",
     "jose": "6.3.1",
     "standardwebhooks": "1.4.2",

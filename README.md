@@ -29,11 +29,9 @@ It needs Node 26.15.1 or later, and has only ES modules. There is no import of t
 | `@agentjarvix/sdk/capability` | What a capability exports, its manifest, and what the Runtime hands it | `@mastra/core`, `@ai-sdk/provider` |
 | `@agentjarvix/sdk/access` | The check of an OAuth access token, and for whom a call to a service is made | |
 | `@agentjarvix/sdk/mcp` | Files in the input and in the result of an MCP tool, and a listener for `node:http` | `@modelcontextprotocol/core`, `@modelcontextprotocol/node` |
-| `@agentjarvix/sdk/i18n` | The choice of a locale and the messages of your own catalogs, in ICU MessageFormat | |
 | `@agentjarvix/sdk/ownership` | One run at a time among many processes, held by a PostgreSQL session | `pg`, `@types/pg` |
 | `@agentjarvix/sdk/overture` | A reader of the catalog and the Parquet files of Overture Maps | `hyparquet` |
 | `@agentjarvix/sdk/region-boundary` | The boundary of a region, read from WKB, and whether a point is inside it | `hyparquet` |
-| `@agentjarvix/sdk/sentry` | The start of Sentry's error reporting | |
 
 ## An application
 
@@ -111,11 +109,6 @@ export async function callerOf(token: string, headers: Headers): Promise<Service
 ```
 
 Only a caller that you trust, such as the Runtime, may call in the name of another application.
-
-## Before you use the Sentry part
-
-`initializeSentry` sends errors and traces only when `NODE_ENV` is `production` and `SENTRY_DSN` is set. The traces
-include the prompts and the answers of model calls, which may have personal data. To remove them, pass `beforeSendSpan`.
 
 ## Versions
 
