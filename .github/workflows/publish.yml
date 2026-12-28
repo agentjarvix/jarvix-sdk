@@ -3,17 +3,30 @@ name: Publish
 # Publishes @agentjarvix/sdk to the public npm registry when a version tag is pushed.
 # No npm token is stored anywhere: the publish job proves its identity with GitHub's OIDC token
 # (npm trusted publishing), and npm attaches provenance that points back to this workflow run.
-# Only repository admins can create or move v* tags (tag ruleset), so the tag is what publishes.
+#
+# The tarball is packed once, in the check job, after the full check passes. The publish job
+# does not check out or install anything: it downloads that exact tarball and runs only npm,
+# so the bytes that go out are the tested and listed ones, and no dependency code runs where
+# the OIDC token can be minted.
+#
+# A pull request that changes this file runs the same path, ending in `npm publish --dry-run`
+# in a job with no id-token permission.
+#
+# Who may push a v* tag: every agent works with the maintainer's admin GitHub login, so no
+# GitHub setting tells them apart. The rule is that only devops creates a v* tag, and only with
+# the product owner's OK for that version.
 
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths: [".github/workflows/publish.yml"]
 
 permissions:
   contents: read
 
 concurrency:
-  group: publish
+  group: publish-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -23,7 +36,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: The tag matches package.json and points to a commit on main
+        if: github.event_name == 'push'
         run: |
           version="$(node -p 'require("./package.json").version')"
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
@@ -42,8 +57,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Format, typecheck, lint (with rejection probes), and tests.
       - run: pnpm check
+      # prepack rebuilds dist from this commit. The log lists every packed file.
+      - name: Pack
+        run: |
+          mkdir -p package
+          npm pack --pack-destination package
+          ls -l package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: package/*.tgz
+          if-no-files-found: error
+          retention-days: 7
 
   publish:
+    if: github.event_name == 'push'
     needs: check
     runs-on: ubuntu-latest
     environment: npm
@@ -51,24 +79,49 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26.15.1
-          cache: pnpm
           registry-url: https://registry.npmjs.org
-      - run: pnpm install --frozen-lockfile
-      - name: npm supports trusted publishing (11.5.1 or later)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: package
+      - name: npm supports trusted publishing, and the tarball is the tagged version
         run: |
-          npm_version="$(npm --version)"
           node -e '
             const [a, b, c] = process.argv[1].split(".").map(Number);
             if (a < 11 || (a === 11 && (b < 5 || (b === 5 && c < 1)))) {
               console.error(`npm ${process.argv[1]} is older than 11.5.1`);
               process.exit(1);
-            }' "$npm_version"
-      # The packed files are listed in the log, so each run shows exactly what went out.
-      - run: npm pack --dry-run
-      # prepack rebuilds dist from this commit. No NODE_AUTH_TOKEN: npm uses the OIDC token.
-      - run: npm publish --access public
+            }' "$(npm --version)"
+          expected="package/agentjarvix-sdk-${GITHUB_REF_NAME#v}.tgz"
+          set -- package/*
+          if [ "$#" -ne 1 ] || [ "$1" != "$expected" ]; then
+            echo "Expected only $expected, found: $*" >&2
+            exit 1
+          fi
+          echo "TARBALL=$expected" >> "$GITHUB_ENV"
+      # No NODE_AUTH_TOKEN: npm authenticates with the OIDC token and adds provenance.
+      - run: npm publish "$TARBALL" --access public
+
+  dry-run:
+    if: github.event_name == 'pull_request'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.15.1
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: package
+      - name: The downloaded tarball would publish
+        run: |
+          set -- package/*.tgz
+          if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then echo "Expected one tarball, found: $*" >&2; exit 1; fi
+          npm publish "$1" --access public --dry-run
