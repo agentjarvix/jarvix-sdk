@@ -387,6 +387,16 @@ describe("What an application sends", () =>
     expect(accepts(RequestSchema, { ...message, urgency: "HIGH", validOutsideHours: true })).toBe(true);
   });
 
+  it("carries a message to one person or to one group, and never to both or to nobody", () =>
+  {
+    const { person, ...toNobody } = welcome;
+    const toGroup = { ...toNobody, groupId: "account:chat@g.us" };
+    expect(RequestSchema.parse(toGroup)).toEqual({ ...toGroup, urgency: "NORMAL", validOutsideHours: false });
+    expect(accepts(RequestSchema, { ...toGroup, person })).toBe(false);
+    expect(accepts(RequestSchema, toNobody)).toBe(false);
+    expect(accepts(RequestSchema, { ...toGroup, groupId: "" })).toBe(false);
+  });
+
   it("gives the answer to a goal's question to one group, and to no fact, message or change", () =>
   {
     const answersBelongTo = { groupId: "account:chat@g.us" };

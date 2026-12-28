@@ -122,9 +122,20 @@ const goalFields = {
   answersBelongTo: AnswersBelongToSchema.optional(),
 };
 
+interface MessageRecipient
+{
+  readonly person?: unknown;
+  readonly groupId?: unknown;
+}
+
+function hasOneRecipient({ person, groupId }: MessageRecipient): boolean
+{
+  return (person === undefined) !== (groupId === undefined);
+}
+
 /**
  * What an application sends to the Runtime: an objective, a single conversation, a fact that a capability reacts to, or
- * a message that goes out word for word, once, in the person's private chat.
+ * a message that goes out word for word, once, in the person's private chat or in the group.
  */
 export const RequestSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("OBJECTIVE"), ...goalFields }),
@@ -133,10 +144,13 @@ export const RequestSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("MESSAGE"),
     ...sharedFields,
-    person: PersonReferenceSchema,
-    /** The person reads the one in the language of their conversation; without it, the one in the tenant's. */
+    /** Whom it goes to, in private. */
+    person: PersonReferenceSchema.optional(),
+    /** The group it goes to, for everyone there to read. */
+    groupId: GroupIdSchema.optional(),
+    /** The one that goes out is in the language of the conversation; without it, the one in the tenant's. */
     texts: TextsByLocaleSchema,
-  }),
+  }).refine(hasOneRecipient, "A message goes to one person or to one group."),
 ]).refine(respectsHours, outsideHoursError);
 /** A request as the Runtime reads it, with the defaults filled in. */
 export type Request = z.infer<typeof RequestSchema>;
