@@ -1,10 +1,46 @@
-# Jarvix SDK
+<p align="center">
+  <a href="https://agentjarvix.com/en/developers/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/agentjarvix/jarvix-sdk/main/assets/jarvix-logo-dark.svg">
+      <img src="https://raw.githubusercontent.com/agentjarvix/jarvix-sdk/main/assets/jarvix-logo-light.svg" alt="Jarvix" height="56">
+    </picture>
+  </a>
+</p>
 
-`@agentjarvix/sdk` is the TypeScript library for whoever builds on Jarvix Runtime.
+<h1 align="center">Jarvix SDK</h1>
 
-Jarvix Runtime is a server that gives an application an agent that talks with people on WhatsApp. The application says
-what it wants, such as "ask Ana whether Friday at 9 works for her". The Runtime writes to the people, follows the
-conversation until there is a result, and tells the application what happened.
+<p align="center">
+  <strong>The TypeScript SDK for Jarvix, the AI agent runtime that gets things done with people</strong><br>
+  on WhatsApp, Telegram, Teams, Slack and Discord. Typed contracts, signed webhooks, capabilities and MCP services.
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/@agentjarvix/sdk"><img alt="npm" src="https://img.shields.io/npm/v/@agentjarvix/sdk?color=FF4D17&label=npm"></a>
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-111110"></a>
+  <a href="https://agentjarvix.com/en/docs/"><img alt="Docs" src="https://img.shields.io/badge/docs-agentjarvix.com-111110"></a>
+  <a href="https://github.com/agentjarvix/community"><img alt="Community" src="https://img.shields.io/badge/community-GitHub-111110"></a>
+</p>
+
+<p align="center">
+  <a href="https://agentjarvix.com/en/docs/">Docs</a> ·
+  <a href="https://agentjarvix.com/en/docs/quickstart/">Quickstart</a> ·
+  <a href="https://agentjarvix.com/en/developers/">Jarvix for developers</a> ·
+  <a href="https://github.com/agentjarvix/community">Community</a>
+</p>
+
+---
+
+`@agentjarvix/sdk` is the TypeScript library for whoever builds on Jarvix Runtime: developers who connect an app to
+Jarvix, and developers who extend the agent with capabilities and services.
+
+Jarvix Runtime gives an application an agent that talks with people. The application says what it wants, such as "ask
+Ana whether Friday at 9 works for her". The Runtime writes to the people, follows the conversation until there is a
+result, and tells the application what happened.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/agentjarvix/jarvix-sdk/main/assets/diagram-dark.png">
+  <img src="https://raw.githubusercontent.com/agentjarvix/jarvix-sdk/main/assets/diagram-light.png" alt="Your application sends a typed request to Jarvix Runtime, which talks with people on WhatsApp, Telegram, Teams, Slack and Discord, and sends the result back as a signed notice. A capability gives the agent something new to do; a service is an API or MCP server that it calls. Each part has its own import in the SDK." width="100%">
+</picture>
 
 This package has the types, the schemas and the shared code for the three things that you can build around it:
 
@@ -124,6 +160,26 @@ pnpm pack
 
 `pnpm check` runs the format, type and lint checks and the tests. One test file needs PostgreSQL: it starts one in Docker
 or, when `SDK_TEST_POSTGRES_URL` is set, uses the server at that URL. `pnpm pack` builds the package.
+
+## Get help and contribute
+
+Questions, requests, ideas and bugs, for this package or anywhere in Jarvix, all go to
+[agentjarvix/community](https://github.com/agentjarvix/community), so nothing gets split:
+
+- [Ask a question](https://github.com/agentjarvix/community/discussions/categories/q-a)
+- [Report a bug](https://github.com/agentjarvix/community/issues/new?template=bug-report.yml)
+- [Request something your app needs](https://github.com/agentjarvix/community/issues/new?template=app-request.yml)
+
+Pull requests are welcome here: read [CONTRIBUTING.md](https://github.com/agentjarvix/.github/blob/main/CONTRIBUTING.md)
+first. A suspected vulnerability never goes in public: use **Report a vulnerability** in this repository's **Security**
+tab, as [SECURITY.md](https://github.com/agentjarvix/.github/blob/main/SECURITY.md) says.
+
+## Jarvix
+
+- [agentjarvix.com](https://agentjarvix.com/en/): what Jarvix is and what it does.
+- [Docs](https://agentjarvix.com/en/docs/), in English, Portuguese and Spanish, with a
+  [Markdown version for AI agents](https://agentjarvix.com/llms.txt).
+- [agentjarvix/community](https://github.com/agentjarvix/community): questions, requests, ideas and bugs.
 
 ## License
 
