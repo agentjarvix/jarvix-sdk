@@ -37,6 +37,7 @@ import {
   OutboxEventNameSchema,
   OutboxEventPageSchema,
   OutboxEventSchema,
+  PersonalitySchema,
   PersonProfileSchema,
   ProveAddressSchema,
   ReceivedApplicationSummariesSchema,
@@ -522,6 +523,26 @@ describe("What an application sends", () =>
     expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, notFoundPlace })).toBe(accepted);
     const agent = { externalApplicationId: "bakery-agent", settings: { notFoundPlace } };
     expect(accepts(ChangeApplicationSchema, agent)).toBe(accepted);
+  });
+
+  it("changes an agent's personality field by field, and says what changes", () =>
+  {
+    const agent = { externalApplicationId: "bakery-agent" };
+    // A field that PersonalitySchema gains can be changed too.
+    for (const field of Object.keys(PersonalitySchema.shape))
+    {
+      expect(accepts(ChangeApplicationSchema, { ...agent, personality: { [field]: null } }), field).toBe(
+        true,
+      );
+    }
+    for (const personality of [null, { name: "Bia" }, { name: "Bia", tone: null }])
+    {
+      expect(accepts(ChangeApplicationSchema, { ...agent, personality })).toBe(true);
+    }
+    for (const personality of [{}, { name: "" }, { voice: "low" }])
+    {
+      expect(accepts(ChangeApplicationSchema, { ...agent, personality })).toBe(false);
+    }
   });
 
   it("changes an agent's general setup, and never what belongs to one tenant", () =>

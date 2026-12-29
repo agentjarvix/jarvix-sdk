@@ -72,15 +72,27 @@ export const CreateApplicationSchema = z.strictObject({
 export type CreateApplication = z.infer<typeof CreateApplicationSchema>;
 
 const general = ApplicationSettingsSchema.shape;
+const presentation = PersonalitySchema.shape;
 
 /**
  * Only what changes in an agent. In settings, a field that is sent replaces its whole earlier value, except
- * capabilities, where each one sent replaces its own entry. Null removes a field, as if it had never been said.
+ * capabilities, where each one sent replaces its own entry. The personality also changes field by field, unlike a
+ * tenant's, which is replaced whole. Null removes a field, as if it had never been said, and a null personality removes
+ * all of its fields.
  */
 export const ChangeApplicationSchema = z.strictObject({
   externalApplicationId: ExternalIdSchema,
   name: NameSchema.optional(),
-  personality: PersonalitySchema.nullable().optional(),
+  personality: z.strictObject({
+    name: presentation.name.nullable(),
+    tone: presentation.tone.nullable(),
+    personality: presentation.personality.nullable(),
+    disclosesVirtualAssistant: presentation.disclosesVirtualAssistant.nullable(),
+    otherSubjects: presentation.otherSubjects.nullable(),
+    does: presentation.does.nullable(),
+    doesNot: presentation.doesNot.nullable(),
+  }).refine((personality) => Object.keys(personality).length > 0, "A change says what changes.").nullable()
+    .optional(),
   settings: z.strictObject({
     contactHours: general.contactHours,
     timeZone: general.timeZone,

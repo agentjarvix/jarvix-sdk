@@ -188,7 +188,8 @@ export type TenantSettingsInput = z.input<typeof TenantSettingsSchema>;
  * Only what changes in a tenant. A field that is sent replaces its whole earlier value, except capabilities, which
  * changes by name: each capability sent replaces its own entry, and the others stay as they were. Null removes a
  * field: the tenant is then as if it had never been said, so applicationAnswerMinutes goes back to 30. What the memory
- * already kept stays when memoryExcludedSubjects changes.
+ * already kept stays when memoryExcludedSubjects changes. The personality is one field here and is replaced whole, unlike
+ * the one of an agent that was created through the API, which changes field by field.
  */
 export const ChangeTenantSettingsSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
