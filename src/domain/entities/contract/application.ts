@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TenantCapabilitiesSchema } from "./capability-settings.ts";
+import { ApplicationCapabilityChoicesSchema } from "./capability-settings.ts";
 import {
   AnswersSchema,
   ApprovalRequirementsSchema,
@@ -53,7 +53,7 @@ export const ApplicationSettingsSchema = z.strictObject({
   teamHours: TeamHoursSchema,
   notFoundPlace: NotFoundPlaceSchema,
   open: z.boolean(),
-  capabilities: TenantCapabilitiesSchema,
+  capabilities: ApplicationCapabilityChoicesSchema,
   /** The services that it uses, by name, among those that its creator may give to its agents. */
   services: z.array(NameSchema).refine(
     (names) => new Set(names).size === names.length,

@@ -30,6 +30,7 @@ import {
   GroupDetailsSchema,
   GroupPageSchema,
   IdentifyPersonSchema,
+  InstalledCapabilityListSchema,
   ListGroupsSchema,
   ListOutboxEventsSchema,
   ListWorkSchema,
@@ -45,6 +46,7 @@ import {
   ReceivedCreatedKeySchema,
   ReceivedGroupDetailsSchema,
   ReceivedGroupPageSchema,
+  ReceivedInstalledCapabilityListSchema,
   type ReceivedOutboxEvent,
   ReceivedOutboxEventPageSchema,
   ReceivedOutboxEventSchema,
@@ -489,6 +491,36 @@ describe("What an application sends", () =>
       const change = { externalTenantId: "hospital-1", capabilities: { groups } };
       expect(ChangeTenantSettingsSchema.parse(change)).toEqual(change);
     }
+  });
+
+  it("takes the customer's rule of a capability whole or refuses it, and only for an agent", () =>
+  {
+    const saying = (rule: unknown) => ({ capabilities: { "follow-up": { enabled: true, rule } } });
+    const accepted = (rule: unknown) =>
+      accepts(ChangeApplicationSchema, { externalApplicationId: "agent-1", settings: saying(rule) });
+    expect(["Twice more, once a day", "a".repeat(1000), null].map(accepted)).toEqual([true, true, true]);
+    expect(["a".repeat(1001), "", " \n", 3].map(accepted)).toEqual([false, false, false, false]);
+    for (const rule of ["Twice more, once a day", null])
+    {
+      const change = { externalTenantId: "hospital-1", ...saying(rule) };
+      expect(accepts(ChangeTenantSettingsSchema, change)).toBe(false);
+    }
+  });
+
+  it("reads the installed capabilities of a tenant, also what a newer Runtime added", () =>
+  {
+    const followUp = {
+      name: "follow-up",
+      needsWork: true,
+      enabled: false,
+      rule: "Twice more, once a day",
+    };
+    const images = { name: "images", needsWork: false, enabled: true, rule: null };
+    const list = { capabilities: [followUp, images] };
+    expect(InstalledCapabilityListSchema.parse(list)).toEqual(list);
+    const newer = { capabilities: [{ ...followUp, addedLater: 1 }, images], addedLater: true };
+    expect(accepts(InstalledCapabilityListSchema, newer)).toBe(false);
+    expect(ReceivedInstalledCapabilityListSchema.parse(newer)).toEqual(list);
   });
 
   it("says once whom the agent answers", () =>
