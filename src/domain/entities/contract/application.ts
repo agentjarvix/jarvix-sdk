@@ -12,8 +12,15 @@ import {
   requiredTenantFields,
   RetentionDaysSchema,
   TeamHoursSchema,
+  TenantStatusSchema,
 } from "./tenant-settings.ts";
-import { AnswerMinutesSchema, ExternalIdSchema, NameSchema, UtcInstantSchema } from "./values.ts";
+import {
+  AnswerMinutesSchema,
+  ExternalIdSchema,
+  NameSchema,
+  UnknownValueSchema,
+  UtcInstantSchema,
+} from "./values.ts";
 
 /**
  * The header by which an application acts for an agent that it created: it takes the agent's externalApplicationId, and
@@ -118,3 +125,42 @@ export const ReceivedApplicationSchema = z.object({
   createdAt: UtcInstantSchema,
 });
 export type ReceivedApplication = z.infer<typeof ReceivedApplicationSchema>;
+
+/** Reads what several agents are doing, in one call. The caller is their creator. */
+export const SummarizeApplicationsSchema = z.strictObject({
+  externalApplicationIds: z.array(ExternalIdSchema).min(1).max(50).refine(
+    (ids) => new Set(ids).size === ids.length,
+    "An agent is listed once.",
+  ),
+});
+export type SummarizeApplications = z.infer<typeof SummarizeApplicationsSchema>;
+
+/** An agent with what its tenant is doing. While it has no tenant, the status is null and there is nothing to count. */
+export const ApplicationSummarySchema = z.strictObject({
+  application: ApplicationSchema,
+  status: TenantStatusSchema.nullable(),
+  /** How much work is open, whichever app asked for it. An inactive agent still ends the work that it had begun. */
+  workInProgress: z.int().nonnegative(),
+  /** The conversations with a message today, in the tenant's time zone, whoever wrote it. */
+  activeToday: z.int().nonnegative(),
+  hasConversations: z.boolean(),
+});
+export type ApplicationSummary = z.infer<typeof ApplicationSummarySchema>;
+
+/** The answer to SummarizeApplications, in the order asked. An agent that the caller did not create is left out. */
+export const ApplicationSummariesSchema = z.strictObject({ summaries: z.array(ApplicationSummarySchema) });
+export type ApplicationSummaries = z.infer<typeof ApplicationSummariesSchema>;
+
+export const ReceivedApplicationSummarySchema = z.object({
+  application: ReceivedApplicationSchema,
+  status: TenantStatusSchema.or(UnknownValueSchema).nullable(),
+  workInProgress: z.int(),
+  activeToday: z.int(),
+  hasConversations: z.boolean(),
+});
+export type ReceivedApplicationSummary = z.infer<typeof ReceivedApplicationSummarySchema>;
+
+export const ReceivedApplicationSummariesSchema = z.object({
+  summaries: z.array(ReceivedApplicationSummarySchema),
+});
+export type ReceivedApplicationSummaries = z.infer<typeof ReceivedApplicationSummariesSchema>;

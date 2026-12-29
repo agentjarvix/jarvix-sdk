@@ -6,6 +6,7 @@ import {
   AnswerQuestionSchema,
   ApplicationNoticesSchema,
   ApplicationSettingsSchema,
+  ApplicationSummariesSchema,
   ApprovalSchema,
   ApprovalStatusSchema,
   CancelRequestSchema,
@@ -38,6 +39,7 @@ import {
   OutboxEventSchema,
   PersonProfileSchema,
   ProveAddressSchema,
+  ReceivedApplicationSummariesSchema,
   ReceivedApprovalSchema,
   ReceivedCreatedKeySchema,
   ReceivedGroupDetailsSchema,
@@ -51,6 +53,7 @@ import {
   RenameGroupSchema,
   RequestSchema,
   ReturnConversationSchema,
+  SummarizeApplicationsSchema,
   TenantOwnSettingsSchema,
   TenantSchema,
   TenantSettingsSchema,
@@ -558,6 +561,41 @@ describe("What an application sends", () =>
     {
       expect(accepts(ChangeApplicationSchema, { ...agent, settings })).toBe(false);
     }
+  });
+
+  it("sums up between one and fifty agents at once, each named once", () =>
+  {
+    const ids = Array.from({ length: 51 }, (_, index) => `agent-${String(index)}`);
+    for (
+      const [externalApplicationIds, accepted] of [
+        [ids.slice(0, 1), true],
+        [ids.slice(0, 50), true],
+        [ids, false],
+        [[], false],
+        [["bakery", "bakery"], false],
+      ] as const
+    )
+    {
+      expect(accepts(SummarizeApplicationsSchema, { externalApplicationIds })).toBe(accepted);
+    }
+  });
+
+  it("reads what a newer Runtime added to the summary of an agent", () =>
+  {
+    const application = {
+      externalApplicationId: "bakery",
+      name: "Bakery",
+      personality: {},
+      settings: {},
+      createdAt: "2026-12-29T12:00:00Z",
+    };
+    const summary = { application, status: null, workInProgress: 0, activeToday: 0, hasConversations: false };
+    expect(ApplicationSummariesSchema.parse({ summaries: [summary] })).toEqual({ summaries: [summary] });
+    const newer = { summaries: [{ ...summary, status: "ENDING", waiting: [] }] };
+    expect(accepts(ApplicationSummariesSchema, newer)).toBe(false);
+    expect(ReceivedApplicationSummariesSchema.parse(newer)).toEqual({
+      summaries: [{ ...summary, status: "UNKNOWN" }],
+    });
   });
 
   it("offers in the general setup every setting of a tenant but its own", () =>
