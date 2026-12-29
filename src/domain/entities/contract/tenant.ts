@@ -62,7 +62,7 @@ export const TenantSchema = z.strictObject({
   wroteWhileOff: z.boolean().optional(),
   /** When it was last turned on again; null when it never was. */
   onAt: UtcInstantSchema.nullable().optional(),
-  /** Until the tenant has a team and is open, the last number that wrote to it. Never what it wrote. */
+  /** While the tenant has no team and is not open, the last number that wrote to it. Never what it wrote. */
   lastUnknownNumber: z.strictObject({ address: AddressSchema, wroteAt: UtcInstantSchema }).nullable()
     .optional(),
   capabilities: TenantCapabilitiesSchema,
