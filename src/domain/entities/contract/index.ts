@@ -40,6 +40,7 @@ export {
   ReceivedPersonSchema,
 } from "./person.ts";
 export * from "./request.ts";
+export * from "./tenant-number.ts";
 export {
   type Answers,
   AnswersSchema,

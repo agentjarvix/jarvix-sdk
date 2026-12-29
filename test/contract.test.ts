@@ -18,6 +18,7 @@ import {
   ChangeTenantOwnSettingsSchema,
   ChangeTenantSettingsSchema,
   ConfirmObjectiveSchema,
+  ConnectedNumberSchema,
   CreateApplicationSchema,
   CreatedKeySchema,
   CreateGroupSchema,
@@ -43,6 +44,7 @@ import {
   ProveAddressSchema,
   ReceivedApplicationSummariesSchema,
   ReceivedApprovalSchema,
+  ReceivedConnectedNumberSchema,
   ReceivedCreatedKeySchema,
   ReceivedGroupDetailsSchema,
   ReceivedGroupPageSchema,
@@ -51,12 +53,14 @@ import {
   ReceivedOutboxEventPageSchema,
   ReceivedOutboxEventSchema,
   ReceivedPersonProfileSchema,
+  ReceivedTenantNumberSchema,
   ReceivedTenantSchema,
   RemoveGroupMemberSchema,
   RenameGroupSchema,
   RequestSchema,
   ReturnConversationSchema,
   SummarizeApplicationsSchema,
+  TenantNumberSchema,
   TenantOwnSettingsSchema,
   TenantSchema,
   TenantSettingsSchema,
@@ -173,6 +177,7 @@ const memberJoined = {
     participation: "PARTICIPATE",
   },
 };
+const numberStopped = { ...tenantEvent, event: "NUMBER_STOPPED", payload: { reason: "UNLINKED" } };
 const connectionTried = { ...tenantEvent, event: "CONNECTION_TRIED", payload: {} };
 const participantChanged = {
   ...tenantEvent,
@@ -1036,6 +1041,7 @@ describe("What the Runtime sends", () =>
       withTeam,
       back,
       memberJoined,
+      numberStopped,
       connectionTried,
     ].map((
       event,
@@ -1133,6 +1139,7 @@ describe("What the Runtime sends", () =>
     ["CONVERSATION_WITH_TEAM", withTeam],
     ["CONVERSATION_BACK", back],
     ["GROUP_MEMBER_JOINED", memberJoined],
+    ["NUMBER_STOPPED", numberStopped],
     ["CONNECTION_TRIED", connectionTried],
   ])(
     "tells the tenant of %s, on both sides and apart from any work",
@@ -1348,7 +1355,7 @@ describe("What the Runtime sends", () =>
   it("sends the notices an application asks for, and none by default", () =>
   {
     expect(ApplicationNoticesSchema.parse(undefined)).toEqual([]);
-    const all = ["CONTACT_CHECKED", "GROUP_MEMBER_JOINED", "TALKED_WITH"];
+    const all = ["CONTACT_CHECKED", "GROUP_MEMBER_JOINED", "NUMBER_STOPPED", "TALKED_WITH"];
     expect(ApplicationNoticesSchema.parse(all)).toEqual(all);
     expect(accepts(ApplicationNoticesSchema, ["TALKED_WITH", "TALKED_WITH"])).toBe(false);
     expect(accepts(ApplicationNoticesSchema, ["WORK_CLOSED"])).toBe(false);
@@ -1474,6 +1481,37 @@ describe("What the Runtime sends", () =>
     expect(CreatedKeySchema.parse(created)).toEqual(created);
     expect(accepts(CreatedKeySchema, withNewFields(created))).toBe(false);
     expect(ReceivedCreatedKeySchema.parse(withNewFields(created))).toEqual(created);
+  });
+
+  it("answers the number of a tenant with its codes, and the application ignores new fields", () =>
+  {
+    const waiting = {
+      number: "+5511087654321",
+      state: "WAITING_FOR_PHONE",
+      since: null,
+      qr: "data:image/png;base64,AAAA",
+      pairingCode: "ABCD1234",
+      wrongPhoneEnding: null,
+    };
+    expect(TenantNumberSchema.parse(waiting)).toEqual(waiting);
+    expect(accepts(TenantNumberSchema, withNewFields(waiting))).toBe(false);
+    expect(ReceivedTenantNumberSchema.parse(withNewFields(waiting))).toEqual(waiting);
+    expect(ReceivedTenantNumberSchema.parse({ ...waiting, state: "ADDED_LATER" })).toMatchObject({
+      state: "UNKNOWN",
+    });
+    for (
+      const wrong of [{ qr: "2@text-of-the-code" }, { wrongPhoneEnding: "+5511087654321" }, { number: "Ana" }]
+    )
+    {
+      expect(accepts(TenantNumberSchema, { ...waiting, ...wrong })).toBe(false);
+    }
+    for (const oldDevice of [null, { name: null }, { name: "Google Chrome" }])
+    {
+      const changed = { ...waiting, oldDevice };
+      expect(ConnectedNumberSchema.parse(changed)).toEqual(changed);
+      expect(ReceivedConnectedNumberSchema.parse(withNewFields(changed))).toEqual(changed);
+    }
+    expect(accepts(TenantNumberSchema, { ...waiting, oldDevice: null })).toBe(false);
   });
 
   it.each([

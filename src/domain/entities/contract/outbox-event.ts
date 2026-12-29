@@ -95,6 +95,9 @@ export const ConversationWithTeamCauseSchema = z.enum(["TEAM_TYPED", "HANDOVER"]
 /** Whether the application returned it, or someone of the team told the Runtime to go on. */
 export const ConversationBackCauseSchema = z.enum(["APPLICATION", "TEAM_MESSAGE"]);
 
+/** Whether the number was unlinked on its phone, or the Runtime tried for hours to connect it again and stopped. */
+export const NumberStoppedReasonSchema = z.enum(["UNLINKED", "GAVE_UP"]);
+
 const conversationWithTeamFields = {
   conversationId: z.uuidv7(),
   /** What the team needs to know to go on; only when the Runtime passed the conversation. */
@@ -141,6 +144,7 @@ export const OutboxEventNameSchema = z.enum([
   "CONVERSATION_WITH_TEAM",
   "CONVERSATION_BACK",
   "GROUP_MEMBER_JOINED",
+  "NUMBER_STOPPED",
   "CONNECTION_TRIED",
 ]);
 
@@ -149,6 +153,7 @@ export const ApplicationNoticeSchema = OutboxEventNameSchema.extract([
   "TALKED_WITH",
   "CONTACT_CHECKED",
   "GROUP_MEMBER_JOINED",
+  "NUMBER_STOPPED",
 ]);
 export type ApplicationNotice = z.infer<typeof ApplicationNoticeSchema>;
 
@@ -299,6 +304,15 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
       participation: EnteredGroupParticipationSchema,
     }),
   }),
+  z.strictObject({
+    ...tenantEventFields,
+    event: z.literal("NUMBER_STOPPED"),
+    /**
+     * The number of the tenant answers nobody until somebody connects it again. Never sent for a connection that is only
+     * being tried again, nor for one that was disconnected through the API.
+     */
+    payload: z.strictObject({ reason: NumberStoppedReasonSchema }),
+  }),
   /** Someone tried the connection. It asks for nothing, and answering it as any other is enough. */
   z.strictObject({ ...tenantEventFields, event: z.literal("CONNECTION_TRIED"), payload: z.strictObject({}) }),
 ]);
@@ -448,6 +462,11 @@ export const ReceivedOutboxEventSchema = z.union([
         person: z.object({ personId: z.uuidv7(), externalPersonId: z.string().optional() }),
         participation: EnteredGroupParticipationSchema.or(UnknownValueSchema),
       }),
+    }),
+    z.object({
+      ...tenantEventFields,
+      event: z.literal("NUMBER_STOPPED"),
+      payload: z.object({ reason: NumberStoppedReasonSchema.or(UnknownValueSchema) }),
     }),
     z.object({ ...tenantEventFields, event: z.literal("CONNECTION_TRIED"), payload: z.object({}) }),
   ]),
