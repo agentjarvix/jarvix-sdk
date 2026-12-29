@@ -87,6 +87,8 @@ const personProfileFields = {
   name: z.string().nullable(),
   /** Null when the tenant's applies. */
   timeZone: z.string().nullable(),
+  /** Absent when the Runtime did not say. */
+  registered: z.boolean().optional(),
 };
 
 /** What a person goes by and the time zone they use, as the Runtime keeps them. */

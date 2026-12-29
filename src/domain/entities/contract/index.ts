@@ -7,6 +7,7 @@
  */
 export * from "./application-action.ts";
 export * from "./application-capability.ts";
+export * from "./application.ts";
 export { CapabilitySettingsSchema, ResultSchemaSchema } from "./bounded-json.ts";
 export * from "./calls.ts";
 export * from "./capability-settings.ts";
@@ -39,6 +40,8 @@ export {
 } from "./person.ts";
 export * from "./request.ts";
 export {
+  type Answers,
+  AnswersSchema,
   type ApprovalRequirement,
   ApprovalRequirementSchema,
   type ChangeTenantSettings,

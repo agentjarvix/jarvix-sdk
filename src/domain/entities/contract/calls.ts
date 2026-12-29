@@ -70,6 +70,12 @@ export const FinishOrCancelWorkSchema = z.strictObject({
 export type FinishOrCancelWork = z.infer<typeof FinishOrCancelWorkSchema>;
 
 /**
+ * Whether the application has this person registered, for an agent that answers REGISTERED. Only the application says
+ * so, in its calls about people: having an id is not enough, and no tool of the model changes it.
+ */
+export const RegisteredSchema = z.boolean();
+
+/**
  * Says who someone is, which only the application can do: that these addresses are the same person, or which of its
  * own ids belongs to someone the Runtime already knows. An address of someone else moves to this person, and nothing
  * else of the two becomes one. Refused while that someone else has open work.
@@ -81,6 +87,7 @@ export const IdentifyPersonSchema = z.union([
     addresses: AddressesSchema,
     /** Sent once to each of these addresses, as it is, after they are the person's. */
     confirmationText: TextSchema.optional(),
+    registered: RegisteredSchema.optional(),
   }),
   z.strictObject({
     externalTenantId: ExternalIdSchema,
@@ -177,12 +184,13 @@ export const FindPersonSchema = z.strictObject({
 });
 export type FindPerson = z.infer<typeof FindPersonSchema>;
 
-/** What someone said about themselves: the name they go by, their own time zone, or both. */
+/** What someone said about themselves, such as the name they go by or their own time zone, and whether they are registered. */
 export const ChangePersonProfileSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
   person: PersonReferenceSchema,
   name: NameSchema.optional(),
   timeZone: TimeZoneSchema.optional(),
+  registered: RegisteredSchema.optional(),
 }).refine((change) => Object.keys(change).length > 2, "A change says what changes.");
 export type ChangePersonProfile = z.infer<typeof ChangePersonProfileSchema>;
 

@@ -97,6 +97,20 @@ const workFields = {
   mergedIntoWorkId: z.uuidv7().nullable(),
 };
 
+const workRequesterFields = {
+  /** The Runtime's own id. */
+  personId: z.uuidv7(),
+  /** Null when the application gave none. */
+  externalPersonId: z.string().nullable(),
+  name: z.string().nullable(),
+};
+
+/** Whom a work is done for. */
+export const WorkRequesterSchema = z.strictObject(workRequesterFields);
+export type WorkRequester = z.infer<typeof WorkRequesterSchema>;
+
+export const ReceivedWorkRequesterSchema = z.object(workRequesterFields);
+
 /** What the Runtime does to answer a request or someone who wrote, from the start to the result. */
 export const WorkSchema = z.strictObject({
   ...workFields,
@@ -107,6 +121,8 @@ export const WorkSchema = z.strictObject({
   participants: z.array(ParticipantSchema),
   approvals: z.array(ApprovalSchema),
   outcome: OutcomeSchema.nullable(),
+  /** Whom it is done for; null when it is for nobody, and absent when the Runtime did not say. */
+  requester: WorkRequesterSchema.nullable().optional(),
 }).refine(
   (work) => (work.status === "CLOSED") === (work.outcome !== null || work.mergedIntoWorkId !== null),
   {
@@ -127,15 +143,22 @@ export const ReceivedWorkSchema = z.object({
   participants: z.array(ReceivedParticipantSchema),
   approvals: z.array(ReceivedApprovalSchema),
   outcome: ReceivedOutcomeSchema.nullable(),
+  requester: ReceivedWorkRequesterSchema.nullable().optional(),
 });
 export type ReceivedWork = z.infer<typeof ReceivedWorkSchema>;
 
 /** The answer to ListWork. A null cursor ends the list. */
-export const WorkPageSchema = z.strictObject({ work: z.array(WorkSchema), next: CursorSchema.nullable() });
+export const WorkPageSchema = z.strictObject({
+  work: z.array(WorkSchema),
+  next: CursorSchema.nullable(),
+  /** All the work that the call asks for, and not only this page; absent when the Runtime did not say. */
+  total: z.int().nonnegative().optional(),
+});
 export type WorkPage = z.infer<typeof WorkPageSchema>;
 
 export const ReceivedWorkPageSchema = z.object({
   work: z.array(ReceivedWorkSchema),
   next: CursorSchema.nullable(),
+  total: z.int().nonnegative().optional(),
 });
 export type ReceivedWorkPage = z.infer<typeof ReceivedWorkPageSchema>;

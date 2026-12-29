@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { TenantCapabilitiesSchema } from "./capability-settings.ts";
-import { hasDistinctPeople, PersonReferenceSchema, PersonSchema } from "./person.ts";
+import { AddressSchema, hasDistinctPeople, PersonReferenceSchema, PersonSchema } from "./person.ts";
 import {
   AnswerMinutesSchema,
   ExternalIdSchema,
   LocaleSchema,
   NameSchema,
   ShortTextSchema,
+  TextSchema,
   TimeZoneSchema,
 } from "./values.ts";
 
@@ -27,6 +28,10 @@ export const PersonalitySchema = z.strictObject({
   disclosesVirtualAssistant: z.boolean().optional(),
   /** What it does with a subject outside its work. */
   otherSubjects: ShortTextSchema.optional(),
+  /** What it is there to do. */
+  does: TextSchema.optional(),
+  /** What it is told not to do. It guides the model; what can never happen needs a capability's limit or an OK. */
+  doesNot: TextSchema.optional(),
 });
 export type Personality = z.infer<typeof PersonalitySchema>;
 
@@ -66,6 +71,40 @@ export const MemoryExcludedSubjectsSchema = z.array(ShortTextSchema).max(20);
 export const TenantDataPeopleSchema = z.array(PersonReferenceSchema).max(50)
   .refine(hasDistinctPeople, "A person is listed once.");
 
+/**
+ * Whom the agent answers in a private conversation: anyone; only whom the application named, by the team, the tenant's
+ * data or the list of numbers; or also whom the application registered. Whoever is part of open work always gets an
+ * answer. In a group, any member who calls it does.
+ */
+export const AnswersSchema = z.enum(["ANYONE", "NAMED", "REGISTERED"]);
+export type Answers = z.infer<typeof AnswersSchema>;
+
+/**
+ * When the team answers and the agent steps aside, in the tenant's time zone, groups included. It then finishes the
+ * conversations it had started, and starts no other.
+ */
+export const TeamHoursSchema = z.array(ContactHoursSchema).min(1).max(50);
+
+/** Numbers that the agent answers, besides the people that the application named. */
+export const AnsweredNumbersSchema = z.array(AddressSchema)
+  .refine(
+    (numbers) => new Set(numbers.map(({ address }) => address)).size === numbers.length,
+    "A number is listed once.",
+  );
+
+interface WhomItAnswers
+{
+  readonly answers?: Answers | null | undefined;
+  readonly answersStrangers?: boolean | null | undefined;
+}
+
+function saysWhomOnce({ answers, answersStrangers }: WhomItAnswers): boolean
+{
+  return answers === undefined || answersStrangers === undefined;
+}
+
+const saidTwice = { path: ["answersStrangers"], error: "Whom it answers is said once, by answers." };
+
 export const TenantStatusSchema = z.enum(["ACTIVE", "INACTIVE"]);
 
 /** What every tenant has. */
@@ -103,10 +142,16 @@ export const TenantSettingsSchema = z.strictObject({
    * it.
    */
   approvalEnabled: z.boolean().default(true),
-  /** Whether it answers someone who writes without being part of any work in progress. */
-  answersStrangers: z.boolean().default(false),
+  /** Another way to say answers: true is ANYONE, and false, as without any of the two, is NAMED. */
+  answersStrangers: z.boolean().optional(),
+  answers: AnswersSchema.optional(),
+  /** Without them, it never steps aside. */
+  teamHours: TeamHoursSchema.optional(),
+  /** Until it is open, it answers only its team and whoever is part of open work, and takes part in no group. */
+  open: z.boolean().optional(),
+  answeredNumbers: AnsweredNumbersSchema.optional(),
   capabilities: TenantCapabilitiesSchema.optional(),
-});
+}).refine(saysWhomOnce, saidTwice);
 /** The settings as the Runtime reads them, with the defaults filled in. */
 export type TenantSettings = z.infer<typeof TenantSettingsSchema>;
 /** The settings as an application writes them. */
@@ -135,7 +180,14 @@ export const ChangeTenantSettingsSchema = z.strictObject({
   tenantDataPeople: TenantDataPeopleSchema.nullable().optional(),
   approvalEnabled: z.boolean().nullable().optional(),
   answersStrangers: z.boolean().nullable().optional(),
+  answers: AnswersSchema.nullable().optional(),
+  teamHours: TeamHoursSchema.nullable().optional(),
+  open: z.boolean().nullable().optional(),
+  answeredNumbers: AnsweredNumbersSchema.nullable().optional(),
   /** Turning one off is explicit, with enabled false. */
   capabilities: TenantCapabilitiesSchema.optional(),
-}).refine((change) => Object.keys(change).length > 1, "A change says what changes.");
+}).refine((change) => Object.keys(change).length > 1, "A change says what changes.").refine(
+  saysWhomOnce,
+  saidTwice,
+);
 export type ChangeTenantSettings = z.infer<typeof ChangeTenantSettingsSchema>;

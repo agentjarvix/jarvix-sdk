@@ -5,14 +5,17 @@ import {
   AddGroupMemberSchema,
   AnswerQuestionSchema,
   ApplicationNoticesSchema,
+  ApplicationSettingsSchema,
   ApprovalSchema,
   ApprovalStatusSchema,
   CancelRequestSchema,
+  ChangeApplicationSchema,
   ChangeGroupParticipationSchema,
   ChangePersonProfileSchema,
   ChangeRequestSchema,
   ChangeTenantSettingsSchema,
   ConfirmObjectiveSchema,
+  CreateApplicationSchema,
   CreateGroupSchema,
   DeleteGroupSchema,
   ErasePersonSchema,
@@ -450,6 +453,10 @@ describe("What an application sends", () =>
     ["groupSpeaksBySelf", true],
     ["approvalEnabled", true],
     ["answersStrangers", true],
+    ["answers", true],
+    ["teamHours", true],
+    ["open", true],
+    ["answeredNumbers", true],
     ["capabilities", false],
     ["name", false],
     ["contactHours", false],
@@ -471,11 +478,74 @@ describe("What an application sends", () =>
     }
   });
 
+  it("says once whom the agent answers", () =>
+  {
+    for (
+      const [schema, base] of [
+        [TenantSettingsSchema, inputs.tenantSettings],
+        [ChangeTenantSettingsSchema, { externalTenantId: "hospital-1" }],
+      ] as const
+    )
+    {
+      expect(accepts(schema, { ...base, answers: "REGISTERED" })).toBe(true);
+      expect(accepts(schema, { ...base, answersStrangers: true })).toBe(true);
+      expect(accepts(schema, { ...base, answers: "ANYONE", answersStrangers: true })).toBe(false);
+      expect(accepts(schema, { ...base, answers: "OUTSIDE_TEAM_HOURS" })).toBe(false);
+    }
+  });
+
+  it("changes an agent's general setup, and never what belongs to one tenant", () =>
+  {
+    const agent = { externalApplicationId: "bakery-agent" };
+    expect(accepts(CreateApplicationSchema, { ...agent, name: "Bakery" })).toBe(true);
+    expect(accepts(CreateApplicationSchema, { ...agent, name: "Bakery", settings: { open: true } })).toBe(
+      false,
+    );
+    expect(accepts(ChangeApplicationSchema, agent)).toBe(false);
+    expect(accepts(ChangeApplicationSchema, { ...agent, settings: {} })).toBe(false);
+    for (
+      const settings of [
+        { open: true },
+        { teamHours: null },
+        { answers: "REGISTERED", services: ["providers"] },
+        { capabilities: { negotiation: { enabled: false } } },
+      ]
+    )
+    {
+      expect(accepts(ChangeApplicationSchema, { ...agent, settings })).toBe(true);
+    }
+    for (
+      const settings of [
+        { name: "Bakery" },
+        { team: [] },
+        { tenantDataPeople: [] },
+        { answeredNumbers: [] },
+        { status: "INACTIVE" },
+        { services: ["providers", "providers"] },
+        { timeZone: null },
+      ]
+    )
+    {
+      expect(accepts(ChangeApplicationSchema, { ...agent, settings })).toBe(false);
+    }
+  });
+
+  it("offers in the general setup every setting of a tenant but its own", () =>
+  {
+    const own = ["externalTenantId", "name", "team", "tenantDataPeople", "answeredNumbers"];
+    // The personality has its own place on the agent, and answers says what answersStrangers does.
+    const elsewhere = ["personality", "answersStrangers"];
+    const general = Object.keys(TenantSettingsSchema.shape)
+      .filter((name) => ![...own, ...elsewhere].includes(name));
+    expect(Object.keys(ApplicationSettingsSchema.shape).sort()).toEqual([...general, "services"].sort());
+  });
+
   it("changes every setting of a tenant, and only them", () =>
   {
     const settings = Object.keys(TenantSettingsSchema.shape);
     expect(Object.keys(ChangeTenantSettingsSchema.shape).sort()).toEqual([...settings, "status"].sort());
-    expect(Object.keys(TenantSchema.shape).sort()).toEqual([...settings, "status", "createdAt"].sort());
+    const told = ["status", "createdAt", "wroteWhileOff", "onAt", "lastUnknownNumber"];
+    expect(Object.keys(TenantSchema.shape).sort()).toEqual([...settings, ...told].sort());
   });
 
   it("names a person by one id, once", () =>
@@ -589,7 +659,6 @@ describe("What an application sends", () =>
       groupsEnabled: false,
       groupSpeaksBySelf: ["WORK_IN_PROGRESS"],
       approvalEnabled: true,
-      answersStrangers: false,
     };
     const onlyCalled = {
       groupsEnabled: true,
@@ -598,7 +667,10 @@ describe("What an application sends", () =>
       answersStrangers: true,
     };
     const everyReason = { ...onlyCalled, groupSpeaksBySelf: ["WORK_IN_PROGRESS", "CAN_HELP"] };
-    expect(TenantSettingsSchema.parse(inputs.tenantSettings)).toMatchObject(defaults);
+    const unsaid = TenantSettingsSchema.parse(inputs.tenantSettings);
+    expect(unsaid).toMatchObject(defaults);
+    // Nobody said whom it answers, which the Runtime takes as only whom the application named.
+    expect(unsaid).not.toHaveProperty("answersStrangers");
     for (const said of [onlyCalled, everyReason])
     {
       const change = { externalTenantId: "hospital-1", ...said };

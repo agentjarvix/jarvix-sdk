@@ -1,7 +1,14 @@
 import { z } from "zod";
 import { TenantCapabilitiesSchema } from "./capability-settings.ts";
-import { ReceivedPersonReferenceSchema, ReceivedPersonSchema } from "./person.ts";
 import {
+  AddressSchema,
+  ReceivedAddressSchema,
+  ReceivedPersonReferenceSchema,
+  ReceivedPersonSchema,
+} from "./person.ts";
+import {
+  AnsweredNumbersSchema,
+  AnswersSchema,
   ApprovalRequirementsSchema,
   GroupSpeaksBySelfListSchema,
   GroupSpeaksBySelfSchema,
@@ -11,11 +18,19 @@ import {
   PersonalitySchema,
   requiredTenantFields,
   RetentionDaysSchema,
+  TeamHoursSchema,
   TeamSchema,
   TenantDataPeopleSchema,
   TenantStatusSchema,
 } from "./tenant-settings.ts";
-import { AnswerMinutesSchema, ExternalIdSchema, UnknownValueSchema, UtcInstantSchema } from "./values.ts";
+import {
+  AnswerMinutesSchema,
+  CursorSchema,
+  ExternalIdSchema,
+  NameSchema,
+  UnknownValueSchema,
+  UtcInstantSchema,
+} from "./values.ts";
 
 /** A tenant as the Runtime answers it: its settings, with nothing left out. */
 export const TenantSchema = z.strictObject({
@@ -29,7 +44,7 @@ export const TenantSchema = z.strictObject({
   approvalRequirements: ApprovalRequirementsSchema,
   applicationAnswerMinutes: AnswerMinutesSchema,
   team: TeamSchema,
-  /** Absent, as the ones down to answersStrangers, when the Runtime did not say. */
+  /** Absent, as the ones down to lastUnknownNumber, when the Runtime did not say. */
   maximumActiveContacts: MaximumActiveContactsSchema.optional(),
   groupsEnabled: z.boolean().optional(),
   groupSpeaksBySelf: GroupSpeaksBySelfListSchema.optional(),
@@ -38,15 +53,33 @@ export const TenantSchema = z.strictObject({
   tenantDataPeople: TenantDataPeopleSchema.optional(),
   approvalEnabled: z.boolean().optional(),
   answersStrangers: z.boolean().optional(),
+  answers: AnswersSchema.optional(),
+  /** Null when it never steps aside. */
+  teamHours: TeamHoursSchema.nullable().optional(),
+  open: z.boolean().optional(),
+  answeredNumbers: AnsweredNumbersSchema.optional(),
+  /** Whether somebody who would have had an answer wrote since the agent was last turned off. */
+  wroteWhileOff: z.boolean().optional(),
+  /** When it was last turned on again; null when it never was. */
+  onAt: UtcInstantSchema.nullable().optional(),
+  /** Until the tenant has a team and is open, the last number that wrote to it. Never what it wrote. */
+  lastUnknownNumber: z.strictObject({ address: AddressSchema, wroteAt: UtcInstantSchema }).nullable()
+    .optional(),
   capabilities: TenantCapabilitiesSchema,
   createdAt: UtcInstantSchema,
 });
 export type Tenant = z.infer<typeof TenantSchema>;
 
+const ReceivedContactHoursSchema = z.object({
+  weekdays: z.array(z.int()),
+  start: z.string(),
+  end: z.string(),
+});
+
 export const ReceivedTenantSchema = z.object({
   externalTenantId: z.string(),
   name: z.string(),
-  contactHours: z.array(z.object({ weekdays: z.array(z.int()), start: z.string(), end: z.string() })),
+  contactHours: z.array(ReceivedContactHoursSchema),
   timeZone: z.string(),
   locale: z.string(),
   status: TenantStatusSchema.or(UnknownValueSchema),
@@ -56,6 +89,8 @@ export const ReceivedTenantSchema = z.object({
     personality: z.string().optional(),
     disclosesVirtualAssistant: z.boolean().optional(),
     otherSubjects: z.string().optional(),
+    does: z.string().optional(),
+    doesNot: z.string().optional(),
   }),
   retentionDays: z.int().nullable(),
   approvalRequirements: z.array(z.object({ action: z.string(), approver: ReceivedPersonReferenceSchema })),
@@ -69,6 +104,14 @@ export const ReceivedTenantSchema = z.object({
   tenantDataPeople: z.array(ReceivedPersonReferenceSchema).optional(),
   approvalEnabled: z.boolean().optional(),
   answersStrangers: z.boolean().optional(),
+  answers: AnswersSchema.or(UnknownValueSchema).optional(),
+  teamHours: z.array(ReceivedContactHoursSchema).nullable().optional(),
+  open: z.boolean().optional(),
+  answeredNumbers: z.array(ReceivedAddressSchema).optional(),
+  wroteWhileOff: z.boolean().optional(),
+  onAt: UtcInstantSchema.nullable().optional(),
+  lastUnknownNumber: z.object({ address: ReceivedAddressSchema, wroteAt: UtcInstantSchema }).nullable()
+    .optional(),
   /** The settings come as they are, with whatever a newer capability added. */
   capabilities: z.record(
     z.string(),
@@ -77,3 +120,28 @@ export const ReceivedTenantSchema = z.object({
   createdAt: UtcInstantSchema,
 });
 export type ReceivedTenant = z.infer<typeof ReceivedTenantSchema>;
+
+/** The tenants of the application, in pages. */
+export const ListTenantsSchema = z.strictObject({ after: CursorSchema.optional() });
+export type ListTenants = z.infer<typeof ListTenantsSchema>;
+
+/** The answer to ListTenants. A null cursor ends the list. */
+export const TenantPageSchema = z.strictObject({
+  tenants: z.array(z.strictObject({
+    externalTenantId: ExternalIdSchema,
+    name: NameSchema,
+    status: TenantStatusSchema,
+  })),
+  next: CursorSchema.nullable(),
+});
+export type TenantPage = z.infer<typeof TenantPageSchema>;
+
+export const ReceivedTenantPageSchema = z.object({
+  tenants: z.array(z.object({
+    externalTenantId: z.string(),
+    name: z.string(),
+    status: TenantStatusSchema.or(UnknownValueSchema),
+  })),
+  next: CursorSchema.nullable(),
+});
+export type ReceivedTenantPage = z.infer<typeof ReceivedTenantPageSchema>;
