@@ -40,8 +40,8 @@ export type NumberState = z.infer<typeof NumberStateSchema>;
  * Refused with `number_invalid` when it is no phone, `number_in_use` when it already connected somewhere else,
  * `number_is_contact` when a person who talks with the agent has it, and `agent_turned_off` while the agent is off.
  *
- * Connecting, changing and disconnecting are refused with `number_managed_by_operator` when the application was not
- * created through the API: whoever operates the Runtime takes care of its number.
+ * Connecting, changing, disconnecting and releasing are refused with `number_managed_by_operator` when the application
+ * was not created through the API: whoever operates the Runtime takes care of its number.
  */
 export const ConnectNumberSchema = z.strictObject({ number: z.string().max(40).regex(/\S/u) });
 export type ConnectNumber = z.infer<typeof ConnectNumberSchema>;
@@ -69,12 +69,12 @@ const tenantNumberFields = {
 export const TenantNumberSchema = z.strictObject({ ...tenantNumberFields, state: NumberStateSchema });
 export type TenantNumber = z.infer<typeof TenantNumberSchema>;
 
-/** The number after connecting or changing it. */
+/** The number after connecting, changing or releasing it. A released one is the tenant's no more: its state is `NONE`. */
 export const ConnectedNumberSchema = z.strictObject({
   ...tenantNumberFields,
   state: NumberStateSchema,
   /**
-   * Set when the number was changed and its old phone could not be unlinked: ask the person to remove the device there.
+   * Set when the number was changed or released and its phone could not be unlinked: ask the person to remove the device there.
    * It comes only in this answer. The name is how the phone lists the device, or null when it is not known.
    */
   oldDevice: z.strictObject({ name: NameSchema.nullable() }).nullable(),
