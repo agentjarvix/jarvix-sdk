@@ -39,6 +39,9 @@ export type NumberState = z.infer<typeof NumberStateSchema>;
  *
  * Refused with `number_invalid` when it is no phone, `number_in_use` when it already connected somewhere else,
  * `number_is_contact` when a person who talks with the agent has it, and `agent_turned_off` while the agent is off.
+ *
+ * Connecting, changing and disconnecting are refused with `number_managed_by_operator` when the application was not
+ * created through the API: whoever operates the Runtime takes care of its number.
  */
 export const ConnectNumberSchema = z.strictObject({ number: z.string().max(40).regex(/\S/u) });
 export type ConnectNumber = z.infer<typeof ConnectNumberSchema>;
