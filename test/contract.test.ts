@@ -454,6 +454,8 @@ describe("What an application sends", () =>
     ["team", true],
     ["groupWorkDecidedBy", true],
     ["memoryExcludedSubjects", true],
+    ["workEnabled", true],
+    ["memoryEnabled", true],
     ["tenantDataPeople", true],
     ["groupsEnabled", true],
     ["groupSpeaksBySelf", true],
@@ -534,6 +536,7 @@ describe("What an application sends", () =>
         { teamHours: null },
         { notFoundPlace: { kind: "TEAM" } },
         { notFoundPlace: null },
+        { workEnabled: false, memoryEnabled: null },
         { answers: "REGISTERED", services: ["providers"] },
         { capabilities: { negotiation: { enabled: false } } },
       ]
@@ -573,7 +576,7 @@ describe("What an application sends", () =>
   {
     const settings = Object.keys(TenantSettingsSchema.shape);
     expect(Object.keys(ChangeTenantSettingsSchema.shape).sort()).toEqual([...settings, "status"].sort());
-    const told = ["status", "createdAt", "wroteWhileOff", "onAt", "lastUnknownNumber"];
+    const told = ["status", "createdAt", "wroteWhileOff", "onAt", "lastUnknownNumber", "workInProgress"];
     expect(Object.keys(TenantSchema.shape).sort()).toEqual([...settings, ...told].sort());
   });
 
@@ -605,6 +608,11 @@ describe("What an application sends", () =>
     expect(TenantSettingsSchema.parse(inputs.tenantSettings)).toMatchObject({
       groupWorkDecidedBy: "REQUESTER",
       memoryExcludedSubjects: [],
+    });
+    // An agent works and remembers unless its application turns that off.
+    expect(TenantSettingsSchema.parse(inputs.tenantSettings)).toMatchObject({
+      workEnabled: true,
+      memoryEnabled: true,
     });
     expect(TenantSettingsSchema.parse({ ...inputs.tenantSettings, ...said })).toMatchObject(said);
     const change = { externalTenantId: "hospital-1", ...said };

@@ -60,6 +60,11 @@ export const RuntimeExtensionSchema = z.strictObject({
    */
   opensWork: z.boolean().default(false),
   /**
+   * It only does something in work, or by opening it, as Negotiation does. While the tenant's work is off, it stays out
+   * of everything but the works that opened with it.
+   */
+  needsWork: z.boolean().default(false),
+  /**
    * False keeps it out of the works that another capability opened: there, it brings no instructions, tools or
    * context. Follow-up says so, because a delegated conversation tells the person once and does not insist.
    */

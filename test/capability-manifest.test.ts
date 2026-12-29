@@ -104,6 +104,18 @@ describe("capability manifest", () =>
     expect(joins({ joinsOpenedWork: "no" })).toBeUndefined();
   });
 
+  test("stays on while the work of the tenant is off unless it says that it needs work", () =>
+  {
+    const needs = (stated: object) =>
+      CapabilityManifestSchema.safeParse({
+        ...followUp,
+        extensions: { [runtimeExtensionKey]: { ...followUp.extensions[runtimeExtensionKey], ...stated } },
+      }).data?.extensions[runtimeExtensionKey].needsWork;
+    expect(needs({})).toBe(false);
+    expect(needs({ needsWork: true })).toBe(true);
+    expect(needs({ needsWork: "yes" })).toBeUndefined();
+  });
+
   test("keeps fields of Agent Plugins and of other vendors that the Runtime does not read", () =>
   {
     const parsed = CapabilityManifestSchema.parse({

@@ -150,6 +150,16 @@ export const TenantSettingsSchema = z.strictObject({
   /** Whose word changes the objective or gives an OK there. */
   groupWorkDecidedBy: GroupWorkDecidedBySchema.default("REQUESTER"),
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema.default([]),
+  /**
+   * Whether the agent takes on work. While it is off, work in progress is finished, a request for new work is refused
+   * with 409 `work_disabled`, and a MESSAGE still goes out.
+   */
+  workEnabled: z.boolean().default(true),
+  /**
+   * Whether the agent remembers people. While it is off, it uses nothing that it knows of them and learns nothing: what
+   * it knew is used again once it is on, and what was said meanwhile is not learned later.
+   */
+  memoryEnabled: z.boolean().default(true),
   /** The Runtime tells a service so with `x-jarvix-tenant-access`, only in a private conversation with one of them. */
   tenantDataPeople: TenantDataPeopleSchema.default([]),
   /**
@@ -194,6 +204,8 @@ export const ChangeTenantSettingsSchema = z.strictObject({
   groupSpeaksBySelf: GroupSpeaksBySelfListSchema.nullable().optional(),
   groupWorkDecidedBy: GroupWorkDecidedBySchema.nullable().optional(),
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema.nullable().optional(),
+  workEnabled: z.boolean().nullable().optional(),
+  memoryEnabled: z.boolean().nullable().optional(),
   tenantDataPeople: TenantDataPeopleSchema.nullable().optional(),
   approvalEnabled: z.boolean().nullable().optional(),
   answersStrangers: z.boolean().nullable().optional(),
