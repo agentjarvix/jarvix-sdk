@@ -81,7 +81,10 @@ export type ConnectionList = z.infer<typeof ConnectionListSchema>;
 export const CreateConnectionSchema = z.strictObject({ name: NameSchema });
 export type CreateConnection = z.infer<typeof CreateConnectionSchema>;
 
-/** Only what changes. A null address makes the app fetch its notices. */
+/**
+ * Only what changes. A null address makes the app fetch its notices. The app of the setup and the agent have one name, so
+ * renaming one renames the other.
+ */
 export const ChangeConnectionSchema = z.strictObject({
   connectionId,
   name: NameSchema.optional(),
@@ -145,6 +148,11 @@ export const SentNoticeSchema = z.strictObject({
   createdAt: UtcInstantSchema,
   /** Null while the address has not confirmed it, or when the app fetches its notices. */
   deliveredAt: UtcInstantSchema.nullable(),
+  /**
+   * Whom a notice that failed is about, by the name the person has now. Null for one that was delivered or that the app
+   * fetches, for one about nobody, and for a person who has no name or was erased.
+   */
+  personName: z.string().nullable(),
 });
 export type SentNotice = z.infer<typeof SentNoticeSchema>;
 
@@ -200,6 +208,7 @@ export const ReceivedSentNoticeListSchema = z.object({
     event: OutboxEventNameSchema.or(UnknownValueSchema),
     createdAt: UtcInstantSchema,
     deliveredAt: UtcInstantSchema.nullable(),
+    personName: z.string().nullable(),
   })),
 });
 export type ReceivedSentNoticeList = z.infer<typeof ReceivedSentNoticeListSchema>;
