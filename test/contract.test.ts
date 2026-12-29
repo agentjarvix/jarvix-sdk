@@ -13,6 +13,7 @@ import {
   ChangeGroupParticipationSchema,
   ChangePersonProfileSchema,
   ChangeRequestSchema,
+  ChangeTenantOwnSettingsSchema,
   ChangeTenantSettingsSchema,
   ConfirmObjectiveSchema,
   CreateApplicationSchema,
@@ -47,6 +48,7 @@ import {
   RenameGroupSchema,
   RequestSchema,
   ReturnConversationSchema,
+  TenantOwnSettingsSchema,
   TenantSchema,
   TenantSettingsSchema,
 } from "../src/domain/entities/contract/index.ts";
@@ -533,6 +535,8 @@ describe("What an application sends", () =>
   it("offers in the general setup every setting of a tenant but its own", () =>
   {
     const own = ["externalTenantId", "name", "team", "tenantDataPeople", "answeredNumbers"];
+    expect(Object.keys(TenantOwnSettingsSchema.shape).sort()).toEqual([...own].sort());
+    expect(Object.keys(ChangeTenantOwnSettingsSchema.shape).sort()).toEqual([...own, "status"].sort());
     // The personality has its own place on the agent, and answers says what answersStrangers does.
     const elsewhere = ["personality", "answersStrangers"];
     const general = Object.keys(TenantSettingsSchema.shape)

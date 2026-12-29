@@ -14,6 +14,12 @@ import {
 } from "./tenant-settings.ts";
 import { AnswerMinutesSchema, ExternalIdSchema, NameSchema, UtcInstantSchema } from "./values.ts";
 
+/**
+ * The header by which an application acts for an agent that it created: it takes the agent's externalApplicationId, and
+ * the call then sees and changes only that agent.
+ */
+export const applicationHeader = "x-jarvix-application";
+
 const { contactHours, locale, timeZone } = requiredTenantFields;
 
 /**

@@ -191,3 +191,27 @@ export const ChangeTenantSettingsSchema = z.strictObject({
   saidTwice,
 );
 export type ChangeTenantSettings = z.infer<typeof ChangeTenantSettingsSchema>;
+
+/**
+ * What belongs to one tenant, and never comes from a general setup. It is all that is said of the tenant of an agent
+ * that was created through the API, whose other fields come from the agent.
+ */
+export const TenantOwnSettingsSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  name: NameSchema,
+  team: TeamSchema.optional(),
+  tenantDataPeople: TenantDataPeopleSchema.optional(),
+  answeredNumbers: AnsweredNumbersSchema.optional(),
+});
+export type TenantOwnSettings = z.infer<typeof TenantOwnSettingsSchema>;
+
+/** Only what changes of it, as in ChangeTenantSettings. */
+export const ChangeTenantOwnSettingsSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  name: NameSchema.optional(),
+  status: TenantStatusSchema.optional(),
+  team: TeamSchema.nullable().optional(),
+  tenantDataPeople: TenantDataPeopleSchema.nullable().optional(),
+  answeredNumbers: AnsweredNumbersSchema.nullable().optional(),
+}).refine((change) => Object.keys(change).length > 1, "A change says what changes.");
+export type ChangeTenantOwnSettings = z.infer<typeof ChangeTenantOwnSettingsSchema>;

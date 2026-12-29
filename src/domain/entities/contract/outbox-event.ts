@@ -26,6 +26,8 @@ export { webhookHeaders as outboxEventHeaders } from "../webhook/event-envelope.
 const eventFields = {
   /** The same event may arrive twice, and its id tells it apart. */
   id: z.uuidv7(),
+  /** The agent that it is about, when the application created it; absent when it is about the application itself. */
+  externalApplicationId: z.string().min(1).optional(),
   externalTenantId: z.string().min(1),
   createdAt: UtcInstantSchema,
 };
