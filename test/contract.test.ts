@@ -10,6 +10,7 @@ import {
   ApprovalStatusSchema,
   CancelRequestSchema,
   ChangeApplicationSchema,
+  ChangeConnectionSchema,
   ChangeGroupParticipationSchema,
   ChangePersonProfileSchema,
   ChangeRequestSchema,
@@ -17,6 +18,7 @@ import {
   ChangeTenantSettingsSchema,
   ConfirmObjectiveSchema,
   CreateApplicationSchema,
+  CreatedKeySchema,
   CreateGroupSchema,
   DeleteGroupSchema,
   ErasePersonSchema,
@@ -37,6 +39,7 @@ import {
   PersonProfileSchema,
   ProveAddressSchema,
   ReceivedApprovalSchema,
+  ReceivedCreatedKeySchema,
   ReceivedGroupDetailsSchema,
   ReceivedGroupPageSchema,
   type ReceivedOutboxEvent,
@@ -164,6 +167,7 @@ const memberJoined = {
     participation: "PARTICIPATE",
   },
 };
+const connectionTried = { ...tenantEvent, event: "CONNECTION_TRIED", payload: {} };
 const participantChanged = {
   ...tenantEvent,
   workId: "0199a000-0000-7000-8000-000000000050",
@@ -933,6 +937,7 @@ describe("What the Runtime sends", () =>
       withTeam,
       back,
       memberJoined,
+      connectionTried,
     ].map((
       event,
     ) => event.event);
@@ -1029,6 +1034,7 @@ describe("What the Runtime sends", () =>
     ["CONVERSATION_WITH_TEAM", withTeam],
     ["CONVERSATION_BACK", back],
     ["GROUP_MEMBER_JOINED", memberJoined],
+    ["CONNECTION_TRIED", connectionTried],
   ])(
     "tells the tenant of %s, on both sides and apart from any work",
     (_name, event) =>
@@ -1340,5 +1346,44 @@ describe("What the Runtime sends", () =>
     const event = eventNamed("WORK_CLOSED");
     const changed = { ...event.payload.work, ...change };
     expect(accepts(OutboxEventSchema, { ...event, payload: { work: changed } })).toBe(false);
+  });
+
+  it("answers a connected app and its key, and the application ignores new fields", () =>
+  {
+    const connection = {
+      connectionId: "01900000-0000-7000-8000-000000000001",
+      name: "Shop",
+      setup: false,
+      receivesUnrequested: false,
+      changesAgent: false,
+      webhookUrl: "https://acme.example/notices",
+      webhookSecret: { ending: "x9Q=", previousEndsAt: null },
+      failingNotices: { count: 2, since: "2026-12-24T17:31:05Z", status: 503 },
+      createdAt: "2026-12-20T10:00:00Z",
+      lastCallAt: "2026-12-24T17:30:00Z",
+      lastDeliveredAt: null,
+      keys: [{
+        keyId: "01900000-0000-7000-8000-000000000002",
+        name: "Server",
+        ending: "a1B2",
+        createdAt: "2026-12-20T10:00:00Z",
+        lastUsedAt: null,
+        endsAt: null,
+      }],
+    };
+    const created = { key: "jarvix_client_secret", clientId: "client", clientSecret: "secret", connection };
+    expect(CreatedKeySchema.parse(created)).toEqual(created);
+    expect(accepts(CreatedKeySchema, withNewFields(created))).toBe(false);
+    expect(ReceivedCreatedKeySchema.parse(withNewFields(created))).toEqual(created);
+  });
+
+  it.each([
+    ["without a change", {}],
+    ["with an address that is not HTTPS", { webhookUrl: "http://acme.example/notices" }],
+    ["with a secret of its own", { name: "Shop", webhookSecret: "whsec_acme" }],
+  ])("refuses to change a connected app %s", (_name, change) =>
+  {
+    const connectionId = "01900000-0000-7000-8000-000000000001";
+    expect(accepts(ChangeConnectionSchema, { connectionId, ...change })).toBe(false);
   });
 });

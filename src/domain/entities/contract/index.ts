@@ -11,6 +11,7 @@ export * from "./application.ts";
 export { CapabilitySettingsSchema, ResultSchemaSchema } from "./bounded-json.ts";
 export * from "./calls.ts";
 export * from "./capability-settings.ts";
+export * from "./connection.ts";
 export * from "./group.ts";
 export * from "./message.ts";
 export * from "./outbox-event.ts";

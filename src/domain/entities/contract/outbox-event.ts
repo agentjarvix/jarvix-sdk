@@ -141,6 +141,7 @@ export const OutboxEventNameSchema = z.enum([
   "CONVERSATION_WITH_TEAM",
   "CONVERSATION_BACK",
   "GROUP_MEMBER_JOINED",
+  "CONNECTION_TRIED",
 ]);
 
 /** The notices that the Runtime only sends to an application that asked for them. */
@@ -298,6 +299,8 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
       participation: EnteredGroupParticipationSchema,
     }),
   }),
+  /** Someone tried the connection. It asks for nothing, and answering it as any other is enough. */
+  z.strictObject({ ...tenantEventFields, event: z.literal("CONNECTION_TRIED"), payload: z.strictObject({}) }),
 ]);
 export type OutboxEvent = z.infer<typeof OutboxEventSchema>;
 
@@ -446,6 +449,7 @@ export const ReceivedOutboxEventSchema = z.union([
         participation: EnteredGroupParticipationSchema.or(UnknownValueSchema),
       }),
     }),
+    z.object({ ...tenantEventFields, event: z.literal("CONNECTION_TRIED"), payload: z.object({}) }),
   ]),
   UnknownEventSchema,
 ]);
