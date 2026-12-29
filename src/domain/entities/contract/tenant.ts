@@ -15,6 +15,7 @@ import {
   GroupWorkDecidedBySchema,
   MaximumActiveContactsSchema,
   MemoryExcludedSubjectsSchema,
+  NotFoundPlaceSchema,
   PersonalitySchema,
   requiredTenantFields,
   RetentionDaysSchema,
@@ -56,6 +57,8 @@ export const TenantSchema = z.strictObject({
   answers: AnswersSchema.optional(),
   /** Null when it never steps aside. */
   teamHours: TeamHoursSchema.nullable().optional(),
+  /** Null when the agent only says that it did not find the answer. */
+  notFoundPlace: NotFoundPlaceSchema.nullable().optional(),
   open: z.boolean().optional(),
   answeredNumbers: AnsweredNumbersSchema.optional(),
   /** Whether somebody who would have had an answer wrote since the agent was last turned off. */
@@ -106,6 +109,11 @@ export const ReceivedTenantSchema = z.object({
   answersStrangers: z.boolean().optional(),
   answers: AnswersSchema.or(UnknownValueSchema).optional(),
   teamHours: z.array(ReceivedContactHoursSchema).nullable().optional(),
+  notFoundPlace: z.object({
+    kind: z.enum(["LINK", "PHONE", "TEAM"]).or(UnknownValueSchema),
+    number: z.string().optional(),
+    url: z.string().optional(),
+  }).nullable().optional(),
   open: z.boolean().optional(),
   answeredNumbers: z.array(ReceivedAddressSchema).optional(),
   wroteWhileOff: z.boolean().optional(),

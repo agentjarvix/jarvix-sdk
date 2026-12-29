@@ -54,6 +54,8 @@ export {
   GroupWorkDecidedBySchema,
   MaximumActiveContactsSchema,
   MemoryExcludedSubjectsSchema,
+  type NotFoundPlace,
+  NotFoundPlaceSchema,
   type Personality,
   PersonalitySchema,
   TenantDataPeopleSchema,

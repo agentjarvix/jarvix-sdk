@@ -7,6 +7,7 @@ import {
   GroupWorkDecidedBySchema,
   MaximumActiveContactsSchema,
   MemoryExcludedSubjectsSchema,
+  NotFoundPlaceSchema,
   PersonalitySchema,
   requiredTenantFields,
   RetentionDaysSchema,
@@ -41,6 +42,7 @@ export const ApplicationSettingsSchema = z.strictObject({
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema,
   answers: AnswersSchema,
   teamHours: TeamHoursSchema,
+  notFoundPlace: NotFoundPlaceSchema,
   open: z.boolean(),
   capabilities: TenantCapabilitiesSchema,
   /** The services that it uses, by name, among those that its creator may give to its agents. */
@@ -85,6 +87,7 @@ export const ChangeApplicationSchema = z.strictObject({
     memoryExcludedSubjects: general.memoryExcludedSubjects.nullable(),
     answers: general.answers.nullable(),
     teamHours: general.teamHours.nullable(),
+    notFoundPlace: general.notFoundPlace.nullable(),
     open: general.open.nullable(),
     capabilities: general.capabilities,
     services: general.services.nullable(),

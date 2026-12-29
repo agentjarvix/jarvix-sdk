@@ -457,6 +457,7 @@ describe("What an application sends", () =>
     ["answersStrangers", true],
     ["answers", true],
     ["teamHours", true],
+    ["notFoundPlace", true],
     ["open", true],
     ["answeredNumbers", true],
     ["capabilities", false],
@@ -496,6 +497,24 @@ describe("What an application sends", () =>
     }
   });
 
+  it.each([
+    [{ kind: "TEAM" }, true],
+    [{ kind: "PHONE", number: "+55 11 00000-0001" }, true],
+    [{ kind: "PHONE", number: "+1 (555) 010-0001" }, true],
+    [{ kind: "PHONE", number: "11 90000-0001" }, false],
+    [{ kind: "PHONE", number: "+55 call us" }, false],
+    [{ kind: "LINK", url: "https://acme.example/contact" }, true],
+    [{ kind: "LINK", url: "mailto:help@acme.example" }, false],
+    [{ kind: "LINK", url: "acme.example" }, false],
+    [{ kind: "TEAM", number: "+55 11 00000-0001" }, false],
+    [{ kind: "PHONE" }, false],
+  ])("sends a person whose question has no answer to %j: %s", (notFoundPlace, accepted) =>
+  {
+    expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, notFoundPlace })).toBe(accepted);
+    const agent = { externalApplicationId: "bakery-agent", settings: { notFoundPlace } };
+    expect(accepts(ChangeApplicationSchema, agent)).toBe(accepted);
+  });
+
   it("changes an agent's general setup, and never what belongs to one tenant", () =>
   {
     const agent = { externalApplicationId: "bakery-agent" };
@@ -509,6 +528,8 @@ describe("What an application sends", () =>
       const settings of [
         { open: true },
         { teamHours: null },
+        { notFoundPlace: { kind: "TEAM" } },
+        { notFoundPlace: null },
         { answers: "REGISTERED", services: ["providers"] },
         { capabilities: { negotiation: { enabled: false } } },
       ]

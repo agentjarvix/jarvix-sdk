@@ -85,6 +85,21 @@ export type Answers = z.infer<typeof AnswersSchema>;
  */
 export const TeamHoursSchema = z.array(ContactHoursSchema).min(1).max(50);
 
+/**
+ * Where the agent sends a person whose question the documents do not answer: to the tenant's team, which needs the
+ * capability human-handover on, to a telephone or to a page.
+ */
+export const NotFoundPlaceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("TEAM") }),
+  z.strictObject({
+    kind: z.literal("PHONE"),
+    /** With the country code. The person reads it as it is written here. */
+    number: z.string().max(40).regex(/^\+[1-9](?:[ ()-]*\d){6,14}$/u),
+  }),
+  z.strictObject({ kind: z.literal("LINK"), url: z.url({ protocol: /^https?$/u }).max(2_000) }),
+]);
+export type NotFoundPlace = z.infer<typeof NotFoundPlaceSchema>;
+
 /** Numbers that the agent answers, besides the people that the application named. */
 export const AnsweredNumbersSchema = z.array(AddressSchema)
   .refine(
@@ -147,6 +162,8 @@ export const TenantSettingsSchema = z.strictObject({
   answers: AnswersSchema.optional(),
   /** Without them, it never steps aside. */
   teamHours: TeamHoursSchema.optional(),
+  /** Without it, the agent only says that it did not find the answer. */
+  notFoundPlace: NotFoundPlaceSchema.optional(),
   /** Until it is open, it answers only its team and whoever is part of open work, and takes part in no group. */
   open: z.boolean().optional(),
   answeredNumbers: AnsweredNumbersSchema.optional(),
@@ -182,6 +199,7 @@ export const ChangeTenantSettingsSchema = z.strictObject({
   answersStrangers: z.boolean().nullable().optional(),
   answers: AnswersSchema.nullable().optional(),
   teamHours: TeamHoursSchema.nullable().optional(),
+  notFoundPlace: NotFoundPlaceSchema.nullable().optional(),
   open: z.boolean().nullable().optional(),
   answeredNumbers: AnsweredNumbersSchema.nullable().optional(),
   /** Turning one off is explicit, with enabled false. */
