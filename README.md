@@ -108,6 +108,9 @@ same notice may arrive twice, with the same `id`.
 What you send is strict: an unknown field is refused. To read what the Runtime sends, use the schemas whose names start
 with `Received`: they accept what a newer Runtime added.
 
+A call to the Runtime takes at most 1 MiB. A larger one gets 413 `request_too_large`, even when each of its texts is
+within its own limit. A file is sent on its own and does not count.
+
 ## A conversation on your page
 
 Your server asks the Runtime for an access of one person, with `POST /v1/tenants/{externalTenantId}/web/accesses`, and
