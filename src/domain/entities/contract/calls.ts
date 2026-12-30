@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { GroupIdSchema, GroupParticipationSchema } from "./group.ts";
-import { AddressesSchema, AddressSchema, hasDistinctPeople, PersonReferenceSchema } from "./person.ts";
+import { AddressSchema, hasDistinctPeople, PersonReferenceSchema } from "./person.ts";
 import {
   CursorSchema,
   ExternalIdSchema,
@@ -79,16 +79,30 @@ export const RegisteredSchema = z.boolean();
  * Says who someone is, which only the application can do: that these addresses are the same person, or which of its
  * own ids belongs to someone the Runtime already knows. An address of someone else moves to this person, and nothing
  * else of the two becomes one. Refused while that someone else has open work.
+ *
+ * With no address, the application's own id is enough, such as for someone who only talks on its pages. The same id
+ * with an address, later, gives the address to the same person.
  */
 export const IdentifyPersonSchema = z.union([
   z.strictObject({
     externalTenantId: ExternalIdSchema,
     person: PersonReferenceSchema,
-    addresses: AddressesSchema,
+    addresses: z.array(AddressSchema).max(10).optional(),
     /** Sent once to each of these addresses, as it is, after they are the person's. */
     confirmationText: TextSchema.optional(),
     registered: RegisteredSchema.optional(),
-  }),
+  })
+    .refine(({ person, addresses = [] }) => addresses.length > 0 || "externalPersonId" in person, {
+      error: "Without an address, the person needs the application's own id.",
+      path: ["addresses"],
+    })
+    .refine(
+      ({ addresses = [], confirmationText }) => addresses.length > 0 || confirmationText === undefined,
+      {
+        error: "There is no address to send it to.",
+        path: ["confirmationText"],
+      },
+    ),
   z.strictObject({
     externalTenantId: ExternalIdSchema,
     personId: z.uuidv7(),

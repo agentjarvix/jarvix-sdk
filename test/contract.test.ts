@@ -344,6 +344,20 @@ describe("What an application sends", () =>
     expect(accepts(IdentifyPersonSchema, { ...identified, confirmationText: " " })).toBe(false);
   });
 
+  it("identifies someone by the application's own id alone, and by nothing else without an address", () =>
+  {
+    const call = { externalTenantId: "home", person: { externalPersonId: "dora" } };
+    expect(IdentifyPersonSchema.parse(call)).toEqual(call);
+    expect(accepts(IdentifyPersonSchema, { ...call, addresses: [], registered: true })).toBe(true);
+    for (const addresses of [undefined, []])
+    {
+      const person = { personId: "0199a000-0000-7000-8000-000000000001" };
+      expect(accepts(IdentifyPersonSchema, { ...call, person, addresses })).toBe(false);
+      expect(accepts(IdentifyPersonSchema, { ...call, person: {}, addresses })).toBe(false);
+      expect(accepts(IdentifyPersonSchema, { ...call, addresses, confirmationText: "Oi" })).toBe(false);
+    }
+  });
+
   it("answers a group that an older application still reads after it grows", () =>
   {
     const member = {
