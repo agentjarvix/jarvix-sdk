@@ -245,6 +245,31 @@ describe("a conversation on a page", () =>
     ]);
   });
 
+  it("ignores the parts and fields added later to a message, and goes on after a kind that it does not know", async () =>
+  {
+    const arrived = (number: number, message: unknown) =>
+      `id: ${String(number)}\nevent: message\ndata: ${JSON.stringify(message)}\n\n`;
+    const text = { contentKind: "TEXT", text: "Hello" };
+    const buttons = { contentKind: "BUTTONS", text: "Friday?", choices };
+    const parts = [{ type: "ADDED_LATER", values: { name: "Clinic" } }];
+    const { conversation, requests } = await open([stream([
+      arrived(1, { ...base, content: { ...text, parts }, context: { page: "agent" } }),
+      arrived(2, {
+        ...base,
+        content: { ...buttons, parts, choices: choices.map((choice) => ({ ...choice, icon: "check" })) },
+      }),
+      arrived(3, { ...base, content: { contentKind: "ADDED_LATER", parts } }),
+      arrived(4, { ...base, content: text }),
+    ], true)]);
+    expect(await read(conversation, 4)).toEqual([
+      { type: "message", number: 1, message: { ...base, content: text } },
+      { type: "message", number: 2, message: { ...base, content: buttons } },
+      { type: "message", number: 3, message: { ...base, content: { contentKind: "UNKNOWN" } } },
+      { type: "message", number: 4, message: { ...base, content: text } },
+    ]);
+    expect(requests).toHaveLength(1);
+  });
+
   it("reads an event cut anywhere, with either end of line", async () =>
   {
     const text = JSON.stringify({ text: "Lendo a página…" });
