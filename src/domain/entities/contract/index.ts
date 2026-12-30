@@ -39,6 +39,7 @@ export {
   ReceivedPersonReferenceSchema,
   ReceivedPersonSchema,
 } from "./person.ts";
+export * from "./proposed-action.ts";
 export * from "./request.ts";
 export * from "./tenant-number.ts";
 export {

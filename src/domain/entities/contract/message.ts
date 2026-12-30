@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { GroupIdSchema } from "./group.ts";
 import { KnownPersonSchema, ReceivedKnownPersonSchema } from "./person.ts";
+import { ProposedActionSchema, ReceivedProposedActionSchema } from "./proposed-action.ts";
 import { UnknownValueSchema, UtcInstantSchema } from "./values.ts";
 
 const storedFileFields = {
@@ -98,7 +99,12 @@ const reactionFields = {
  * one asterisk, and lists whose lines begin with `- ` or `1. `. What a person wrote is as they wrote it.
  */
 export const MessageContentSchema = z.discriminatedUnion("contentKind", [
-  z.strictObject({ contentKind: z.literal("TEXT"), text: z.string().min(1) }),
+  z.strictObject({
+    contentKind: z.literal("TEXT"),
+    text: z.string().min(1),
+    /** What the agent proposes with this text, for the person to accept on a page of the application. */
+    action: ProposedActionSchema.optional(),
+  }),
   z.strictObject({
     contentKind: z.literal("IMAGE"),
     file: StoredFileSchema,
@@ -135,7 +141,12 @@ const UnknownContentSchema = z.object({
 
 export const ReceivedMessageContentSchema = z.union([
   z.discriminatedUnion("contentKind", [
-    z.object({ contentKind: z.literal("TEXT"), text: z.string().min(1) }),
+    z.object({
+      contentKind: z.literal("TEXT"),
+      text: z.string().min(1),
+      /** Left out when this version of the SDK cannot read all of it: nobody accepts what they cannot see whole. */
+      action: ReceivedProposedActionSchema.optional().catch(undefined),
+    }),
     z.object({
       contentKind: z.literal("IMAGE"),
       file: ReceivedStoredFileSchema,

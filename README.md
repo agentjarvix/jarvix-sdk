@@ -137,6 +137,11 @@ listed.
 A text is plain, never HTML, so show it as text and keep its line breaks. The agent marks its own as a chat does, and
 your page shows the marks: `*emphasis*`, with one asterisk, and lists whose lines begin with `- ` or `1. `.
 
+A text may come with an `action`, which one of your own MCP tools proposed: a route of yours, its body and what changes,
+ready to be shown. The tool returns it as `action` in its structured content, as `ProposedActionSchema` says. Nothing
+was done yet. Show the changes with a button, and call the route with the person's own session when they press it. Call
+only the routes that your page lists itself, and let the route check the person again.
+
 ## A capability
 
 The entry module of the package exports a factory. The Runtime calls it once, with everything that the capability may

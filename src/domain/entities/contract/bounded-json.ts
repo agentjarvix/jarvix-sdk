@@ -23,7 +23,7 @@ function fitsDepth(root: unknown): boolean
   return true;
 }
 
-function fitsBytes(value: unknown): boolean
+export function fitsBytes(value: unknown): boolean
 {
   return new TextEncoder().encode(JSON.stringify(value)).length <= maximumBytes;
 }
@@ -71,6 +71,12 @@ function hasNoPattern(schema: unknown): boolean
 export const CapabilitySettingsSchema = z.record(z.string(), z.unknown())
   .refine(fitsDepth, { error: "The settings are nested too deeply.", abort: true })
   .refine(fitsBytes, { error: "The settings are too large.", abort: true })
+  .pipe(z.record(z.string(), z.json()));
+
+/** What the page of an application sends to one of its own routes. */
+export const RouteBodySchema = z.record(z.string(), z.unknown())
+  .refine(fitsDepth, { error: "The body is nested too deeply.", abort: true })
+  .refine(fitsBytes, { error: "The body is too large.", abort: true })
   .pipe(z.record(z.string(), z.json()));
 
 /** The shape of the data an application wants back: a JSON Schema 2020-12 of an object, used only to validate. */

@@ -7,6 +7,8 @@ import {
   ChannelSchema,
   type Message,
   MessageSchema,
+  type ProposedAction,
+  ProposedActionSchema,
   ReceivedMessageSchema,
   SendWebMessageSchema,
   WebActivitySchema,
@@ -51,6 +53,12 @@ const contents = [
   { contentKind: "REACTION", messageId, emoji: "" },
 ];
 
+const proposed: ProposedAction = {
+  route: { method: "PATCH", path: "/api/agents/1" },
+  body: { hours: { start: "09:00", end: "18:00" }, version: 4 },
+  changes: [{ label: "Hours", before: "8h to 17h", after: "9h to 18h" }],
+};
+
 describe("the messages of a conversation", () =>
 {
   it.each(contents)("carries a $contentKind as it is", (content) =>
@@ -86,6 +94,49 @@ describe("the messages of a conversation", () =>
     ) expect(MessageSchema.safeParse({ ...base, content }).success).toBe(false);
   });
 
+  it("carries with a text what an application's tool proposed, and only the text when it cannot be read whole", () =>
+  {
+    const message = { ...base, content: { contentKind: "TEXT", text: "Shall I?", action: proposed } };
+    expect(MessageSchema.parse(message)).toEqual(message);
+    const readWith = (action: unknown) =>
+      ReceivedMessageSchema.parse({ ...message, content: { ...message.content, action } }).content;
+    expect(readWith({ ...proposed, addedLater: true })).toEqual(message.content);
+    for (
+      const unreadable of [
+        { ...proposed, route: { method: "ADDED_LATER", path: "/agents/1" } },
+        { ...proposed, route: { method: "POST", path: "https://other.example.com" } },
+        { ...proposed, changes: [{ label: "Hours" }] },
+      ]
+    ) expect(readWith(unreadable)).toEqual({ contentKind: "TEXT", text: "Shall I?" });
+  });
+
+  it("proposes only a route of the application itself, and shows what changes", () =>
+  {
+    const accepts = (changes: object) => ProposedActionSchema.safeParse({ ...proposed, ...changes }).success;
+    const goesTo = (path: string) => accepts({ route: { method: "POST", path } });
+    expect(goesTo("/api/agents/1/off?reason=holiday")).toBe(true);
+    for (
+      const elsewhere of [
+        "",
+        "agents/1",
+        "//other.example.com",
+        "/\\other.example.com",
+        "/\t/other.example.com",
+        "https://other.example.com/agents/1",
+        "/agents/../accounts/1",
+        "/agents/%2e%2E/accounts/1",
+        "/agents//1",
+        "/agents/1#top",
+      ]
+    ) expect(goesTo(elsewhere)).toBe(false);
+    expect(accepts({ route: { method: "GET", path: "/agents/1" } })).toBe(false);
+    expect(accepts({ body: undefined })).toBe(true);
+    expect(accepts({ body: { text: "a".repeat(17_000) } })).toBe(false);
+    expect(accepts({ changes: [] })).toBe(false);
+    expect(accepts({ changes: [{ label: "Hours", before: "", after: "a".repeat(17_000) }] })).toBe(false);
+    expect(accepts({ contextId: "1" })).toBe(false);
+  });
+
   it("reads a kind and a channel added later as unknown", () =>
   {
     const read = ReceivedMessageSchema.parse({
@@ -119,6 +170,8 @@ describe("the messages of a conversation", () =>
       expect(PublishedOutboxEventSchema.parse(eventWith(content, whatsApp)))
         .toEqual(eventWith({ contentKind: "UNKNOWN" }, whatsApp));
     }
+    expect(PublishedOutboxEventSchema.parse(eventWith({ ...text, action: proposed }, whatsApp)))
+      .toEqual(eventWith(text, whatsApp));
     expect(PublishedOutboxEventSchema.parse(eventWith(text, base.person?.address)))
       .toEqual(eventWith(text, { ...base.person?.address, channel: "UNKNOWN" }));
   });
