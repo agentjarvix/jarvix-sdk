@@ -69,4 +69,5 @@ export {
   TenantStatusSchema,
 } from "./tenant-settings.ts";
 export * from "./tenant.ts";
+export * from "./web-channel.ts";
 export * from "./work.ts";

@@ -58,6 +58,7 @@ describe("the SDK without its optional packages", () =>
   it.each([
     ["@agentjarvix/sdk/access", "readServiceCaller"],
     ["@agentjarvix/sdk/capability", "defineCapability"],
+    ["@agentjarvix/sdk/web-channel", "openWebConversation"],
   ])("runs %s", async (name, exported) =>
   {
     expect(await imported(name)).toContain(exported);

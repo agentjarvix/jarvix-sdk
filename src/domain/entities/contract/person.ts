@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ExternalIdSchema, NameSchema, TimeZoneSchema, UnknownValueSchema } from "./values.ts";
 
-export const ChannelSchema = z.enum(["WHATSAPP"]);
+export const ChannelSchema = z.enum(["WHATSAPP", "WEB"]);
 
 const AddressTextSchema = z.string().max(320).regex(/\S/u);
 

@@ -66,6 +66,10 @@
       "types": "./dist/infrastructure/region-boundary/region-boundary.d.ts",
       "default": "./dist/infrastructure/region-boundary/region-boundary.js"
     },
+    "./web-channel": {
+      "types": "./dist/infrastructure/web-channel/index.d.ts",
+      "default": "./dist/infrastructure/web-channel/index.js"
+    },
     "./webhook": {
       "types": "./dist/infrastructure/webhook/index.d.ts",
       "default": "./dist/infrastructure/webhook/index.js"
@@ -108,6 +112,7 @@
     "hyparquet": "1.35.3",
     "hyparquet-writer": "0.18.12",
     "pg": "8.23.1",
+    "published-sdk": "npm:@agentjarvix/sdk@0.2.2",
     "testcontainers": "12.2.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",

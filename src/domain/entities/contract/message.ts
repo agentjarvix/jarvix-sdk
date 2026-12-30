@@ -17,7 +17,81 @@ export type StoredFile = z.infer<typeof StoredFileSchema>;
 export const ReceivedStoredFileSchema = z.object(storedFileFields);
 export type ReceivedStoredFile = z.infer<typeof ReceivedStoredFileSchema>;
 
-export const ContentKindSchema = z.enum(["TEXT", "IMAGE", "AUDIO", "FILE"]);
+export const ContentKindSchema = z.enum([
+  "TEXT",
+  "IMAGE",
+  "AUDIO",
+  "FILE",
+  "BUTTONS",
+  "LIST",
+  "CARD",
+  "POLL",
+  "SELECTION",
+  "REACTION",
+]);
+
+const choiceFields = { id: z.string().min(1), label: z.string().min(1) };
+/** An option of a message. Its id is what comes back when the person picks it. */
+export const MessageChoiceSchema = z.strictObject(choiceFields);
+export type MessageChoice = z.infer<typeof MessageChoiceSchema>;
+const ReceivedMessageChoiceSchema = z.object(choiceFields);
+
+const listRowFields = { ...choiceFields, description: z.string().optional() };
+const ListSectionSchema = z.strictObject({
+  title: z.string().min(1),
+  rows: z.array(z.strictObject(listRowFields)).min(1),
+});
+const ReceivedListSectionSchema = z.object({
+  title: z.string().min(1),
+  rows: z.array(z.object(listRowFields)).min(1),
+});
+
+function hasDistinctIds(choices: readonly MessageChoice[]): boolean
+{
+  return new Set(choices.map(({ id }) => id)).size === choices.length;
+}
+const repeatedChoice = "The id of an option is unique in its message.";
+
+const buttonsFields = {
+  contentKind: z.literal("BUTTONS"),
+  text: z.string().min(1),
+  footer: z.string().optional(),
+};
+const listFields = {
+  contentKind: z.literal("LIST"),
+  title: z.string().min(1),
+  description: z.string().min(1),
+  /** What the button that opens the list says. */
+  openingLabel: z.string().min(1),
+  footer: z.string().optional(),
+};
+const cardFields = {
+  contentKind: z.literal("CARD"),
+  text: z.string().min(1),
+  footer: z.string().optional(),
+};
+const pollFields = {
+  contentKind: z.literal("POLL"),
+  question: z.string().min(1),
+  options: z.array(z.string().min(1)).min(1),
+  /** How many options a person may pick. */
+  selectionCount: z.int().positive(),
+};
+/** What the person picked among the buttons, the list or the card of a message. */
+const selectionFields = {
+  contentKind: z.literal("SELECTION"),
+  /** The message that offered the option. */
+  messageId: z.uuidv7(),
+  optionId: z.string().min(1),
+  label: z.string().min(1).optional(),
+};
+const reactionFields = {
+  contentKind: z.literal("REACTION"),
+  /** The message that it is about. */
+  messageId: z.uuidv7(),
+  /** Empty when the reaction was taken back. */
+  emoji: z.string(),
+};
 
 export const MessageContentSchema = z.discriminatedUnion("contentKind", [
   z.strictObject({ contentKind: z.literal("TEXT"), text: z.string().min(1) }),
@@ -32,6 +106,19 @@ export const MessageContentSchema = z.discriminatedUnion("contentKind", [
     file: StoredFileSchema,
     caption: z.string().optional(),
   }),
+  z.strictObject({ ...buttonsFields, choices: z.array(MessageChoiceSchema).min(1) })
+    .refine(({ choices }) => hasDistinctIds(choices), repeatedChoice),
+  z.strictObject({ ...listFields, sections: z.array(ListSectionSchema).min(1) })
+    .refine(({ sections }) => hasDistinctIds(sections.flatMap(({ rows }) => rows)), repeatedChoice),
+  z.strictObject({ ...cardFields, image: StoredFileSchema, choices: z.array(MessageChoiceSchema).min(1) })
+    .refine(({ choices }) => hasDistinctIds(choices), repeatedChoice),
+  z.strictObject(pollFields)
+    .refine(
+      ({ options, selectionCount }) => selectionCount <= options.length,
+      "There are fewer options to pick.",
+    ),
+  z.strictObject(selectionFields),
+  z.strictObject(reactionFields),
 ]);
 export type MessageContent = z.infer<typeof MessageContentSchema>;
 
@@ -56,6 +143,16 @@ export const ReceivedMessageContentSchema = z.union([
       file: ReceivedStoredFileSchema,
       caption: z.string().optional(),
     }),
+    z.object({ ...buttonsFields, choices: z.array(ReceivedMessageChoiceSchema).min(1) }),
+    z.object({ ...listFields, sections: z.array(ReceivedListSectionSchema).min(1) }),
+    z.object({
+      ...cardFields,
+      image: ReceivedStoredFileSchema,
+      choices: z.array(ReceivedMessageChoiceSchema).min(1),
+    }),
+    z.object(pollFields),
+    z.object(selectionFields),
+    z.object(reactionFields),
   ]),
   UnknownContentSchema,
 ]);

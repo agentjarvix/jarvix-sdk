@@ -61,6 +61,7 @@ It needs Node 26.15.1 or later, and has only ES modules. There is no import of t
 | Import | What it has | Install it too |
 |---|---|---|
 | `@agentjarvix/sdk/contract` | What an application and the Runtime send each other, as Zod schemas and types | |
+| `@agentjarvix/sdk/web-channel` | The conversation of a person with the agent, on a page of your application. It runs in a browser | |
 | `@agentjarvix/sdk/webhook` | Signed notices: signing, checking, sending, and when to try again | |
 | `@agentjarvix/sdk/capability` | What a capability exports, its manifest, and what the Runtime hands it | `@mastra/core`, `@ai-sdk/provider` |
 | `@agentjarvix/sdk/access` | The check of an OAuth access token, and for whom a call to a service is made | |
@@ -106,6 +107,32 @@ same notice may arrive twice, with the same `id`.
 
 What you send is strict: an unknown field is refused. To read what the Runtime sends, use the schemas whose names start
 with `Received`: they accept what a newer Runtime added.
+
+## A conversation on your page
+
+Your server asks the Runtime for an access of one person, with `POST /v1/tenants/{externalTenantId}/web/accesses`, and
+gives its `token` to the page. Your own key never reaches the browser. An access lasts 10 minutes, and the client asks
+for another by itself:
+
+```ts
+import { openWebConversation } from "@agentjarvix/sdk/web-channel";
+
+const conversation = openWebConversation({
+  runtimeUrl: "https://runtime.example.com",
+  access: async () => (await fetch("/conversation-access", { method: "POST" })).text(),
+});
+
+await conversation.send({ text: "Do you have a table for Friday?" });
+for await (const event of conversation.events())
+{
+  if (event.type === "message") console.log(event.number, event.message.direction, event.message.content);
+  else console.log(event.text ?? "");
+}
+```
+
+`events` brings the conversation from its start, or from after the last message that you have. When the connection
+drops, it goes on from there, with nothing lost or repeated. The Runtime only answers the sites that your application
+listed.
 
 ## A capability
 
