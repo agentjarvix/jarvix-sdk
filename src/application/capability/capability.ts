@@ -279,12 +279,13 @@ export interface WorkForRecipient
 /**
  * NAME_UNKNOWN: whoever asks has to say their own name first, because the Runtime writes in their name. UNREGISTERED:
  * the number is not on the channel. INDETERMINATE: the recipient is not one reachable person. WORK_LIMIT: the person
- * has as much open work as one may have.
+ * has as much open work as one may have. NOT_ALLOWED: the tenant's settings do not let whoever asks have someone
+ * written to, or not this recipient.
  */
 export interface RecipientRefused
 {
   readonly status: "REFUSED";
-  readonly reason: "NAME_UNKNOWN" | "UNREGISTERED" | "INDETERMINATE" | "WORK_LIMIT";
+  readonly reason: "NAME_UNKNOWN" | "UNREGISTERED" | "INDETERMINATE" | "WORK_LIMIT" | "NOT_ALLOWED";
   readonly recipientName: string | null;
   /** What the model reads, to know what to ask the person. */
   readonly detail: string;
