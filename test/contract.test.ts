@@ -358,6 +358,23 @@ describe("What an application sends", () =>
     }
   });
 
+  it("registers someone made up to try an agent only by an id of its own, and with nothing else", () =>
+  {
+    const trial = { externalTenantId: "clinic-1", externalPersonId: "trial-ana", trial: true };
+    expect(IdentifyPersonSchema.parse(trial)).toEqual(trial);
+    for (
+      const wrong of [
+        { trial: false },
+        { externalPersonId: undefined },
+        { addresses: [{ channel: "WHATSAPP", address: "+5545000000001" }] },
+        { personId: "0199a000-0000-7000-8000-000000000072" },
+        { registered: true },
+      ]
+    ) expect(accepts(IdentifyPersonSchema, { ...trial, ...wrong })).toBe(false);
+    const known = { externalTenantId: "clinic-1", person: { externalPersonId: "ana" } };
+    expect(accepts(IdentifyPersonSchema, { ...known, trial: true })).toBe(false);
+  });
+
   it("answers a group that an older application still reads after it grows", () =>
   {
     const member = {

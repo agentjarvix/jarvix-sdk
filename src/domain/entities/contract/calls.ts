@@ -82,6 +82,11 @@ export const RegisteredSchema = z.boolean();
  *
  * With no address, the application's own id is enough, such as for someone who only talks on its pages. The same id
  * with an address, later, gives the address to the same person.
+ *
+ * With `trial`, the person is made up, to try an agent: only the application that created the agent registers one, and
+ * repeating the call gives the same person. They are a customer on its pages, heard even before the agent is open,
+ * never have an address, are never of the team, and are erased 24 hours after they last wrote. Refused for the id of
+ * someone real, as any other call here is for theirs.
  */
 export const IdentifyPersonSchema = z.union([
   z.strictObject({
@@ -107,6 +112,11 @@ export const IdentifyPersonSchema = z.union([
     externalTenantId: ExternalIdSchema,
     personId: z.uuidv7(),
     externalPersonId: ExternalIdSchema,
+  }),
+  z.strictObject({
+    externalTenantId: ExternalIdSchema,
+    externalPersonId: ExternalIdSchema,
+    trial: z.literal(true),
   }),
 ]);
 export type IdentifyPerson = z.infer<typeof IdentifyPersonSchema>;
