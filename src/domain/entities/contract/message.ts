@@ -93,6 +93,10 @@ const reactionFields = {
   emoji: z.string(),
 };
 
+/**
+ * Every text is plain, never HTML, and keeps its line breaks. The agent marks its own as a chat does: `*emphasis*`, with
+ * one asterisk, and lists whose lines begin with `- ` or `1. `. What a person wrote is as they wrote it.
+ */
 export const MessageContentSchema = z.discriminatedUnion("contentKind", [
   z.strictObject({ contentKind: z.literal("TEXT"), text: z.string().min(1) }),
   z.strictObject({

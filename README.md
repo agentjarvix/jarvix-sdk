@@ -134,6 +134,9 @@ for await (const event of conversation.events())
 drops, it goes on from there, with nothing lost or repeated. The Runtime only answers the sites that your application
 listed.
 
+A text is plain, never HTML, so show it as text and keep its line breaks. The agent marks its own as a chat does, and
+your page shows the marks: `*emphasis*`, with one asterisk, and lists whose lines begin with `- ` or `1. `.
+
 ## A capability
 
 The entry module of the package exports a factory. The Runtime calls it once, with everything that the capability may
