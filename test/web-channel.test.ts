@@ -12,6 +12,7 @@ import {
   ReceivedMessageSchema,
   SendWebMessageSchema,
   WebActivitySchema,
+  WebConversationStateSchema,
   WebOriginsSchema,
 } from "../src/domain/entities/contract/index.ts";
 import {
@@ -198,6 +199,19 @@ describe("the messages of a conversation", () =>
     }
     expect(WebActivitySchema.safeParse({ text: "" }).success).toBe(false);
   });
+
+  it("says who has the conversation, and since when only while the team has it", () =>
+  {
+    const since = "2026-12-30T12:00:00.000Z";
+    for (const state of [{ withTeam: true, since }, { withTeam: false, since: null }])
+    {
+      expect(WebConversationStateSchema.parse(state)).toEqual(state);
+    }
+    for (const wrong of [{ withTeam: true, since: null }, { withTeam: false, since }, { withTeam: true }])
+    {
+      expect(WebConversationStateSchema.safeParse(wrong).success).toBe(false);
+    }
+  });
 });
 
 type Answer = (request: IncomingMessage, response: ServerResponse) => void | Promise<void>;
@@ -264,7 +278,7 @@ describe("a conversation on a page", () =>
     return events;
   }
   const numbers = (events: readonly ReceivedWebEvent[]) =>
-    events.map((event) => event.type === "message" ? event.number : event.text);
+    events.map((event) => event.type === "message" ? event.number : event.type);
 
   it("goes on from the last message when the connection drops, with nothing repeated", async () =>
   {
@@ -289,11 +303,13 @@ describe("a conversation on a page", () =>
       "event: notes\nid: 9\ndata: {\"any\":1}\n\n",
       "event: added-later\ndata: not even json\n\n",
       "event: activity\ndata: {\"text\":\"Reading your site\",\"more\":1}\n\n",
+      "event: conversation\ndata: {\"withTeam\":true,\"since\":\"2026-12-30T12:00:00.000Z\",\"more\":1}\n\n",
       told(1),
     ], true)]);
-    const events = await read(conversation, 2);
+    const events = await read(conversation, 3);
     expect(events).toEqual([
       { type: "activity", text: "Reading your site" },
+      { type: "conversation", withTeam: true, since: "2026-12-30T12:00:00.000Z" },
       { type: "message", number: 1, message: base },
     ]);
   });
@@ -355,6 +371,7 @@ describe("a conversation on a page", () =>
     ["another message", "id: 7\nevent: message\ndata: {}\n\n", "message 7"],
     ["no number", told(1).replace("id: 1", "id: x"), "message x"],
     ["another activity", "event: activity\ndata: {}\n\n", "activity"],
+    ["another conversation", "event: conversation\ndata: {}\n\n", "conversation"],
   ])("ends at an event with %s, and does not ask for it again", async (_what, unreadable, named) =>
   {
     const { conversation, requests } = await open([stream([told(1), unreadable, told(8)], true)]);

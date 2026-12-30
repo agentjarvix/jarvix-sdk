@@ -1,5 +1,6 @@
 export {
   type ReceivedWebActivityEvent,
+  type ReceivedWebConversationEvent,
   type ReceivedWebEvent,
   type ReceivedWebMessageEvent,
 } from "../../domain/entities/contract/web-channel.ts";

@@ -76,8 +76,26 @@ export const WebActivitySchema = z.strictObject(webActivityFields);
 export type WebActivity = z.infer<typeof WebActivitySchema>;
 export const ReceivedWebActivitySchema = z.object(webActivityFields);
 
+const webConversationStateFields = {
+  /** Whether the tenant's team has the conversation, and the agent does not answer in it. */
+  withTeam: z.boolean(),
+  /** Since when they have it, or null while the agent has it. */
+  since: z.iso.datetime({ offset: true }).nullable(),
+};
+/**
+ * Who has the conversation now. A page hears it each time that it connects to a conversation that began, and whenever it
+ * changes. Each one is the whole state, so the last one is right, whatever came before.
+ */
+export const WebConversationStateSchema = z.strictObject(webConversationStateFields)
+  .refine(({ withTeam, since }) => withTeam === (since !== null), {
+    error: "Only a conversation that the team has is with them since some time.",
+    path: ["since"],
+  });
+export type WebConversationState = z.infer<typeof WebConversationStateSchema>;
+export const ReceivedWebConversationStateSchema = z.object(webConversationStateFields);
+
 /** The events of the stream. A page ignores any other, because a newer Runtime may send it. */
-export const WebEventNameSchema = z.enum(["message", "activity"]);
+export const WebEventNameSchema = z.enum(["message", "activity", "conversation"]);
 export type WebEventName = z.infer<typeof WebEventNameSchema>;
 
 /**
@@ -99,8 +117,18 @@ export interface ReceivedWebActivityEvent
   readonly type: "activity";
   readonly text: string | null;
 }
+/** Who has the conversation now. */
+export interface ReceivedWebConversationEvent
+{
+  readonly type: "conversation";
+  readonly withTeam: boolean;
+  readonly since: string | null;
+}
 /** An event as a page reads it. */
-export type ReceivedWebEvent = ReceivedWebMessageEvent | ReceivedWebActivityEvent;
+export type ReceivedWebEvent =
+  | ReceivedWebMessageEvent
+  | ReceivedWebActivityEvent
+  | ReceivedWebConversationEvent;
 
 /** Reads one event of the stream, or nothing when this version of the SDK does not know it. Throws WebEventUnreadable. */
 export function readWebEvent(name: string, id: string, data: string): ReceivedWebEvent | undefined
@@ -110,9 +138,22 @@ export function readWebEvent(name: string, id: string, data: string): ReceivedWe
   try
   {
     const read: unknown = JSON.parse(data);
-    return event.data === "message"
-      ? { type: "message", number: StreamNumberSchema.parse(id), message: ReceivedMessageSchema.parse(read) }
-      : { type: "activity", text: ReceivedWebActivitySchema.parse(read).text };
+    switch (event.data)
+    {
+      case "message":
+        return {
+          type: "message",
+          number: StreamNumberSchema.parse(id),
+          message: ReceivedMessageSchema.parse(read),
+        };
+      case "activity":
+        return { type: "activity", text: ReceivedWebActivitySchema.parse(read).text };
+      case "conversation":
+      {
+        const { withTeam, since } = ReceivedWebConversationStateSchema.parse(read);
+        return { type: "conversation", withTeam, since };
+      }
+    }
   }
   catch (error)
   {
