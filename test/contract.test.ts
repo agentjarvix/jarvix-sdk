@@ -508,6 +508,7 @@ describe("What an application sends", () =>
     ["notFoundPlace", true],
     ["open", true],
     ["answeredNumbers", true],
+    ["spendingLimitUsd", true],
     ["capabilities", false],
     ["name", false],
     ["contactHours", false],
@@ -689,7 +690,14 @@ describe("What an application sends", () =>
 
   it("offers in the general setup every setting of a tenant but its own", () =>
   {
-    const own = ["externalTenantId", "name", "team", "tenantDataPeople", "answeredNumbers"];
+    const own = [
+      "externalTenantId",
+      "name",
+      "team",
+      "tenantDataPeople",
+      "answeredNumbers",
+      "spendingLimitUsd",
+    ];
     expect(Object.keys(TenantOwnSettingsSchema.shape).sort()).toEqual([...own].sort());
     expect(Object.keys(ChangeTenantOwnSettingsSchema.shape).sort()).toEqual([...own, "status"].sort());
     // The personality has its own place on the agent, and answers says what answersStrangers does.
@@ -703,8 +711,30 @@ describe("What an application sends", () =>
   {
     const settings = Object.keys(TenantSettingsSchema.shape);
     expect(Object.keys(ChangeTenantSettingsSchema.shape).sort()).toEqual([...settings, "status"].sort());
-    const told = ["status", "createdAt", "wroteWhileOff", "onAt", "lastUnknownNumber", "workInProgress"];
+    const told = [
+      "status",
+      "createdAt",
+      "wroteWhileOff",
+      "onAt",
+      "lastUnknownNumber",
+      "workInProgress",
+      "spentUsd",
+    ];
     expect(Object.keys(TenantSchema.shape).sort()).toEqual([...settings, ...told].sort());
+  });
+
+  it("takes a maximum to spend of zero or more, and null only to remove it", () =>
+  {
+    const tenant = { externalTenantId: "bakery", name: "Bakery" };
+    for (
+      const [spendingLimitUsd, accepted] of [[0, true], [5, true], [0.25, true], [-1, false], ["5", false]]
+    )
+    {
+      expect(accepts(TenantOwnSettingsSchema, { ...tenant, spendingLimitUsd })).toBe(accepted);
+      expect(accepts(ChangeTenantOwnSettingsSchema, { ...tenant, spendingLimitUsd })).toBe(accepted);
+    }
+    expect(accepts(TenantOwnSettingsSchema, { ...tenant, spendingLimitUsd: null })).toBe(false);
+    expect(accepts(ChangeTenantOwnSettingsSchema, { ...tenant, spendingLimitUsd: null })).toBe(true);
   });
 
   it("names a person by one id, once", () =>

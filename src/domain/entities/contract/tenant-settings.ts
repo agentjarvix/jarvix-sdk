@@ -107,6 +107,12 @@ export const AnsweredNumbersSchema = z.array(AddressSchema)
     "A number is listed once.",
   );
 
+/**
+ * The most that the models may cost for a tenant, in US dollars, from its first day and with no period. Null is no
+ * maximum.
+ */
+export const SpendingLimitSchema = z.number().nonnegative().max(1_000_000);
+
 interface WhomItAnswers
 {
   readonly answers?: Answers | null | undefined;
@@ -177,6 +183,11 @@ export const TenantSettingsSchema = z.strictObject({
   /** Until it is open, it answers only its team and whoever is part of open work, and takes part in no group. */
   open: z.boolean().optional(),
   answeredNumbers: AnsweredNumbersSchema.optional(),
+  /**
+   * Once the models cost this much, nothing new starts: a message is kept without an answer, and a request for new work
+   * is refused with 409 `spending_limit_reached`. Work in progress is finished, so the cost may go beyond it.
+   */
+  spendingLimitUsd: SpendingLimitSchema.optional(),
   capabilities: TenantCapabilitiesSchema.optional(),
 }).refine(saysWhomOnce, saidTwice);
 /** The settings as the Runtime reads them, with the defaults filled in. */
@@ -215,6 +226,7 @@ export const ChangeTenantSettingsSchema = z.strictObject({
   notFoundPlace: NotFoundPlaceSchema.nullable().optional(),
   open: z.boolean().nullable().optional(),
   answeredNumbers: AnsweredNumbersSchema.nullable().optional(),
+  spendingLimitUsd: SpendingLimitSchema.nullable().optional(),
   /** Turning one off is explicit, with enabled false. */
   capabilities: TenantCapabilitiesSchema.optional(),
 }).refine((change) => Object.keys(change).length > 1, "A change says what changes.").refine(
@@ -233,6 +245,8 @@ export const TenantOwnSettingsSchema = z.strictObject({
   team: TeamSchema.optional(),
   tenantDataPeople: TenantDataPeopleSchema.optional(),
   answeredNumbers: AnsweredNumbersSchema.optional(),
+  /** Only the application that created the agent says it: another app of the agent gets 403 `only_creator`. */
+  spendingLimitUsd: SpendingLimitSchema.optional(),
 });
 export type TenantOwnSettings = z.infer<typeof TenantOwnSettingsSchema>;
 
@@ -244,5 +258,7 @@ export const ChangeTenantOwnSettingsSchema = z.strictObject({
   team: TeamSchema.nullable().optional(),
   tenantDataPeople: TenantDataPeopleSchema.nullable().optional(),
   answeredNumbers: AnsweredNumbersSchema.nullable().optional(),
+  /** As in TenantOwnSettings. */
+  spendingLimitUsd: SpendingLimitSchema.nullable().optional(),
 }).refine((change) => Object.keys(change).length > 1, "A change says what changes.");
 export type ChangeTenantOwnSettings = z.infer<typeof ChangeTenantOwnSettingsSchema>;

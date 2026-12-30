@@ -19,6 +19,7 @@ import {
   PersonalitySchema,
   requiredTenantFields,
   RetentionDaysSchema,
+  SpendingLimitSchema,
   TeamHoursSchema,
   TeamSchema,
   TenantDataPeopleSchema,
@@ -72,6 +73,13 @@ export const TenantSchema = z.strictObject({
   /** While the tenant has no team and is not open, the last number that wrote to it. Never what it wrote. */
   lastUnknownNumber: z.strictObject({ address: AddressSchema, wroteAt: UtcInstantSchema }).nullable()
     .optional(),
+  /** Null when it has no maximum. */
+  spendingLimitUsd: SpendingLimitSchema.nullable().optional(),
+  /**
+   * What the models cost for it since its first day, in US dollars, each call at the price it had when it was made. It
+   * may be more than the maximum, and erasing a person does not lower it. The reading of photos and audios is not in it.
+   */
+  spentUsd: z.number().nonnegative().optional(),
   capabilities: TenantCapabilitiesSchema,
   createdAt: UtcInstantSchema,
 });
@@ -127,6 +135,8 @@ export const ReceivedTenantSchema = z.object({
   onAt: UtcInstantSchema.nullable().optional(),
   lastUnknownNumber: z.object({ address: ReceivedAddressSchema, wroteAt: UtcInstantSchema }).nullable()
     .optional(),
+  spendingLimitUsd: z.number().nullable().optional(),
+  spentUsd: z.number().optional(),
   /** The settings come as they are, with whatever a newer capability added. */
   capabilities: z.record(
     z.string(),
