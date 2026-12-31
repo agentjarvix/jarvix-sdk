@@ -636,6 +636,7 @@ describe("What an app sends", () =>
       needsWork: true,
       enabled: false,
       rule: "Twice more, once a day",
+      appliedSettings: { maximumAttempts: 3, pauses: { from: "12:00", to: "13:00" } },
     };
     const images = { name: "images", needsWork: false, enabled: true, rule: null };
     const list = { capabilities: [followUp, images] };

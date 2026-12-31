@@ -41,6 +41,11 @@ export const InstalledCapabilitySchema = z.strictObject({
   enabled: z.boolean(),
   /** The customer's rule for it, null when there is none. */
   rule: ShortTextSchema.nullable(),
+  /**
+   * The settings that a run of the agent really uses, field by field: what the capability declares by default, then
+   * what the platform set, then what the agent has. A request may still change them for its own work.
+   */
+  appliedSettings: z.record(z.string(), z.json()).optional(),
 });
 export type InstalledCapability = z.infer<typeof InstalledCapabilitySchema>;
 
@@ -56,6 +61,8 @@ export const ReceivedInstalledCapabilityListSchema = z.object({
     needsWork: z.boolean(),
     enabled: z.boolean(),
     rule: z.string().nullable(),
+    /** Absent when the Runtime is one that does not send them yet. */
+    appliedSettings: z.record(z.string(), z.json()).optional(),
   })),
 });
 export type ReceivedInstalledCapabilityList = z.infer<typeof ReceivedInstalledCapabilityListSchema>;
