@@ -173,6 +173,11 @@ export const CreateAgentSchema = z.strictObject({
    * it knew is used again once it is on, and what was said meanwhile is not learned later.
    */
   memoryEnabled: z.boolean().default(true),
+  /**
+   * Whether a person may connect their own WhatsApp number, by asking the agent in private. While it is off, the agent
+   * neither offers nor does it, and a number that is already connected stays connected.
+   */
+  personalAccountsEnabled: z.boolean().default(false),
   /** The Runtime tells a service so with `x-jarvix-agent-access`, only in a private conversation with one of them. */
   agentDataPeople: AgentDataPeopleSchema.default([]),
   /**
@@ -245,6 +250,7 @@ export const ChangeAgentSchema = z.strictObject({
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema.nullable().optional(),
   workEnabled: z.boolean().nullable().optional(),
   memoryEnabled: z.boolean().nullable().optional(),
+  personalAccountsEnabled: z.boolean().nullable().optional(),
   agentDataPeople: AgentDataPeopleSchema.nullable().optional(),
   approvalEnabled: z.boolean().nullable().optional(),
   answersStrangers: z.boolean().nullable().optional(),

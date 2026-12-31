@@ -75,6 +75,7 @@
     ],
     "workEnabled": true,
     "memoryEnabled": true,
+    "personalAccountsEnabled": true,
     "workInProgress": 2,
     "agentDataPeople": [
       {
@@ -147,6 +148,7 @@
     "memoryExcludedSubjects": [],
     "workEnabled": true,
     "memoryEnabled": true,
+    "personalAccountsEnabled": false,
     "workInProgress": 0,
     "agentDataPeople": [],
     "approvalEnabled": true,

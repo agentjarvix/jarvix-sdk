@@ -581,6 +581,7 @@ describe("What an app sends", () =>
     ["memoryExcludedSubjects", true],
     ["workEnabled", true],
     ["memoryEnabled", true],
+    ["personalAccountsEnabled", true],
     ["agentDataPeople", true],
     ["groupsEnabled", true],
     ["groupSpeaksBySelf", true],
@@ -875,6 +876,21 @@ describe("What an app sends", () =>
     expect(accepts(RequestSchema, using(group, group))).toBe(false);
     expect(accepts(ChangeRequestSchema, { ...inputs.changeRequest, groups: [{ groupId: group.groupId }] }))
       .toBe(false);
+  });
+
+  it("connects nobody's own number unless the app turns that on, and reads an agent of a Runtime that does not say it", () =>
+  {
+    expect(CreateAgentSchema.parse(inputs.createAgent).personalAccountsEnabled).toBe(false);
+    const change = {
+      externalTenantId: "hospital-1",
+      externalAgentId: "reception",
+      personalAccountsEnabled: true,
+    };
+    expect(ChangeAgentSchema.parse(change)).toEqual(change);
+    expect(accepts(ChangeAgentSchema, { ...change, personalAccountsEnabled: "yes" })).toBe(false);
+    const { personalAccountsEnabled: _personalAccountsEnabled, ...before } = agents.agent;
+    expect(ReceivedAgentSchema.parse(before)).not.toHaveProperty("personalAccountsEnabled");
+    expect(accepts(AgentSchema, before)).toBe(false);
   });
 
   it("lets only who asked decide in a group, and excludes no subject, unless the app says otherwise", () =>

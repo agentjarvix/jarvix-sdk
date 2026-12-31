@@ -53,6 +53,8 @@ export const AgentSchema = z.strictObject({
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema,
   workEnabled: z.boolean(),
   memoryEnabled: z.boolean(),
+  /** Whether a person may connect their own WhatsApp number. */
+  personalAccountsEnabled: z.boolean(),
   /** How much work is open now, of every app: what is left to finish when work is turned off. */
   workInProgress: z.int().nonnegative(),
   agentDataPeople: AgentDataPeopleSchema,
@@ -130,6 +132,8 @@ export const ReceivedAgentSchema = z.object({
   memoryExcludedSubjects: z.array(z.string()),
   workEnabled: z.boolean(),
   memoryEnabled: z.boolean(),
+  /** Undefined from a Runtime of 0.4.0, which does not say it. */
+  personalAccountsEnabled: z.boolean().optional(),
   workInProgress: z.int(),
   agentDataPeople: z.array(ReceivedPersonReferenceSchema),
   approvalEnabled: z.boolean(),
