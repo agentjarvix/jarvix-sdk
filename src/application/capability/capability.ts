@@ -491,12 +491,26 @@ export interface CapabilityModel
 /** The models of an alias in the order they are tried: the main one, then each reserve. */
 export type CapabilityModels = readonly [CapabilityModel, ...CapabilityModel[]];
 
-/** A model that Cloudflare Workers AI runs, called directly. */
+/** What a call sends to a model of Cloudflare Workers AI. */
+export interface WorkersAiRequest
+{
+  readonly contentType: string;
+  /** Sent as it is read, so a whole file never has to be in memory. */
+  readonly body: AsyncIterable<Uint8Array>;
+  readonly signal: AbortSignal;
+}
+
+/**
+ * The model that the platform chose for an alias, run by Cloudflare Workers AI. The Runtime makes the call: it has the
+ * key, and it records what the model used for the run's agent.
+ */
 export interface WorkersAiModel
 {
-  readonly accountId: string;
-  readonly apiKey: string;
-  readonly model: string;
+  /**
+   * The JSON that the model answered, for the capability to check. Throws MediaInferenceError when Workers AI could not
+   * be reached, refused the call or gave no JSON, and the signal's reason once it is aborted.
+   */
+  run(request: WorkersAiRequest): Promise<unknown>;
 }
 
 export type WorkersAi = (alias: string, requestContext: RequestContext) => Promise<WorkersAiModel>;
@@ -727,7 +741,7 @@ export interface CapabilityHost
   models(alias: string, requestContext: RequestContext): Promise<CapabilityModels>;
   /** The model of the `decision` alias, which picks one of fixed answers; the manifest declares the alias. */
   classifier(requestContext: RequestContext): Promise<Classifier>;
-  /** Only for a CORE capability: a COMMUNITY one never receives a provider's key. */
+  /** Only for a CORE capability: a COMMUNITY one never sends a call of its own to the platform's account. */
   readonly workersAi: WorkersAi;
   /** Only for a CORE capability: a COMMUNITY one never spends the server's count. */
   readonly tavilyQuota: TavilyQuota;
