@@ -118,6 +118,9 @@ const siteFields = {
   isTestingSignIn: z.boolean(),
   /** How many pages, read behind the sign-in, no agent uses before someone confirms them. */
   waitingPages: z.int().nonnegative(),
+  /** What the agent looked for in the site and got no answer to, and when it stopped looking; both null without it. */
+  lookedFor: z.string().nullable(),
+  gaveUpAt: UtcInstantSchema.nullable(),
 };
 
 export const SiteSchema = z.strictObject({

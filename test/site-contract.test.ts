@@ -41,6 +41,8 @@ const site = {
   signInCheckedAt: at,
   isTestingSignIn: false,
   waitingPages: 2,
+  lookedFor: "Um retorno sobre o chamado",
+  gaveUpAt: at,
   freeActions: [
     { actionId: versionId, name: "Responder", page: "Chamado", allowedBy: "user-1", allowedAt: at },
   ],
