@@ -108,6 +108,12 @@ export const AnsweredNumbersSchema = z.array(AddressSchema)
 /** The most that the models may cost, in US dollars, from the first day and with no period. Null is no maximum. */
 export const SpendingLimitSchema = z.number().nonnegative().max(1_000_000);
 
+/**
+ * How many messages one person may send to the agent on the web channel in 24 hours. One more is refused with 429, which
+ * says when they may write again. It fits a 32-bit integer.
+ */
+export const WebDailyMessageLimitSchema = z.int().positive().max(2_147_483_647);
+
 interface WhomItAnswers
 {
   readonly answers?: Answers | null | undefined;
@@ -186,6 +192,8 @@ export const CreateAgentSchema = z.strictObject({
   answeredNumbers: AnsweredNumbersSchema.optional(),
   /** The most of the tenant's own maximum that this agent may cost. Reaching it does here what the tenant's does. */
   spendingLimitUsd: SpendingLimitSchema.optional(),
+  /** Without it, there is no limit. A reaction that the agent does not answer does not count. Other channels have none. */
+  webDailyMessageLimit: WebDailyMessageLimitSchema.optional(),
   capabilities: AgentCapabilitiesSchema.optional(),
   services: ServicesSchema.optional(),
 }).refine(saysWhomOnce, saidTwice);
@@ -246,6 +254,7 @@ export const ChangeAgentSchema = z.strictObject({
   open: z.boolean().nullable().optional(),
   answeredNumbers: AnsweredNumbersSchema.nullable().optional(),
   spendingLimitUsd: SpendingLimitSchema.nullable().optional(),
+  webDailyMessageLimit: WebDailyMessageLimitSchema.nullable().optional(),
   /** Turning one off is explicit, with enabled false. */
   capabilities: AgentCapabilitiesSchema.optional(),
   services: ServicesSchema.nullable().optional(),

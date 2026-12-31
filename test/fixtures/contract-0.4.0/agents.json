@@ -108,6 +108,7 @@
     "onAt": "2026-12-24T12:00:00Z",
     "lastUnknownNumber": null,
     "spendingLimitUsd": 20,
+    "webDailyMessageLimit": 200,
     "spentUsd": 1.25,
     "services": [
       "providers"
@@ -159,6 +160,7 @@
     "onAt": null,
     "lastUnknownNumber": null,
     "spendingLimitUsd": null,
+    "webDailyMessageLimit": null,
     "spentUsd": 0,
     "services": null,
     "owners": []

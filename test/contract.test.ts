@@ -592,6 +592,7 @@ describe("What an app sends", () =>
     ["open", true],
     ["answeredNumbers", true],
     ["spendingLimitUsd", true],
+    ["webDailyMessageLimit", true],
     ["services", true],
     ["capabilities", false],
     ["name", false],
@@ -924,6 +925,28 @@ describe("What an app sends", () =>
     const agent = { ...agents.agent, ...said };
     expect(AgentSchema.parse(agent)).toEqual(agent);
     expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
+  });
+
+  it("lets a person write as much as they want on the web, unless the app gives a limit", () =>
+  {
+    expect(CreateAgentSchema.parse(inputs.createAgent)).not.toHaveProperty("webDailyMessageLimit");
+    const said = { webDailyMessageLimit: 200 };
+    expect(CreateAgentSchema.parse({ ...inputs.createAgent, ...said })).toMatchObject(said);
+    const change = { externalTenantId: "hospital-1", externalAgentId: "reception", ...said };
+    expect(ChangeAgentSchema.parse(change)).toEqual(change);
+    expect(accepts(ChangeAgentSchema, { ...change, webDailyMessageLimit: null })).toBe(true);
+    // The database keeps it in 32 bits.
+    for (const webDailyMessageLimit of [0, -1, 1.5, 2_147_483_648])
+    {
+      expect(accepts(CreateAgentSchema, { ...inputs.createAgent, webDailyMessageLimit })).toBe(false);
+      expect(accepts(ChangeAgentSchema, { ...change, webDailyMessageLimit })).toBe(false);
+    }
+    for (const webDailyMessageLimit of [200, null])
+    {
+      const agent = { ...agents.agent, webDailyMessageLimit };
+      expect(AgentSchema.parse(agent)).toEqual(agent);
+      expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
+    }
   });
 
   it("lets nobody see all of the agent's data, unless the app names up to 50 people, each once", () =>
