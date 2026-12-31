@@ -74,6 +74,7 @@ import {
   ReceivedTenantSchema,
   RemoveGroupMemberSchema,
   RenameGroupSchema,
+  RequestGroupQuietNoticeSchema,
   RequestSchema,
   ReturnConversationSchema,
   RuleListSchema,
@@ -197,6 +198,11 @@ const memberJoined = {
   },
 };
 const numberStopped = { ...agentEvent, event: "NUMBER_STOPPED", payload: { reason: "UNLINKED" } };
+const groupQuiet = {
+  ...agentEvent,
+  event: "GROUP_QUIET",
+  payload: { groupId: "account-1:120363000000000001@g.us" },
+};
 const { externalAgentId: _agent, ...tenantEvent } = agentEvent;
 const appTried = { ...tenantEvent, event: "APP_TRIED", payload: {} };
 const participantChanged = {
@@ -347,6 +353,11 @@ describe("What an app sends", () =>
     for (const change of [{}, { participation: "SILENT" }, { participation: null }])
     {
       expect(accepts(ChangeGroupParticipationSchema, { ...group, ...change })).toBe(false);
+    }
+    expect(accepts(RequestGroupQuietNoticeSchema, { ...group, afterSeconds: 600 })).toBe(true);
+    for (const afterSeconds of [undefined, 0, -1, 1.5, "600", 2 ** 31])
+    {
+      expect(accepts(RequestGroupQuietNoticeSchema, { ...group, afterSeconds })).toBe(false);
     }
     for (const schema of [AddGroupMemberSchema, RemoveGroupMemberSchema])
     {
@@ -1206,6 +1217,7 @@ describe("What the Runtime sends", () =>
       back,
       memberJoined,
       numberStopped,
+      groupQuiet,
       appTried,
     ].map((
       event,
@@ -1304,6 +1316,7 @@ describe("What the Runtime sends", () =>
     ["CONVERSATION_BACK", back],
     ["GROUP_MEMBER_JOINED", memberJoined],
     ["NUMBER_STOPPED", numberStopped],
+    ["GROUP_QUIET", groupQuiet],
     ["APP_TRIED", appTried],
   ])(
     "tells of %s, on both sides and apart from any work",

@@ -170,6 +170,16 @@ export const ChangeGroupParticipationSchema = z.strictObject({
 });
 export type ChangeGroupParticipation = z.infer<typeof ChangeGroupParticipationSchema>;
 
+/**
+ * Asks to be told once, with GROUP_QUIET, when nobody has written in a group of WhatsApp for this long. Asking again
+ * before that changes nothing. It is refused where the Runtime may not write by itself.
+ */
+export const RequestGroupQuietNoticeSchema = z.strictObject({
+  ...groupReferenceFields,
+  afterSeconds: z.int32().positive(),
+});
+export type RequestGroupQuietNotice = z.infer<typeof RequestGroupQuietNoticeSchema>;
+
 /** Adding someone who is already in the group changes nothing. */
 export const AddGroupMemberSchema = z.strictObject({
   ...groupReferenceFields,

@@ -173,6 +173,7 @@ export const OutboxEventNameSchema = z.enum([
   "CONVERSATION_BACK",
   "GROUP_MEMBER_JOINED",
   "NUMBER_STOPPED",
+  "GROUP_QUIET",
   "APP_TRIED",
 ]);
 
@@ -341,6 +342,12 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
      */
     payload: z.strictObject({ reason: NumberStoppedReasonSchema }),
   }),
+  z.strictObject({
+    ...agentEventFields,
+    event: z.literal("GROUP_QUIET"),
+    /** The answer to RequestGroupQuietNotice, sent once: nobody has written in the group for the time it said. */
+    payload: z.strictObject({ groupId: GroupIdSchema }),
+  }),
   /** Someone tried the app. It asks for nothing, and answering it as any other is enough. */
   z.strictObject({ ...appEventFields, event: z.literal("APP_TRIED"), payload: z.strictObject({}) }),
 ]);
@@ -496,6 +503,11 @@ export const ReceivedOutboxEventSchema = z.union([
       ...agentEventFields,
       event: z.literal("NUMBER_STOPPED"),
       payload: z.object({ reason: NumberStoppedReasonSchema.or(UnknownValueSchema) }),
+    }),
+    z.object({
+      ...agentEventFields,
+      event: z.literal("GROUP_QUIET"),
+      payload: z.object({ groupId: z.string() }),
     }),
     z.object({ ...appEventFields, event: z.literal("APP_TRIED"), payload: z.object({}) }),
   ]),
