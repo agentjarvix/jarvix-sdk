@@ -53,12 +53,15 @@ const approval = {
   page: "Novo chamado",
   pageAddress: "https://acme.example/support/new",
   fields: [
-    { name: "Assunto", value: "Nota fiscal", kind: "TEXT" },
-    { name: "Urgente", value: "true", kind: "CHECK" },
+    { name: "Assunto", value: "Nota fiscal", kind: "TEXT", containsAskerData: true },
+    { name: "Urgente", value: "true", kind: "CHECK", containsAskerData: false },
   ],
   title: "Posso abrir este chamado?",
   explanation: "A Ana pediu a segunda via.",
   pageChanged: false,
+  conversationId: null,
+  wasAlwaysAllowed: false,
+  mayAllowAlways: true,
   state: "PENDING",
   askedAt: at,
 };
@@ -149,9 +152,9 @@ describe("the sites that a tenant's agents learn from and use", () =>
 
   it("asks for the OK of exactly what will be sent, and whether what may have been sent arrived", () =>
   {
-    const approvals = [approval, { ...approval, state: "MAYBE_SENT" }];
+    const approvals = [approval, { ...approval, conversationId: siteId, state: "MAYBE_SENT" }];
     expect(SiteApprovalListSchema.parse({ approvals })).toEqual({ approvals });
-    const field = { name: "Cor", value: "Azul" };
+    const field = { name: "Cor", value: "Azul", containsAskerData: false };
     expect(
       ReceivedSiteApprovalListSchema.parse({
         approvals: [{ ...approval, state: "LATER", fields: [{ ...field, kind: "LATER" }] }],

@@ -215,9 +215,20 @@ const siteApprovalFields = {
   explanation: z.string(),
   /** Whether it asks again because the form changed since the OK before it. */
   pageChanged: z.boolean(),
+  /** The conversation in which somebody asked for it; null when it is of the site's own work. */
+  conversationId: z.uuid().nullable(),
+  /** Whether this same form already went without an OK when it was asked, and asks because of what it says of who asked. */
+  wasAlwaysAllowed: z.boolean(),
+  /** Whether `allowAlways` would change anything: this form can go without an OK, and does not yet. */
+  mayAllowAlways: z.boolean(),
   askedAt: UtcInstantSchema,
 };
-const siteApprovalValue = { name: z.string(), value: z.string() };
+const siteApprovalValue = {
+  name: z.string(),
+  value: z.string(),
+  /** Whether it says something of the person who asked. */
+  containsAskerData: z.boolean(),
+};
 
 /** With CHECK and RADIO the value is `true` or `false`, and with the others it is the text that a person reads. */
 export const SiteFieldKindSchema = z.enum(["TEXT", "CHOICE", "CHECK", "RADIO"]);
