@@ -1,172 +1,95 @@
 import { z } from "zod";
-import { TenantCapabilitiesSchema } from "./capability-settings.ts";
-import {
-  AddressSchema,
-  ReceivedAddressSchema,
-  ReceivedPersonReferenceSchema,
-  ReceivedPersonSchema,
-} from "./person.ts";
-import {
-  AnsweredNumbersSchema,
-  AnswersSchema,
-  ApprovalRequirementsSchema,
-  GroupSpeaksBySelfListSchema,
-  GroupSpeaksBySelfSchema,
-  GroupWorkDecidedBySchema,
-  MaximumActiveContactsSchema,
-  MemoryExcludedSubjectsSchema,
-  NotFoundPlaceSchema,
-  PersonalitySchema,
-  requiredTenantFields,
-  RetentionDaysSchema,
-  SpendingLimitSchema,
-  TeamHoursSchema,
-  TeamSchema,
-  TenantDataPeopleSchema,
-  TenantStatusSchema,
-} from "./tenant-settings.ts";
-import {
-  AnswerMinutesSchema,
-  CursorSchema,
-  ExternalIdSchema,
-  NameSchema,
-  UnknownValueSchema,
-  UtcInstantSchema,
-} from "./values.ts";
+import { SpendingLimitSchema } from "./agent-settings.ts";
+import { TeamPhoneSchema } from "./team.ts";
+import { CursorSchema, ExternalIdSchema, NameSchema, UtcInstantSchema } from "./values.ts";
 
-/** A tenant as the Runtime answers it: its settings, with nothing left out. */
+/** An owner of the business. The agent that they wrote to first knows them already, and introduces itself to none. */
+export const TenantOwnerSchema = z.strictObject({
+  /** The platform's own id for the person, the same with each agent of the tenant. */
+  externalPersonId: ExternalIdSchema,
+  name: NameSchema.optional(),
+  phone: TeamPhoneSchema,
+});
+export type TenantOwner = z.infer<typeof TenantOwnerSchema>;
+
+const OwnersSchema = z.array(TenantOwnerSchema).max(50).refine(
+  (owners) => new Set(owners.map(({ externalPersonId }) => externalPersonId)).size === owners.length,
+  "An owner is listed once.",
+);
+
+/**
+ * Creates a tenant: a customer of the platform, such as a business. Its agents share what it knows, its rules, its team,
+ * its apps and what it spends, and nothing else.
+ */
+export const CreateTenantSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  name: NameSchema,
+  owners: OwnersSchema.optional(),
+  /**
+   * Once the models cost this much for all of its agents together, nothing new starts: a message is kept without an
+   * answer, and a request for new work is refused with 409 `spending_limit_reached`. Work in progress is finished, so
+   * the cost may go beyond it. Only the platform says it: an app of the tenant gets 403 `only_platform`.
+   */
+  spendingLimitUsd: SpendingLimitSchema.optional(),
+});
+export type CreateTenant = z.infer<typeof CreateTenantSchema>;
+
+/**
+ * Only what changes in a tenant. The owners that are sent take the place of the earlier ones, and whoever leaves them
+ * stays in the team's list if they were on it. No agent of the tenant recognizes the number of whoever left, nor the
+ * earlier number of whoever changed it. A phone that is already of someone in the team makes them an owner. Null removes
+ * a field.
+ */
+export const ChangeTenantSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  name: NameSchema.optional(),
+  owners: OwnersSchema.nullable().optional(),
+  /** As in CreateTenant. */
+  spendingLimitUsd: SpendingLimitSchema.nullable().optional(),
+}).refine((change) => Object.keys(change).length > 1, "A change says what changes.");
+export type ChangeTenant = z.infer<typeof ChangeTenantSchema>;
+
+/** A tenant as the Runtime answers it. */
 export const TenantSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
-  ...requiredTenantFields,
-  status: TenantStatusSchema,
-  /** Only what the tenant chose for itself. */
-  personality: PersonalitySchema,
-  /** Null keeps conversations and memories until someone asks to erase them. */
-  retentionDays: RetentionDaysSchema.nullable(),
-  approvalRequirements: ApprovalRequirementsSchema,
-  applicationAnswerMinutes: AnswerMinutesSchema,
-  team: TeamSchema,
-  /** Absent, as the ones down to lastUnknownNumber, when the Runtime did not say. */
-  maximumActiveContacts: MaximumActiveContactsSchema.optional(),
-  groupsEnabled: z.boolean().optional(),
-  groupSpeaksBySelf: GroupSpeaksBySelfListSchema.optional(),
-  groupWorkDecidedBy: GroupWorkDecidedBySchema.optional(),
-  memoryExcludedSubjects: MemoryExcludedSubjectsSchema.optional(),
-  workEnabled: z.boolean().optional(),
-  memoryEnabled: z.boolean().optional(),
-  /** How much work is open now, of every app: what is left to finish when work is turned off. */
-  workInProgress: z.int().nonnegative().optional(),
-  tenantDataPeople: TenantDataPeopleSchema.optional(),
-  approvalEnabled: z.boolean().optional(),
-  answersStrangers: z.boolean().optional(),
-  answers: AnswersSchema.optional(),
-  /** Null when it never steps aside. */
-  teamHours: TeamHoursSchema.nullable().optional(),
-  /** Null when the agent only says that it did not find the answer. */
-  notFoundPlace: NotFoundPlaceSchema.nullable().optional(),
-  open: z.boolean().optional(),
-  answeredNumbers: AnsweredNumbersSchema.optional(),
-  /** Whether somebody who would have had an answer wrote since the agent was last turned off. */
-  wroteWhileOff: z.boolean().optional(),
-  /** When it was last turned on again; null when it never was. */
-  onAt: UtcInstantSchema.nullable().optional(),
-  /** While the tenant has no team and is not open, the last number that wrote to it. Never what it wrote. */
-  lastUnknownNumber: z.strictObject({ address: AddressSchema, wroteAt: UtcInstantSchema }).nullable()
-    .optional(),
+  name: NameSchema,
+  /** Whoever confirmed first comes first. */
+  owners: z.array(TenantOwnerSchema),
   /** Null when it has no maximum. */
-  spendingLimitUsd: SpendingLimitSchema.nullable().optional(),
+  spendingLimitUsd: SpendingLimitSchema.nullable(),
   /**
-   * What the models cost for it since its first day, in US dollars, each call at the price it had when it was made. It
-   * may be more than the maximum, and erasing a person does not lower it. The reading of photos and audios is not in it.
+   * What the models cost for all of its agents since its first day, in US dollars, each call at the price it had when it
+   * was made. It may be more than the maximum, and erasing a person or an agent does not lower it. The reading of photos
+   * and audios is not in it.
    */
-  spentUsd: z.number().nonnegative().optional(),
-  capabilities: TenantCapabilitiesSchema,
+  spentUsd: z.number().nonnegative(),
   createdAt: UtcInstantSchema,
 });
 export type Tenant = z.infer<typeof TenantSchema>;
 
-const ReceivedContactHoursSchema = z.object({
-  weekdays: z.array(z.int()),
-  start: z.string(),
-  end: z.string(),
-});
-
 export const ReceivedTenantSchema = z.object({
   externalTenantId: z.string(),
   name: z.string(),
-  contactHours: z.array(ReceivedContactHoursSchema),
-  timeZone: z.string(),
-  locale: z.string(),
-  status: TenantStatusSchema.or(UnknownValueSchema),
-  personality: z.object({
-    name: z.string().optional(),
-    tone: z.string().optional(),
-    personality: z.string().optional(),
-    disclosesVirtualAssistant: z.boolean().optional(),
-    otherSubjects: z.string().optional(),
-    does: z.string().optional(),
-    doesNot: z.string().optional(),
-  }),
-  retentionDays: z.int().nullable(),
-  approvalRequirements: z.array(z.object({ action: z.string(), approver: ReceivedPersonReferenceSchema })),
-  applicationAnswerMinutes: z.int(),
-  team: z.array(ReceivedPersonSchema),
-  maximumActiveContacts: z.int().optional(),
-  groupsEnabled: z.boolean().optional(),
-  groupSpeaksBySelf: z.array(GroupSpeaksBySelfSchema.or(UnknownValueSchema)).optional(),
-  groupWorkDecidedBy: GroupWorkDecidedBySchema.or(UnknownValueSchema).optional(),
-  memoryExcludedSubjects: z.array(z.string()).optional(),
-  workEnabled: z.boolean().optional(),
-  memoryEnabled: z.boolean().optional(),
-  workInProgress: z.int().optional(),
-  tenantDataPeople: z.array(ReceivedPersonReferenceSchema).optional(),
-  approvalEnabled: z.boolean().optional(),
-  answersStrangers: z.boolean().optional(),
-  answers: AnswersSchema.or(UnknownValueSchema).optional(),
-  teamHours: z.array(ReceivedContactHoursSchema).nullable().optional(),
-  notFoundPlace: z.object({
-    kind: z.enum(["LINK", "PHONE", "TEAM"]).or(UnknownValueSchema),
-    number: z.string().optional(),
-    url: z.string().optional(),
-  }).nullable().optional(),
-  open: z.boolean().optional(),
-  answeredNumbers: z.array(ReceivedAddressSchema).optional(),
-  wroteWhileOff: z.boolean().optional(),
-  onAt: UtcInstantSchema.nullable().optional(),
-  lastUnknownNumber: z.object({ address: ReceivedAddressSchema, wroteAt: UtcInstantSchema }).nullable()
-    .optional(),
-  spendingLimitUsd: z.number().nullable().optional(),
-  spentUsd: z.number().optional(),
-  /** The settings come as they are, with whatever a newer capability added. */
-  capabilities: z.record(
-    z.string(),
-    z.object({ enabled: z.boolean(), settings: z.record(z.string(), z.json()).optional() }),
-  ),
+  owners: z.array(z.object({ externalPersonId: z.string(), name: z.string().optional(), phone: z.string() })),
+  spendingLimitUsd: z.number().nullable(),
+  spentUsd: z.number(),
   createdAt: UtcInstantSchema,
 });
 export type ReceivedTenant = z.infer<typeof ReceivedTenantSchema>;
 
-/** The tenants of the application, in pages. */
+/** The tenants of the platform, in pages. */
 export const ListTenantsSchema = z.strictObject({ after: CursorSchema.optional() });
 export type ListTenants = z.infer<typeof ListTenantsSchema>;
 
 /** The answer to ListTenants. A null cursor ends the list. */
 export const TenantPageSchema = z.strictObject({
-  tenants: z.array(z.strictObject({
-    externalTenantId: ExternalIdSchema,
-    name: NameSchema,
-    status: TenantStatusSchema,
-  })),
+  tenants: z.array(z.strictObject({ externalTenantId: ExternalIdSchema, name: NameSchema })),
   next: CursorSchema.nullable(),
 });
 export type TenantPage = z.infer<typeof TenantPageSchema>;
 
 export const ReceivedTenantPageSchema = z.object({
-  tenants: z.array(z.object({
-    externalTenantId: z.string(),
-    name: z.string(),
-    status: TenantStatusSchema.or(UnknownValueSchema),
-  })),
+  tenants: z.array(z.object({ externalTenantId: z.string(), name: z.string() })),
   next: CursorSchema.nullable(),
 });
 export type ReceivedTenantPage = z.infer<typeof ReceivedTenantPageSchema>;

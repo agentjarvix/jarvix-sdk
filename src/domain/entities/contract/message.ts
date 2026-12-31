@@ -102,7 +102,7 @@ export const MessageContentSchema = z.discriminatedUnion("contentKind", [
   z.strictObject({
     contentKind: z.literal("TEXT"),
     text: z.string().min(1),
-    /** What the agent proposes with this text, for the person to accept on a page of the application. */
+    /** What the agent proposes with this text, for the person to accept on a page of the app. */
     action: ProposedActionSchema.optional(),
   }),
   z.strictObject({
@@ -182,7 +182,7 @@ const messageFields = {
   occurredAt: UtcInstantSchema,
 };
 
-/** A message between the Runtime and a person, as the Runtime sends it to the application. */
+/** A message between the Runtime and a person, as the Runtime sends it to the app. */
 export const MessageSchema = z.strictObject({
   ...messageFields,
   /** Whom the Runtime wrote to or heard from; null when it wrote to a group. */

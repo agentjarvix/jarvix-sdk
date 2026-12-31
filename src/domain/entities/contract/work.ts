@@ -65,9 +65,9 @@ export const ApprovalSchema = z.strictObject({
   ...approvalFields,
   status: ApprovalStatusSchema,
   /**
-   * The one person asked, even after the decision. Null while nobody is named: the Runtime waits for the application to
+   * The one person asked, even after the decision. Null while nobody is named: the Runtime waits for the app to
    * say who decides. In work opened in a group with nobody named, it is the member who asked, and any member may decide
-   * when the tenant's groupWorkDecidedBy is ANY_MEMBER. Absent when the Runtime did not say.
+   * when the agent's groupWorkDecidedBy is ANY_MEMBER. Absent when the Runtime did not say.
    */
   waitingFor: KnownPersonSchema.nullable().optional(),
   /** Null while pending, or when that person was erased. */
@@ -101,7 +101,7 @@ const workFields = {
 const workRequesterFields = {
   /** The Runtime's own id. */
   personId: z.uuidv7(),
-  /** Null when the application gave none. */
+  /** Null when the app gave none. */
   externalPersonId: z.string().nullable(),
   name: z.string().nullable(),
 };

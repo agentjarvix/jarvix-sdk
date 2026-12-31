@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { NameSchema, UnknownValueSchema, UtcInstantSchema } from "./values.ts";
 
-/** How the WhatsApp number of a tenant is now. */
+/** How the WhatsApp number of an agent is now. */
 export const NumberStateSchema = z.enum([
-  /** The tenant has no number. */
+  /** The agent has no number. */
   "NONE",
   /** The connection is starting. */
   "CONNECTING",
@@ -24,7 +24,7 @@ export const NumberStateSchema = z.enum([
   "WRONG_PHONE",
   /** Nobody used the code in time. */
   "EXPIRED",
-  /** The number connected first in another tenant or as somebody's own, so it is not connected here. */
+  /** The number connected first in another agent or as somebody's own, so it is not connected here. */
   "IN_USE",
   /** The number is of a person who talks with this agent, so it is not connected here. */
   "OF_A_PERSON",
@@ -35,18 +35,18 @@ export type NumberState = z.infer<typeof NumberStateSchema>;
 
 /**
  * Connects the number, connects it again or changes it. It is a phone with its country code, typed with or without the
- * ninth digit in Brazil. A number belongs to the tenant from the first time that it connects.
+ * ninth digit in Brazil. A number belongs to the agent from the first time that it connects.
  *
  * Refused with `number_invalid` when it is no phone, `number_in_use` when it already connected somewhere else,
  * `number_is_contact` when a person who talks with the agent has it, and `agent_turned_off` while the agent is off.
  *
- * Connecting, changing, disconnecting and releasing are refused with `number_managed_by_operator` when the application
+ * Connecting, changing, disconnecting and releasing are refused with `number_managed_by_operator` when the agent
  * was not created through the API: whoever operates the Runtime takes care of its number.
  */
 export const ConnectNumberSchema = z.strictObject({ number: z.string().max(40).regex(/\S/u) });
 export type ConnectNumber = z.infer<typeof ConnectNumberSchema>;
 
-const tenantNumberFields = {
+const agentNumberFields = {
   /** With a plus sign and the country code: as it was typed until it connects, and then as WhatsApp has it. */
   number: z.e164().nullable(),
   /** When it stopped being connected. Null while it is connected, and for one that never was. */
@@ -65,13 +65,13 @@ const tenantNumberFields = {
   wrongPhoneEnding: z.string().regex(/^\d{4}$/u).nullable(),
 };
 
-/** The number of a tenant as it is now. The codes in it come straight from WhatsApp, and the Runtime keeps none. */
-export const TenantNumberSchema = z.strictObject({ ...tenantNumberFields, state: NumberStateSchema });
-export type TenantNumber = z.infer<typeof TenantNumberSchema>;
+/** The number of an agent as it is now. The codes in it come straight from WhatsApp, and the Runtime keeps none. */
+export const AgentNumberSchema = z.strictObject({ ...agentNumberFields, state: NumberStateSchema });
+export type AgentNumber = z.infer<typeof AgentNumberSchema>;
 
-/** The number after connecting, changing or releasing it. A released one is the tenant's no more: its state is `NONE`. */
+/** The number after connecting, changing or releasing it. A released one is the agent's no more: its state is `NONE`. */
 export const ConnectedNumberSchema = z.strictObject({
-  ...tenantNumberFields,
+  ...agentNumberFields,
   state: NumberStateSchema,
   /**
    * Set when the number was changed or released and its phone could not be unlinked: ask the person to remove the device there.
@@ -90,8 +90,8 @@ const receivedNumberFields = {
   wrongPhoneEnding: z.string().nullable(),
 };
 
-export const ReceivedTenantNumberSchema = z.object(receivedNumberFields);
-export type ReceivedTenantNumber = z.infer<typeof ReceivedTenantNumberSchema>;
+export const ReceivedAgentNumberSchema = z.object(receivedNumberFields);
+export type ReceivedAgentNumber = z.infer<typeof ReceivedAgentNumberSchema>;
 
 export const ReceivedConnectedNumberSchema = z.object({
   ...receivedNumberFields,

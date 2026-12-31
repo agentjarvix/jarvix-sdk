@@ -6,29 +6,33 @@ import {
   AddGroupMemberSchema,
   AddKnowledgeSourceSchema,
   AddRuleSchema,
+  AgentNumberSchema,
+  AgentPageSchema,
+  AgentSchema,
+  AgentSummariesSchema,
   AnswerQuestionSchema,
-  ApplicationNoticesSchema,
-  ApplicationSettingsSchema,
-  ApplicationSummariesSchema,
+  AppNoticesSchema,
   ApprovalSchema,
   ApprovalStatusSchema,
   CancelRequestSchema,
-  ChangeApplicationSchema,
-  ChangeConnectionSchema,
+  ChangeAgentSchema,
+  ChangeAppSchema,
   ChangeGroupParticipationSchema,
+  ChangeKnowledgeSourceSchema,
   ChangePersonProfileSchema,
   ChangeRequestSchema,
   ChangeRuleSchema,
-  ChangeTenantOwnSettingsSchema,
-  ChangeTenantSettingsSchema,
+  ChangeTenantSchema,
   ConfirmObjectiveSchema,
   ConnectedNumberSchema,
-  CreateApplicationSchema,
+  CreateAgentSchema,
   CreatedKeySchema,
   CreateGroupSchema,
+  CreateTenantSchema,
   DecideStatementSchema,
   DeleteGroupSchema,
   ErasePersonSchema,
+  EraseTenantPersonSchema,
   FindPersonSchema,
   FinishOrCancelWorkSchema,
   GetGroupSchema,
@@ -48,7 +52,10 @@ import {
   PersonalitySchema,
   PersonProfileSchema,
   ProveAddressSchema,
-  ReceivedApplicationSummariesSchema,
+  ReceivedAgentNumberSchema,
+  ReceivedAgentPageSchema,
+  ReceivedAgentSchema,
+  ReceivedAgentSummariesSchema,
   ReceivedApprovalSchema,
   ReceivedConnectedNumberSchema,
   ReceivedCreatedKeySchema,
@@ -62,7 +69,7 @@ import {
   ReceivedPersonProfileSchema,
   ReceivedRuleListSchema,
   ReceivedStudySchema,
-  ReceivedTenantNumberSchema,
+  ReceivedTenantPageSchema,
   ReceivedTenantSchema,
   RemoveGroupMemberSchema,
   RenameGroupSchema,
@@ -70,24 +77,22 @@ import {
   ReturnConversationSchema,
   RuleListSchema,
   StudySchema,
-  SummarizeApplicationsSchema,
-  TenantNumberSchema,
-  TenantOwnSettingsSchema,
+  SummarizeAgentsSchema,
+  TenantPageSchema,
   TenantSchema,
-  TenantSettingsSchema,
 } from "../src/domain/entities/contract/index.ts";
 import { UnknownValueSchema } from "../src/domain/entities/contract/values.ts";
-import events from "./fixtures/contract-0.1.0/events.json" with { type: "json" };
-import inputs from "./fixtures/contract-0.1.0/inputs.json" with { type: "json" };
-import tenants from "./fixtures/contract-0.1.0/tenants.json" with { type: "json" };
+import agents from "./fixtures/contract-0.4.0/agents.json" with { type: "json" };
+import events from "./fixtures/contract-0.4.0/events.json" with { type: "json" };
+import inputs from "./fixtures/contract-0.4.0/inputs.json" with { type: "json" };
 
 /**
- * Every kind of input of the version 0.1.0. Never edited: a later version must still accept all of them.
- * 0.1.0 fixtures edited once, to remove the spending limit before any version was published or used by a client.
+ * Every kind of input of the version 0.4.0. Once it is published they are never edited, and every version until 0.5.0
+ * must still accept all of them.
  */
 const acceptedInputs: readonly [string, z.ZodType, unknown][] = [
-  ["tenant settings", TenantSettingsSchema, inputs.tenantSettings],
-  ["change of a tenant", ChangeTenantSettingsSchema, tenants.change],
+  ["agent", CreateAgentSchema, inputs.createAgent],
+  ["change of an agent", ChangeAgentSchema, agents.change],
   ["critical finding", RequestSchema, inputs.requests.criticalFinding],
   ["quotes", RequestSchema, inputs.requests.quotes],
   ["conversation", RequestSchema, inputs.requests.conversation],
@@ -104,7 +109,7 @@ const acceptedInputs: readonly [string, z.ZodType, unknown][] = [
   ["finish or cancel", FinishOrCancelWorkSchema, inputs.finishOrCancelWork],
   ["join addresses", IdentifyPersonSchema, inputs.identifyPerson[0]],
   ["give an id", IdentifyPersonSchema, inputs.identifyPerson[1]],
-  ["erase by the application's id", ErasePersonSchema, inputs.erasePerson[0]],
+  ["erase by the app's id", ErasePersonSchema, inputs.erasePerson[0]],
   ["erase by the Runtime's id", ErasePersonSchema, inputs.erasePerson[1]],
   ["list events", ListOutboxEventsSchema, inputs.listOutboxEvents],
 ];
@@ -113,10 +118,11 @@ const acceptedInputs: readonly [string, z.ZodType, unknown][] = [
 const PreviousApprovalSchema = ReceivedApprovalSchema.extend({
   status: ApprovalStatusSchema.exclude(["WITHDRAWN"]).or(UnknownValueSchema),
 });
-/** The events that came after 0.1.0, whose fixtures are never edited. */
-const tenantEvent = {
+/** The events that have no fixture. */
+const agentEvent = {
   id: "0199a000-0000-7000-8000-000000000090",
   externalTenantId: "clinic-1",
+  externalAgentId: "reception",
   createdAt: "2026-12-24T12:00:00Z",
   workId: null,
   externalRequestId: null,
@@ -125,12 +131,13 @@ const tenantEvent = {
 const welcome = {
   kind: "MESSAGE",
   externalTenantId: "clinic-1",
+  externalAgentId: "reception",
   externalRequestId: "welcome-ana",
   person: { externalPersonId: "ana" },
   texts: { "pt-BR": "Olá, Ana!\n\nBem-vinda.", en: "Hello, Ana!" },
 };
 const talkedWith = {
-  ...tenantEvent,
+  ...agentEvent,
   event: "TALKED_WITH",
   payload: {
     talked: { externalPersonId: "dr-ana" },
@@ -139,12 +146,12 @@ const talkedWith = {
   },
 };
 const contactChecked = {
-  ...tenantEvent,
+  ...agentEvent,
   event: "CONTACT_CHECKED",
   payload: { person: { externalPersonId: "dr-leo" }, address: "+550000000002", result: "REGISTERED" },
 };
 const withTeam = {
-  ...tenantEvent,
+  ...agentEvent,
   event: "CONVERSATION_WITH_TEAM",
   payload: {
     conversationId: "0199a000-0000-7000-8000-000000000060",
@@ -154,12 +161,12 @@ const withTeam = {
   },
 };
 const doNotContact = {
-  ...tenantEvent,
+  ...agentEvent,
   event: "DO_NOT_CONTACT",
   payload: { person: { externalPersonId: "dr-rui" } },
 };
 const addressProven = {
-  ...tenantEvent,
+  ...agentEvent,
   event: "ADDRESS_PROVEN",
   payload: {
     person: { externalPersonId: "dr-rui" },
@@ -169,12 +176,12 @@ const addressProven = {
   },
 };
 const back = {
-  ...tenantEvent,
+  ...agentEvent,
   event: "CONVERSATION_BACK",
   payload: { conversationId: "0199a000-0000-7000-8000-000000000060", cause: "TEAM_MESSAGE" },
 };
 const memberJoined = {
-  ...tenantEvent,
+  ...agentEvent,
   event: "GROUP_MEMBER_JOINED",
   payload: {
     groupId: "account-1:120363000000000001@g.us",
@@ -188,10 +195,11 @@ const memberJoined = {
     participation: "PARTICIPATE",
   },
 };
-const numberStopped = { ...tenantEvent, event: "NUMBER_STOPPED", payload: { reason: "UNLINKED" } };
-const connectionTried = { ...tenantEvent, event: "CONNECTION_TRIED", payload: {} };
+const numberStopped = { ...agentEvent, event: "NUMBER_STOPPED", payload: { reason: "UNLINKED" } };
+const { externalAgentId: _agent, ...tenantEvent } = agentEvent;
+const appTried = { ...tenantEvent, event: "APP_TRIED", payload: {} };
 const participantChanged = {
-  ...tenantEvent,
+  ...agentEvent,
   workId: "0199a000-0000-7000-8000-000000000050",
   externalRequestId: "finding-881",
   sequence: 4,
@@ -230,6 +238,14 @@ const approvalRequested = {
     },
   },
 };
+/** Which agents use a rule or a source, and whether it is accepted. */
+const usedBy = [
+  [null, true],
+  [["reception"], true],
+  [["reception", "billing"], true],
+  [[], false],
+  [["reception", "reception"], false],
+] as const;
 const AnyObjectSchema = z.record(z.string(), z.unknown());
 type UnknownEvent = Extract<ReceivedOutboxEvent, Record<"event", "UNKNOWN">>;
 
@@ -274,9 +290,9 @@ function schemaOfBytes(bytes: number): unknown
   return { type: "object", title: "x".repeat(bytes - empty) };
 }
 
-describe("What an application sends", () =>
+describe("What an app sends", () =>
 {
-  it.each(acceptedInputs)("accepts the 0.1.0 %s and refuses a misspelled field", (_name, schema, input) =>
+  it.each(acceptedInputs)("accepts the 0.4.0 %s and refuses a misspelled field", (_name, schema, input) =>
   {
     expect(schema.safeParse(input).error).toBeUndefined();
     expect(accepts(schema, { ...AnyObjectSchema.parse(input), misspelled: true })).toBe(
@@ -286,7 +302,11 @@ describe("What an application sends", () =>
 
   it("changes the name of a person, their time zone or both, and nothing else", () =>
   {
-    const person = { externalTenantId: "home", person: { externalPersonId: "ana" } };
+    const person = {
+      externalTenantId: "home",
+      externalAgentId: "reception",
+      person: { externalPersonId: "ana" },
+    };
     const byRuntimesId = { ...person, person: { personId: "01900000-0000-7000-8000-000000000001" } };
     for (const change of [{ name: "Ana" }, { timeZone: "Europe/Lisbon" }])
     {
@@ -301,9 +321,18 @@ describe("What an application sends", () =>
 
   it("names a group and people already known, and lists each person once", () =>
   {
-    const group = { externalTenantId: "home", groupId: "01900000-0000-7000-8000-000000000002" };
+    const group = {
+      externalTenantId: "home",
+      externalAgentId: "reception",
+      groupId: "01900000-0000-7000-8000-000000000002",
+    };
     const ana = { externalPersonId: "ana" };
-    const created = { externalTenantId: "home", name: "Family", members: [ana] };
+    const created = {
+      externalTenantId: "home",
+      externalAgentId: "reception",
+      name: "Family",
+      members: [ana],
+    };
     expect(CreateGroupSchema.parse(created)).toEqual(created);
     expect(accepts(CreateGroupSchema, { ...created, members: [] })).toBe(false);
     expect(accepts(CreateGroupSchema, { ...created, members: [ana, ana] })).toBe(false);
@@ -329,24 +358,40 @@ describe("What an application sends", () =>
       expect(accepts(schema, { ...group, person: ana })).toBe(false);
     }
     expect(accepts(ReturnConversationSchema, group)).toBe(true);
-    expect(accepts(ReturnConversationSchema, { externalTenantId: "home", person: ana })).toBe(true);
+    expect(
+      accepts(ReturnConversationSchema, {
+        externalTenantId: "home",
+        externalAgentId: "reception",
+        person: ana,
+      }),
+    ).toBe(true);
     expect(accepts(ReturnConversationSchema, { ...group, person: ana })).toBe(false);
-    expect(accepts(ReturnConversationSchema, { externalTenantId: "home" })).toBe(false);
-    expect(accepts(ListGroupsSchema, { externalTenantId: "home", person: ana })).toBe(true);
+    expect(accepts(ReturnConversationSchema, { externalTenantId: "home", externalAgentId: "reception" }))
+      .toBe(false);
+    expect(accepts(ListGroupsSchema, { externalTenantId: "home", externalAgentId: "reception", person: ana }))
+      .toBe(true);
     const address = { channel: "WHATSAPP", address: "+550000000001" };
-    expect(accepts(FindPersonSchema, { externalTenantId: "home", address })).toBe(true);
+    expect(accepts(FindPersonSchema, { externalTenantId: "home", externalAgentId: "reception", address }))
+      .toBe(true);
   });
 
   it("asks for the proof of an address in a text that says the code, and confirms it to who has the address", () =>
   {
     const person = { externalPersonId: "ana" };
     const address = { channel: "WHATSAPP", address: "+550000000001" };
-    const proof = { externalTenantId: "home", person, address, text: "Send {code} from {number}." };
+    const proof = {
+      externalTenantId: "home",
+      externalAgentId: "reception",
+      person,
+      address,
+      text: "Send {code} from {number}.",
+    };
     expect(ProveAddressSchema.parse(proof)).toEqual(proof);
     expect(accepts(ProveAddressSchema, { ...proof, text: "Send the code." })).toBe(false);
     expect(accepts(ProveAddressSchema, withNewFields(proof))).toBe(false);
     const identified = {
       externalTenantId: "home",
+      externalAgentId: "reception",
       person,
       addresses: [address],
       confirmationText: "This number is yours now.",
@@ -355,9 +400,13 @@ describe("What an application sends", () =>
     expect(accepts(IdentifyPersonSchema, { ...identified, confirmationText: " " })).toBe(false);
   });
 
-  it("identifies someone by the application's own id alone, and by nothing else without an address", () =>
+  it("identifies someone by the app's own id alone, and by nothing else without an address", () =>
   {
-    const call = { externalTenantId: "home", person: { externalPersonId: "dora" } };
+    const call = {
+      externalTenantId: "home",
+      externalAgentId: "reception",
+      person: { externalPersonId: "dora" },
+    };
     expect(IdentifyPersonSchema.parse(call)).toEqual(call);
     expect(accepts(IdentifyPersonSchema, { ...call, addresses: [], registered: true })).toBe(true);
     for (const addresses of [undefined, []])
@@ -371,7 +420,12 @@ describe("What an application sends", () =>
 
   it("registers someone made up to try an agent only by an id of its own, and with nothing else", () =>
   {
-    const trial = { externalTenantId: "clinic-1", externalPersonId: "trial-ana", trial: true };
+    const trial = {
+      externalTenantId: "clinic-1",
+      externalAgentId: "reception",
+      externalPersonId: "trial-ana",
+      trial: true,
+    };
     expect(IdentifyPersonSchema.parse(trial)).toEqual(trial);
     for (
       const wrong of [
@@ -382,11 +436,15 @@ describe("What an application sends", () =>
         { registered: true },
       ]
     ) expect(accepts(IdentifyPersonSchema, { ...trial, ...wrong })).toBe(false);
-    const known = { externalTenantId: "clinic-1", person: { externalPersonId: "ana" } };
+    const known = {
+      externalTenantId: "clinic-1",
+      externalAgentId: "reception",
+      person: { externalPersonId: "ana" },
+    };
     expect(accepts(IdentifyPersonSchema, { ...known, trial: true })).toBe(false);
   });
 
-  it("answers a group that an older application still reads after it grows", () =>
+  it("answers a group that an older app still reads after it grows", () =>
   {
     const member = {
       personId: "01900000-0000-7000-8000-000000000001",
@@ -400,7 +458,7 @@ describe("What an application sends", () =>
     expect(ReceivedGroupDetailsSchema.parse(withNewFields(group))).toEqual(group);
   });
 
-  it("answers a profile that an older application still reads after it grows", () =>
+  it("answers a profile that an older app still reads after it grows", () =>
   {
     const profile = {
       personId: "01900000-0000-7000-8000-000000000001",
@@ -420,7 +478,7 @@ describe("What an application sends", () =>
       ...fact,
       urgency: "NORMAL",
       validOutsideHours: false,
-      needsApplicationConfirmation: false,
+      needsAppConfirmation: false,
       actions: [{ ...action, approval: "REQUIRED" }],
     });
     expectTypeOf<Action["approval"]>().toEqualTypeOf<"FREE" | "REQUIRED">();
@@ -482,34 +540,35 @@ describe("What an application sends", () =>
   it("changes only the fields given, with no default", () =>
   {
     expect(ChangeRequestSchema.parse(inputs.changeRequest)).toEqual(inputs.changeRequest);
-    const { externalTenantId, externalRequestId } = inputs.changeRequest;
-    expect(accepts(ChangeRequestSchema, { externalTenantId, externalRequestId })).toBe(false);
+    const { externalTenantId, externalAgentId, externalRequestId } = inputs.changeRequest;
+    expect(accepts(ChangeRequestSchema, { externalTenantId, externalAgentId, externalRequestId })).toBe(
+      false,
+    );
     expect(accepts(ChangeRequestSchema, { ...inputs.changeRequest, goal: "One", fact: "Two" })).toBe(false);
     expect(accepts(ChangeRequestSchema, { ...inputs.changeRequest, kind: "FACT" })).toBe(false);
   });
 
-  it("changes only the fields given of a tenant, and never brings a default back", () =>
+  it("changes only the fields given of an agent, and never brings a default back", () =>
   {
-    const { externalTenantId } = tenants.change;
-    const change = { externalTenantId, name: "Hospital One" };
-    expect(ChangeTenantSettingsSchema.parse(change)).toEqual(change);
-    expect(ChangeTenantSettingsSchema.parse(tenants.change)).toEqual(tenants.change);
-    expect(accepts(ChangeTenantSettingsSchema, { externalTenantId })).toBe(false);
-    expect(accepts(ChangeTenantSettingsSchema, { externalTenantId, status: "PAUSED" })).toBe(false);
+    const { externalTenantId, externalAgentId } = agents.change;
+    const change = { externalTenantId, externalAgentId, name: "Reception" };
+    expect(ChangeAgentSchema.parse(change)).toEqual(change);
+    expect(ChangeAgentSchema.parse(agents.change)).toEqual(agents.change);
+    expect(accepts(ChangeAgentSchema, { externalTenantId, externalAgentId })).toBe(false);
+    expect(accepts(ChangeAgentSchema, { externalTenantId, externalAgentId, status: "PAUSED" })).toBe(false);
   });
 
   it.each([
     ["personality", true],
     ["retentionDays", true],
     ["approvalRequirements", true],
-    ["applicationAnswerMinutes", true],
+    ["appAnswerMinutes", true],
     ["maximumActiveContacts", true],
-    ["team", true],
     ["groupWorkDecidedBy", true],
     ["memoryExcludedSubjects", true],
     ["workEnabled", true],
     ["memoryEnabled", true],
-    ["tenantDataPeople", true],
+    ["agentDataPeople", true],
     ["groupsEnabled", true],
     ["groupSpeaksBySelf", true],
     ["approvalEnabled", true],
@@ -520,42 +579,45 @@ describe("What an application sends", () =>
     ["open", true],
     ["answeredNumbers", true],
     ["spendingLimitUsd", true],
+    ["services", true],
     ["capabilities", false],
     ["name", false],
     ["contactHours", false],
     ["timeZone", false],
     ["locale", false],
     ["status", false],
-  ])("removes %s of a tenant with null: %s", (field, accepted) =>
+  ])("removes %s of an agent with null: %s", (field, accepted) =>
   {
-    const change = { externalTenantId: "hospital-1", [field]: null };
-    expect(accepts(ChangeTenantSettingsSchema, change)).toBe(accepted);
+    const change = { externalTenantId: "hospital-1", externalAgentId: "reception", [field]: null };
+    expect(accepts(ChangeAgentSchema, change)).toBe(accepted);
   });
 
-  it("changes one capability of a tenant without naming the others", () =>
+  it("changes one capability of an agent without naming the others", () =>
   {
     for (const groups of [{ enabled: true, settings: { when: ["CALLED"] } }, { enabled: false }])
     {
-      const change = { externalTenantId: "hospital-1", capabilities: { groups } };
-      expect(ChangeTenantSettingsSchema.parse(change)).toEqual(change);
+      const change = {
+        externalTenantId: "hospital-1",
+        externalAgentId: "reception",
+        capabilities: { groups },
+      };
+      expect(ChangeAgentSchema.parse(change)).toEqual(change);
     }
   });
 
-  it("takes the customer's rule of a capability whole or refuses it, and only for an agent", () =>
+  it("takes the customer's rule of a capability whole or refuses it", () =>
   {
-    const saying = (rule: unknown) => ({ capabilities: { "follow-up": { enabled: true, rule } } });
     const accepted = (rule: unknown) =>
-      accepts(ChangeApplicationSchema, { externalApplicationId: "agent-1", settings: saying(rule) });
+      accepts(ChangeAgentSchema, {
+        externalTenantId: "bakery",
+        externalAgentId: "reception",
+        capabilities: { "follow-up": { enabled: true, rule } },
+      });
     expect(["Twice more, once a day", "a".repeat(1000), null].map(accepted)).toEqual([true, true, true]);
     expect(["a".repeat(1001), "", " \n", 3].map(accepted)).toEqual([false, false, false, false]);
-    for (const rule of ["Twice more, once a day", null])
-    {
-      const change = { externalTenantId: "hospital-1", ...saying(rule) };
-      expect(accepts(ChangeTenantSettingsSchema, change)).toBe(false);
-    }
   });
 
-  it("reads the installed capabilities of a tenant, also what a newer Runtime added", () =>
+  it("reads the installed capabilities of an agent, also what a newer Runtime added", () =>
   {
     const followUp = {
       name: "follow-up",
@@ -575,8 +637,8 @@ describe("What an application sends", () =>
   {
     for (
       const [schema, base] of [
-        [TenantSettingsSchema, inputs.tenantSettings],
-        [ChangeTenantSettingsSchema, { externalTenantId: "hospital-1" }],
+        [CreateAgentSchema, inputs.createAgent],
+        [ChangeAgentSchema, { externalTenantId: "hospital-1", externalAgentId: "reception" }],
       ] as const
     )
     {
@@ -600,152 +662,182 @@ describe("What an application sends", () =>
     [{ kind: "PHONE" }, false],
   ])("sends a person whose question has no answer to %j: %s", (notFoundPlace, accepted) =>
   {
-    expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, notFoundPlace })).toBe(accepted);
-    const agent = { externalApplicationId: "bakery-agent", settings: { notFoundPlace } };
-    expect(accepts(ChangeApplicationSchema, agent)).toBe(accepted);
+    expect(accepts(CreateAgentSchema, { ...inputs.createAgent, notFoundPlace })).toBe(accepted);
+    const agent = { externalTenantId: "bakery", externalAgentId: "reception", notFoundPlace };
+    expect(accepts(ChangeAgentSchema, agent)).toBe(accepted);
   });
 
   it("changes an agent's personality field by field, and says what changes", () =>
   {
-    const agent = { externalApplicationId: "bakery-agent" };
+    const agent = { externalTenantId: "bakery", externalAgentId: "reception" };
     // A field that PersonalitySchema gains can be changed too.
     for (const field of Object.keys(PersonalitySchema.shape))
     {
-      expect(accepts(ChangeApplicationSchema, { ...agent, personality: { [field]: null } }), field).toBe(
+      expect(accepts(ChangeAgentSchema, { ...agent, personality: { [field]: null } }), field).toBe(
         true,
       );
     }
     for (const personality of [null, { name: "Bia" }, { name: "Bia", tone: null }])
     {
-      expect(accepts(ChangeApplicationSchema, { ...agent, personality })).toBe(true);
+      expect(accepts(ChangeAgentSchema, { ...agent, personality })).toBe(true);
     }
     for (const personality of [{}, { name: "" }, { voice: "low" }])
     {
-      expect(accepts(ChangeApplicationSchema, { ...agent, personality })).toBe(false);
+      expect(accepts(ChangeAgentSchema, { ...agent, personality })).toBe(false);
     }
   });
 
-  it("changes an agent's general setup, and never what belongs to one tenant", () =>
+  it("creates an agent with its name alone, and leaves its setup only when told", () =>
   {
-    const agent = { externalApplicationId: "bakery-agent" };
-    expect(accepts(CreateApplicationSchema, { ...agent, name: "Bakery" })).toBe(true);
-    expect(accepts(CreateApplicationSchema, { ...agent, name: "Bakery", settings: { open: true } })).toBe(
-      false,
-    );
-    expect(accepts(ChangeApplicationSchema, agent)).toBe(false);
-    expect(accepts(ChangeApplicationSchema, { ...agent, settings: {} })).toBe(false);
+    const agent = { externalTenantId: "bakery", externalAgentId: "reception" };
+    expect(accepts(CreateAgentSchema, { ...agent, name: "Reception" })).toBe(true);
+    expect(accepts(CreateAgentSchema, agent)).toBe(false);
+    expect(accepts(CreateAgentSchema, { ...agent, name: "Reception", status: "ACTIVE" })).toBe(false);
     for (
-      const settings of [
-        { open: true },
-        { teamHours: null },
-        { notFoundPlace: { kind: "TEAM" } },
-        { notFoundPlace: null },
-        { workEnabled: false, memoryEnabled: null },
-        { answers: "REGISTERED", services: ["providers"] },
-        { capabilities: { negotiation: { enabled: false } } },
-      ]
+      const [change, accepted] of [
+        [{ leaveSetup: true }, true],
+        [{ leaveSetup: true, timeZone: "America/Sao_Paulo", locale: "pt-BR" }, true],
+        [{ leaveSetup: false }, false],
+        [{ status: "ACTIVE" }, true],
+        [{ status: "INACTIVE" }, true],
+        [{ status: "SETUP" }, false],
+        [{ services: ["providers"] }, true],
+        [{ services: ["providers", "providers"] }, false],
+        [{}, false],
+      ] as const
     )
     {
-      expect(accepts(ChangeApplicationSchema, { ...agent, settings })).toBe(true);
-    }
-    for (
-      const settings of [
-        { name: "Bakery" },
-        { team: [] },
-        { tenantDataPeople: [] },
-        { answeredNumbers: [] },
-        { status: "INACTIVE" },
-        { services: ["providers", "providers"] },
-        { timeZone: null },
-      ]
-    )
-    {
-      expect(accepts(ChangeApplicationSchema, { ...agent, settings })).toBe(false);
+      expect(accepts(ChangeAgentSchema, { ...agent, ...change }), JSON.stringify(change)).toBe(accepted);
     }
   });
 
-  it("sums up between one and fifty agents at once, each named once", () =>
+  it("sums up between one and fifty agents of a tenant at once, each named once", () =>
   {
     const ids = Array.from({ length: 51 }, (_, index) => `agent-${String(index)}`);
     for (
-      const [externalApplicationIds, accepted] of [
+      const [externalAgentIds, accepted] of [
         [ids.slice(0, 1), true],
         [ids.slice(0, 50), true],
         [ids, false],
         [[], false],
-        [["bakery", "bakery"], false],
+        [["reception", "reception"], false],
       ] as const
     )
     {
-      expect(accepts(SummarizeApplicationsSchema, { externalApplicationIds })).toBe(accepted);
+      expect(accepts(SummarizeAgentsSchema, { externalTenantId: "bakery", externalAgentIds })).toBe(accepted);
+      expect(accepts(SummarizeAgentsSchema, { externalAgentIds })).toBe(false);
     }
   });
 
   it("reads what a newer Runtime added to the summary of an agent", () =>
   {
-    const application = {
-      externalApplicationId: "bakery",
-      name: "Bakery",
-      personality: {},
-      settings: {},
-      createdAt: "2026-12-29T12:00:00Z",
+    const summary = { agent: agents.agent, workInProgress: 0, activeToday: 0, hasConversations: false };
+    expect(AgentSummariesSchema.parse({ summaries: [summary] })).toEqual({ summaries: [summary] });
+    const newer = {
+      summaries: [{ ...summary, agent: { ...agents.agent, status: "ENDING" }, waiting: [] }],
     };
-    const summary = { application, status: null, workInProgress: 0, activeToday: 0, hasConversations: false };
-    expect(ApplicationSummariesSchema.parse({ summaries: [summary] })).toEqual({ summaries: [summary] });
-    const newer = { summaries: [{ ...summary, status: "ENDING", waiting: [] }] };
-    expect(accepts(ApplicationSummariesSchema, newer)).toBe(false);
-    expect(ReceivedApplicationSummariesSchema.parse(newer)).toEqual({
-      summaries: [{ ...summary, status: "UNKNOWN" }],
+    expect(accepts(AgentSummariesSchema, newer)).toBe(false);
+    expect(ReceivedAgentSummariesSchema.parse(newer)).toEqual({
+      summaries: [{ ...summary, agent: { ...agents.agent, status: "UNKNOWN" } }],
     });
   });
 
-  it("offers in the general setup every setting of a tenant but its own", () =>
+  it("changes and tells every setting of an agent", () =>
   {
-    const own = [
-      "externalTenantId",
-      "name",
-      "team",
-      "tenantDataPeople",
-      "answeredNumbers",
-      "spendingLimitUsd",
-    ];
-    expect(Object.keys(TenantOwnSettingsSchema.shape).sort()).toEqual([...own].sort());
-    expect(Object.keys(ChangeTenantOwnSettingsSchema.shape).sort()).toEqual([...own, "status"].sort());
-    // The personality has its own place on the agent, and answers says what answersStrangers does.
-    const elsewhere = ["personality", "answersStrangers"];
-    const general = Object.keys(TenantSettingsSchema.shape)
-      .filter((name) => ![...own, ...elsewhere].includes(name));
-    expect(Object.keys(ApplicationSettingsSchema.shape).sort()).toEqual([...general, "services"].sort());
-  });
-
-  it("changes every setting of a tenant, and only them", () =>
-  {
-    const settings = Object.keys(TenantSettingsSchema.shape);
-    expect(Object.keys(ChangeTenantSettingsSchema.shape).sort()).toEqual([...settings, "status"].sort());
+    const settings = Object.keys(CreateAgentSchema.shape);
+    expect(Object.keys(ChangeAgentSchema.shape).sort())
+      .toEqual([...settings, "status", "leaveSetup"].sort());
     const told = [
       "status",
       "createdAt",
       "wroteWhileOff",
       "onAt",
+      "owners",
       "lastUnknownNumber",
       "workInProgress",
       "spentUsd",
     ];
-    expect(Object.keys(TenantSchema.shape).sort()).toEqual([...settings, ...told].sort());
+    expect(Object.keys(AgentSchema.shape).sort()).toEqual([...settings, ...told].sort());
+    expect(Object.keys(ReceivedAgentSchema.shape).sort()).toEqual([...settings, ...told].sort());
   });
 
-  it("takes a maximum to spend of zero or more, and null only to remove it", () =>
+  it("takes a maximum to spend of zero or more, of a tenant or one agent, and null only to remove it", () =>
   {
     const tenant = { externalTenantId: "bakery", name: "Bakery" };
+    const agent = { ...tenant, externalAgentId: "reception" };
     for (
-      const [spendingLimitUsd, accepted] of [[0, true], [5, true], [0.25, true], [-1, false], ["5", false]]
+      const [creates, changes, named] of [
+        [CreateTenantSchema, ChangeTenantSchema, tenant],
+        [CreateAgentSchema, ChangeAgentSchema, agent],
+      ] as const
     )
     {
-      expect(accepts(TenantOwnSettingsSchema, { ...tenant, spendingLimitUsd })).toBe(accepted);
-      expect(accepts(ChangeTenantOwnSettingsSchema, { ...tenant, spendingLimitUsd })).toBe(accepted);
+      for (
+        const [spendingLimitUsd, accepted] of [[0, true], [5, true], [0.25, true], [-1, false], ["5", false]]
+      )
+      {
+        expect(accepts(creates, { ...named, spendingLimitUsd })).toBe(accepted);
+        expect(accepts(changes, { ...named, spendingLimitUsd })).toBe(accepted);
+      }
+      expect(accepts(creates, { ...named, spendingLimitUsd: null })).toBe(false);
+      expect(accepts(changes, { ...named, spendingLimitUsd: null })).toBe(true);
     }
-    expect(accepts(TenantOwnSettingsSchema, { ...tenant, spendingLimitUsd: null })).toBe(false);
-    expect(accepts(ChangeTenantOwnSettingsSchema, { ...tenant, spendingLimitUsd: null })).toBe(true);
+  });
+
+  it("keeps the owners in the tenant, each once and always with a phone", () =>
+  {
+    const ana = { externalPersonId: "ana", name: "Ana", phone: "+5520080000001" };
+    const rui = { externalPersonId: "rui", phone: "+5520080000002" };
+    const tenant = {
+      externalTenantId: "bakery",
+      name: "Bakery",
+      owners: [ana, rui],
+      spendingLimitUsd: null,
+      spentUsd: 1.5,
+      createdAt: "2026-12-29T12:00:00Z",
+    };
+    expect(TenantSchema.parse(tenant)).toEqual(tenant);
+    expect(accepts(TenantSchema, withNewFields(tenant))).toBe(false);
+    expect(ReceivedTenantSchema.parse(withNewFields(tenant))).toEqual(tenant);
+    for (
+      const [owners, accepted] of [
+        [[ana, rui], true],
+        [[], true],
+        [null, true],
+        [[ana, { ...ana, phone: rui.phone }], false],
+        [[{ externalPersonId: "ana" }], false],
+        [[{ phone: ana.phone }], false],
+      ] as const
+    )
+    {
+      expect(accepts(ChangeTenantSchema, { externalTenantId: "bakery", owners })).toBe(accepted);
+    }
+    expect(accepts(ChangeTenantSchema, { externalTenantId: "bakery" })).toBe(false);
+    expect(accepts(CreateTenantSchema, { externalTenantId: "bakery", name: "Bakery", owners: [ana] })).toBe(
+      true,
+    );
+  });
+
+  it("reads the tenants of a platform and the agents of a tenant, in pages", () =>
+  {
+    const tenants = { tenants: [{ externalTenantId: "bakery", name: "Bakery" }], next: null };
+    expect(TenantPageSchema.parse(tenants)).toEqual(tenants);
+    expect(ReceivedTenantPageSchema.parse(withNewFields(tenants))).toEqual(tenants);
+    const reception = { externalAgentId: "reception", name: "Reception", status: "SETUP" };
+    const page = { agents: [reception], next: "next-page" };
+    expect(AgentPageSchema.parse(page)).toEqual(page);
+    expect(ReceivedAgentPageSchema.parse({ ...page, agents: [{ ...reception, status: "ENDING" }] }))
+      .toEqual({ ...page, agents: [{ ...reception, status: "UNKNOWN" }] });
+  });
+
+  it("erases a person in one agent, or in every agent of the tenant by the id that they share", () =>
+  {
+    const everywhere = { externalTenantId: "bakery", externalPersonId: "ana" };
+    expect(EraseTenantPersonSchema.parse(everywhere)).toEqual(everywhere);
+    const personId = "0199a000-0000-7000-8000-000000000005";
+    expect(accepts(EraseTenantPersonSchema, { externalTenantId: "bakery", personId })).toBe(false);
+    expect(accepts(ErasePersonSchema, { externalTenantId: "bakery", person: { externalPersonId: "ana" } }))
+      .toBe(false);
   });
 
   it("names a person by one id, once", () =>
@@ -770,21 +862,21 @@ describe("What an application sends", () =>
       .toBe(false);
   });
 
-  it("lets only who asked decide in a group, and excludes no subject, unless the application says otherwise", () =>
+  it("lets only who asked decide in a group, and excludes no subject, unless the app says otherwise", () =>
   {
     const said = { groupWorkDecidedBy: "ANY_MEMBER", memoryExcludedSubjects: ["anything clinical"] };
-    expect(TenantSettingsSchema.parse(inputs.tenantSettings)).toMatchObject({
+    expect(CreateAgentSchema.parse(inputs.createAgent)).toMatchObject({
       groupWorkDecidedBy: "REQUESTER",
       memoryExcludedSubjects: [],
     });
-    // An agent works and remembers unless its application turns that off.
-    expect(TenantSettingsSchema.parse(inputs.tenantSettings)).toMatchObject({
+    // An agent works and remembers unless its app turns that off.
+    expect(CreateAgentSchema.parse(inputs.createAgent)).toMatchObject({
       workEnabled: true,
       memoryEnabled: true,
     });
-    expect(TenantSettingsSchema.parse({ ...inputs.tenantSettings, ...said })).toMatchObject(said);
-    const change = { externalTenantId: "hospital-1", ...said };
-    expect(ChangeTenantSettingsSchema.parse(change)).toEqual(change);
+    expect(CreateAgentSchema.parse({ ...inputs.createAgent, ...said })).toMatchObject(said);
+    const change = { externalTenantId: "hospital-1", externalAgentId: "reception", ...said };
+    expect(ChangeAgentSchema.parse(change)).toEqual(change);
     for (
       const wrong of [
         { groupWorkDecidedBy: "OWNER" },
@@ -793,69 +885,68 @@ describe("What an application sends", () =>
       ]
     )
     {
-      expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, ...wrong })).toBe(false);
-      expect(accepts(ChangeTenantSettingsSchema, { ...change, ...wrong })).toBe(false);
+      expect(accepts(CreateAgentSchema, { ...inputs.createAgent, ...wrong })).toBe(false);
+      expect(accepts(ChangeAgentSchema, { ...change, ...wrong })).toBe(false);
     }
-    const tenant = { ...tenants.tenant, ...said };
-    expect(TenantSchema.parse(tenant)).toEqual(tenant);
-    expect(ReceivedTenantSchema.parse(tenant)).toEqual(tenant);
-    expect(ReceivedTenantSchema.parse({ ...tenant, groupWorkDecidedBy: "ADDED_LATER" }).groupWorkDecidedBy)
+    const agent = { ...agents.agent, ...said };
+    expect(AgentSchema.parse(agent)).toEqual(agent);
+    expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
+    expect(ReceivedAgentSchema.parse({ ...agent, groupWorkDecidedBy: "ADDED_LATER" }).groupWorkDecidedBy)
       .toBe("UNKNOWN");
   });
 
-  it("talks to 3 people at a time for one work, unless the application gives another number", () =>
+  it("talks to 3 people at a time for one work, unless the app gives another number", () =>
   {
-    expect(TenantSettingsSchema.parse(inputs.tenantSettings).maximumActiveContacts).toBe(3);
+    expect(CreateAgentSchema.parse(inputs.createAgent).maximumActiveContacts).toBe(3);
     const said = { maximumActiveContacts: 10 };
-    expect(TenantSettingsSchema.parse({ ...inputs.tenantSettings, ...said })).toMatchObject(said);
-    const change = { externalTenantId: "hospital-1", ...said };
-    expect(ChangeTenantSettingsSchema.parse(change)).toEqual(change);
+    expect(CreateAgentSchema.parse({ ...inputs.createAgent, ...said })).toMatchObject(said);
+    const change = { externalTenantId: "hospital-1", externalAgentId: "reception", ...said };
+    expect(ChangeAgentSchema.parse(change)).toEqual(change);
     for (const maximumActiveContacts of [0, -1, 1.5])
     {
-      expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, maximumActiveContacts })).toBe(false);
-      expect(accepts(ChangeTenantSettingsSchema, { ...change, maximumActiveContacts })).toBe(false);
+      expect(accepts(CreateAgentSchema, { ...inputs.createAgent, maximumActiveContacts })).toBe(false);
+      expect(accepts(ChangeAgentSchema, { ...change, maximumActiveContacts })).toBe(false);
     }
-    const tenant = { ...tenants.tenant, ...said };
-    expect(TenantSchema.parse(tenant)).toEqual(tenant);
-    expect(ReceivedTenantSchema.parse(tenant)).toEqual(tenant);
-    expect(TenantSchema.parse(tenants.tenant).maximumActiveContacts).toBeUndefined();
+    const agent = { ...agents.agent, ...said };
+    expect(AgentSchema.parse(agent)).toEqual(agent);
+    expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
   });
 
-  it("lets nobody see the whole tenant's data, unless the application names up to 50 people, each once", () =>
+  it("lets nobody see all of the agent's data, unless the app names up to 50 people, each once", () =>
   {
     const numbered = (count: number): readonly unknown[] =>
       Array.from({ length: count }, (_, index) => ({ externalPersonId: `person-${String(index)}` }));
     const accountant = { externalPersonId: "accountant" };
-    expect(TenantSettingsSchema.parse(inputs.tenantSettings).tenantDataPeople).toEqual([]);
+    expect(CreateAgentSchema.parse(inputs.createAgent).agentDataPeople).toEqual([]);
     for (
-      const tenantDataPeople of [
+      const agentDataPeople of [
         [],
         [accountant, { personId: "0199a000-0000-7000-8000-000000000001" }],
         numbered(50),
       ]
     )
     {
-      const change = { externalTenantId: "hospital-1", tenantDataPeople };
-      const tenant = { ...tenants.tenant, tenantDataPeople };
-      expect(TenantSettingsSchema.parse({ ...inputs.tenantSettings, tenantDataPeople }).tenantDataPeople)
-        .toEqual(tenantDataPeople);
-      expect(ChangeTenantSettingsSchema.parse(change)).toEqual(change);
-      expect(TenantSchema.parse(tenant)).toEqual(tenant);
-      expect(ReceivedTenantSchema.parse(tenant)).toEqual(tenant);
+      const change = { externalTenantId: "hospital-1", externalAgentId: "reception", agentDataPeople };
+      const agent = { ...agents.agent, agentDataPeople };
+      expect(CreateAgentSchema.parse({ ...inputs.createAgent, agentDataPeople }).agentDataPeople)
+        .toEqual(agentDataPeople);
+      expect(ChangeAgentSchema.parse(change)).toEqual(change);
+      expect(AgentSchema.parse(agent)).toEqual(agent);
+      expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
     }
-    for (const tenantDataPeople of [numbered(51), [accountant, accountant], [{ name: "Ana" }]])
+    for (const agentDataPeople of [numbered(51), [accountant, accountant], [{ name: "Ana" }]])
     {
-      expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, tenantDataPeople })).toBe(false);
-      expect(accepts(ChangeTenantSettingsSchema, { externalTenantId: "hospital-1", tenantDataPeople })).toBe(
+      expect(accepts(CreateAgentSchema, { ...inputs.createAgent, agentDataPeople })).toBe(false);
+      expect(
+        accepts(ChangeAgentSchema, {
+          externalTenantId: "hospital-1",
+          externalAgentId: "reception",
+          agentDataPeople,
+        }),
+      ).toBe(
         false,
       );
     }
-  });
-
-  it("reads a tenant of the previous version, on both sides, without the people who see its data", () =>
-  {
-    expect(TenantSchema.parse(tenants.tenant).tenantDataPeople).toBeUndefined();
-    expect(ReceivedTenantSchema.parse(tenants.tenant).tenantDataPeople).toBeUndefined();
   });
 
   it("takes part in groups and answers strangers only when told to, and asks for OKs unless told not to", () =>
@@ -872,49 +963,43 @@ describe("What an application sends", () =>
       answersStrangers: true,
     };
     const everyReason = { ...onlyCalled, groupSpeaksBySelf: ["WORK_IN_PROGRESS", "CAN_HELP"] };
-    const unsaid = TenantSettingsSchema.parse(inputs.tenantSettings);
+    const unsaid = CreateAgentSchema.parse(inputs.createAgent);
     expect(unsaid).toMatchObject(defaults);
-    // Nobody said whom it answers, which the Runtime takes as only whom the application named.
+    // Nobody said whom it answers, which the Runtime takes as only whom the app named.
     expect(unsaid).not.toHaveProperty("answersStrangers");
     for (const said of [onlyCalled, everyReason])
     {
-      const change = { externalTenantId: "hospital-1", ...said };
-      const tenant = { ...tenants.tenant, ...said };
-      expect(TenantSettingsSchema.parse({ ...inputs.tenantSettings, ...said })).toMatchObject(said);
-      expect(ChangeTenantSettingsSchema.parse(change)).toEqual(change);
-      expect(TenantSchema.parse(tenant)).toEqual(tenant);
-      expect(ReceivedTenantSchema.parse(tenant)).toEqual(tenant);
+      const change = { externalTenantId: "hospital-1", externalAgentId: "reception", ...said };
+      const agent = { ...agents.agent, ...said };
+      expect(CreateAgentSchema.parse({ ...inputs.createAgent, ...said })).toMatchObject(said);
+      expect(ChangeAgentSchema.parse(change)).toEqual(change);
+      expect(AgentSchema.parse(agent)).toEqual(agent);
+      expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
     }
     for (const groupSpeaksBySelf of [["CAN_HELP", "CAN_HELP"], ["CALLED"]])
     {
-      expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, groupSpeaksBySelf })).toBe(false);
-      expect(accepts(ChangeTenantSettingsSchema, { externalTenantId: "hospital-1", groupSpeaksBySelf }))
+      expect(accepts(CreateAgentSchema, { ...inputs.createAgent, groupSpeaksBySelf })).toBe(false);
+      expect(
+        accepts(ChangeAgentSchema, {
+          externalTenantId: "hospital-1",
+          externalAgentId: "reception",
+          groupSpeaksBySelf,
+        }),
+      )
         .toBe(false);
     }
-    const later = { ...tenants.tenant, groupSpeaksBySelf: ["ADDED_LATER"] };
-    expect(ReceivedTenantSchema.parse(later).groupSpeaksBySelf).toEqual(["UNKNOWN"]);
+    const later = { ...agents.agent, groupSpeaksBySelf: ["ADDED_LATER"] };
+    expect(ReceivedAgentSchema.parse(later).groupSpeaksBySelf).toEqual(["UNKNOWN"]);
   });
 
-  it("reads a tenant of the previous version, on both sides, without the settings of groups, OKs and strangers", () =>
+  it("gives the app 30 minutes to answer, unless the agent or the request says otherwise", () =>
   {
-    for (const schema of [TenantSchema, ReceivedTenantSchema])
-    {
-      const tenant = schema.parse(tenants.tenant);
-      expect(tenant.groupsEnabled).toBeUndefined();
-      expect(tenant.groupSpeaksBySelf).toBeUndefined();
-      expect(tenant.approvalEnabled).toBeUndefined();
-      expect(tenant.answersStrangers).toBeUndefined();
-    }
-  });
-
-  it("gives the application 30 minutes to answer, unless the tenant or the request says otherwise", () =>
-  {
-    const { applicationAnswerMinutes, ...settings } = inputs.tenantSettings;
-    expect(TenantSettingsSchema.parse(inputs.tenantSettings).applicationAnswerMinutes)
-      .toBe(applicationAnswerMinutes);
-    expect(TenantSettingsSchema.parse(settings).applicationAnswerMinutes).toBe(30);
-    expect(RequestSchema.parse(finding)).toHaveProperty("applicationAnswerMinutes", 10);
-    expect(RequestSchema.parse(fact)).not.toHaveProperty("applicationAnswerMinutes");
+    const { appAnswerMinutes, ...settings } = inputs.createAgent;
+    expect(CreateAgentSchema.parse(inputs.createAgent).appAnswerMinutes)
+      .toBe(appAnswerMinutes);
+    expect(CreateAgentSchema.parse(settings).appAnswerMinutes).toBe(30);
+    expect(RequestSchema.parse(finding)).toHaveProperty("appAnswerMinutes", 10);
+    expect(RequestSchema.parse(fact)).not.toHaveProperty("appAnswerMinutes");
   });
 
   it.each([
@@ -944,12 +1029,12 @@ describe("What an application sends", () =>
     expect(accepts(RequestSchema, { ...fact, deadline: "2026-12-24T15:00:00" })).toBe(false);
   });
 
-  it("takes no spending limit, neither of a tenant nor of a request", () =>
+  it("takes no spending limit, by month, neither of an agent nor of a request", () =>
   {
     const limit = { monthlySpendingLimitUsd: "50.00" };
-    const { externalTenantId } = tenants.change;
-    expect(accepts(TenantSettingsSchema, { ...inputs.tenantSettings, ...limit })).toBe(false);
-    expect(accepts(ChangeTenantSettingsSchema, { externalTenantId, ...limit })).toBe(false);
+    const { externalTenantId, externalAgentId } = agents.change;
+    expect(accepts(CreateAgentSchema, { ...inputs.createAgent, ...limit })).toBe(false);
+    expect(accepts(ChangeAgentSchema, { externalTenantId, externalAgentId, ...limit })).toBe(false);
     expect(accepts(RequestSchema, { ...fact, ...limit })).toBe(false);
   });
 
@@ -958,14 +1043,14 @@ describe("What an application sends", () =>
     const withSettings = (capabilitySettings: unknown): unknown => ({ ...fact, capabilitySettings });
     const daily = { "follow-up": { unrequestedDailyLimit: 1 } };
     expect(RequestSchema.parse(withSettings(daily))).toMatchObject({ capabilitySettings: daily });
-    expect(accepts(RequestSchema, withSettings({ "of-the-application": { any: ["thing"] } }))).toBe(true);
+    expect(accepts(RequestSchema, withSettings({ "of-the-app": { any: ["thing"] } }))).toBe(true);
     expect(accepts(RequestSchema, withSettings({ negotiation: "up to 300" }))).toBe(false);
     const capabilities = { "follow-up": { enabled: true, settings: daily["follow-up"] } };
-    expect(TenantSettingsSchema.parse({ ...inputs.tenantSettings, capabilities })).toMatchObject({
+    expect(CreateAgentSchema.parse({ ...inputs.createAgent, capabilities })).toMatchObject({
       capabilities,
     });
-    expect(accepts(TenantSettingsSchema, {
-      ...inputs.tenantSettings,
+    expect(accepts(CreateAgentSchema, {
+      ...inputs.createAgent,
       capabilities: { "follow-up": { settings: daily["follow-up"] } },
     })).toBe(false);
   });
@@ -1076,13 +1161,19 @@ describe("What an application sends", () =>
   {
     const approver = { externalPersonId: "gym-owner" };
     const { approvalId } = approvalRequested.payload.approval;
-    const { externalTenantId, externalRequestId } = fact;
-    const change = { externalTenantId, externalRequestId };
+    const { externalTenantId, externalAgentId, externalRequestId } = fact;
+    const change = { externalTenantId, externalAgentId, externalRequestId };
     expect(RequestSchema.parse({ ...fact, approver })).toMatchObject({ approver });
     expect(ChangeRequestSchema.parse({ ...change, approver })).toEqual({ ...change, approver });
     expect(ChangeRequestSchema.parse({ ...change, approver: null })).toEqual({ ...change, approver: null });
     expect(accepts(RequestSchema, { ...fact, approver: [approver] })).toBe(false);
-    const named = { externalTenantId, workId: approvalRequested.workId, approvalId, approver };
+    const named = {
+      externalTenantId,
+      externalAgentId,
+      workId: approvalRequested.workId,
+      approvalId,
+      approver,
+    };
     expect(NameApproverSchema.parse(named)).toEqual(named);
     expect(accepts(NameApproverSchema, { ...named, approver: undefined })).toBe(false);
     expect(accepts(NameApproverSchema, { ...named, approver: null })).toBe(false);
@@ -1114,7 +1205,7 @@ describe("What the Runtime sends", () =>
       back,
       memberJoined,
       numberStopped,
-      connectionTried,
+      appTried,
     ].map((
       event,
     ) => event.event);
@@ -1122,7 +1213,7 @@ describe("What the Runtime sends", () =>
   });
 
   it.each(events.map((event) => [event.event, event] as const))(
-    "reads the 0.1.0 %s on both sides",
+    "reads the 0.4.0 %s on both sides",
     (_name, event) =>
     {
       expect(OutboxEventSchema.parse(event)).toEqual(event);
@@ -1135,7 +1226,7 @@ describe("What the Runtime sends", () =>
     const newer = withNewFields(event);
     expect(accepts(OutboxEventSchema, newer)).toBe(false);
     const data = event.payload.outcome?.data ?? event.payload.work?.outcome?.data;
-    // The data is the application's own shape, so nothing is taken from it.
+    // The data is the app's own shape, so nothing is taken from it.
     if (data == null) expect(ReceivedOutboxEventSchema.parse(newer)).toEqual(event);
     else expect(ReceivedOutboxEventSchema.parse(newer)).toMatchObject(event);
   });
@@ -1172,7 +1263,7 @@ describe("What the Runtime sends", () =>
     expect(again.match(/"UNKNOWN"/gu)).toHaveLength(text.match(/"ADDED_LATER"/gu)?.length ?? 0);
   });
 
-  it("tells of an OK taken back, which an application on the previous version reads as UNKNOWN", () =>
+  it("tells of an OK taken back, which an app on the previous version reads as UNKNOWN", () =>
   {
     const approved = {
       action: "book_visit",
@@ -1212,9 +1303,9 @@ describe("What the Runtime sends", () =>
     ["CONVERSATION_BACK", back],
     ["GROUP_MEMBER_JOINED", memberJoined],
     ["NUMBER_STOPPED", numberStopped],
-    ["CONNECTION_TRIED", connectionTried],
+    ["APP_TRIED", appTried],
   ])(
-    "tells the tenant of %s, on both sides and apart from any work",
+    "tells of %s, on both sides and apart from any work",
     (_name, event) =>
     {
       expect(OutboxEventSchema.parse(event)).toEqual(event);
@@ -1240,7 +1331,7 @@ describe("What the Runtime sends", () =>
     expect(ReceivedOutboxEventSchema.parse(free)).toEqual(free);
   });
 
-  it("tells of who entered a group without an id of the application, and never in a group that nobody enters", () =>
+  it("tells of who entered a group without an id of the app, and never in a group that nobody enters", () =>
   {
     const withPayload = (fields: object): unknown => ({
       ...memberJoined,
@@ -1276,7 +1367,7 @@ describe("What the Runtime sends", () =>
     }
   });
 
-  it("tells that an OK waits, for one person or for the application to say who", () =>
+  it("tells that an OK waits, for one person or for the app to say who", () =>
   {
     const { approval } = approvalRequested.payload;
     const withApproval = (value: object): unknown => ({
@@ -1294,7 +1385,7 @@ describe("What the Runtime sends", () =>
     expect(accepts(OutboxEventSchema, newer)).toBe(false);
     expect(ReceivedOutboxEventSchema.parse(newer)).toEqual(approvalRequested);
     const { approvalId, waitingFor, ...before } = approval;
-    // An approval inside a work may come without both, as in 0.1.0, and this event never does.
+    // An approval inside a work may come without both, and this event never does.
     expect(accepts(ApprovalSchema, before)).toBe(true);
     for (const missing of [{ ...before, approvalId }, { ...before, waitingFor }])
     {
@@ -1444,16 +1535,16 @@ describe("What the Runtime sends", () =>
     });
   });
 
-  it("sends the notices an application asks for, and none by default", () =>
+  it("sends the notices an app asks for, and none by default", () =>
   {
-    expect(ApplicationNoticesSchema.parse(undefined)).toEqual([]);
+    expect(AppNoticesSchema.parse(undefined)).toEqual([]);
     const all = ["CONTACT_CHECKED", "GROUP_MEMBER_JOINED", "NUMBER_STOPPED", "TALKED_WITH"];
-    expect(ApplicationNoticesSchema.parse(all)).toEqual(all);
-    expect(accepts(ApplicationNoticesSchema, ["TALKED_WITH", "TALKED_WITH"])).toBe(false);
-    expect(accepts(ApplicationNoticesSchema, ["WORK_CLOSED"])).toBe(false);
+    expect(AppNoticesSchema.parse(all)).toEqual(all);
+    expect(accepts(AppNoticesSchema, ["TALKED_WITH", "TALKED_WITH"])).toBe(false);
+    expect(accepts(AppNoticesSchema, ["WORK_CLOSED"])).toBe(false);
   });
 
-  it("tells what a work came from, as the application named it, only when there is something", () =>
+  it("tells what a work came from, as the app named it, only when there is something", () =>
   {
     const started = eventNamed("WORK_STARTED");
     expect(started.payload).not.toHaveProperty("originReference");
@@ -1479,42 +1570,42 @@ describe("What the Runtime sends", () =>
     );
   });
 
-  it("lists the groups of the tenant's number, and the application ignores new fields", () =>
+  it("lists the groups of the agent's number, and the app ignores new fields", () =>
   {
     const page = { groups: [{ groupId: "group-on-duty", name: "On duty" }], next: null };
     expect(GroupPageSchema.parse(page)).toEqual(page);
     expect(ReceivedGroupPageSchema.parse(withNewFields(page))).toEqual(page);
   });
 
-  it.each([["with every option", tenants.tenant], ["without options", tenants.tenantWithoutOptions]])(
-    "answers a tenant %s, and the application ignores new fields",
-    (_name, tenant) =>
+  it.each([["with every setting", agents.agent], ["in its setup", agents.agentInSetup]])(
+    "answers an agent %s, and the app ignores new fields",
+    (_name, agent) =>
     {
-      expect(TenantSchema.parse(tenant)).toEqual(tenant);
-      expect(ReceivedTenantSchema.parse(tenant)).toEqual(tenant);
-      const { capabilities, ...others } = tenant;
+      expect(AgentSchema.parse(agent)).toEqual(agent);
+      expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
+      const { capabilities, ...others } = agent;
       // A new name among the capabilities is one more capability, not a new field.
       const newer = { ...AnyObjectSchema.parse(withNewFields(others)), capabilities };
-      expect(accepts(TenantSchema, newer)).toBe(false);
-      expect(ReceivedTenantSchema.parse(newer)).toEqual(tenant);
+      expect(accepts(AgentSchema, newer)).toBe(false);
+      expect(ReceivedAgentSchema.parse(newer)).toEqual(agent);
     },
   );
 
-  it("reads what a newer Runtime added to a tenant", () =>
+  it("reads what a newer Runtime added to an agent", () =>
   {
     const added = { enabled: true, settings: { addedLater: [1] }, addedLater: true };
-    const newer = { ...tenants.tenant, status: "ADDED_LATER", capabilities: { "follow-up": added } };
-    expect(ReceivedTenantSchema.parse(newer)).toEqual({
-      ...tenants.tenant,
+    const newer = { ...agents.agent, status: "ADDED_LATER", capabilities: { "follow-up": added } };
+    expect(ReceivedAgentSchema.parse(newer)).toEqual({
+      ...agents.agent,
       status: "UNKNOWN",
       capabilities: { "follow-up": { enabled: true, settings: { addedLater: [1] } } },
     });
   });
 
-  it("leaves nothing out of a tenant", () =>
+  it("leaves nothing out of an agent", () =>
   {
-    const { retentionDays: _retentionDays, ...incomplete } = tenants.tenant;
-    expect(accepts(TenantSchema, incomplete)).toBe(false);
+    const { retentionDays: _retentionDays, ...incomplete } = agents.agent;
+    expect(accepts(AgentSchema, incomplete)).toBe(false);
   });
 
   it("sends instants in UTC", () =>
@@ -1546,14 +1637,12 @@ describe("What the Runtime sends", () =>
     expect(accepts(OutboxEventSchema, { ...event, payload: { work: changed } })).toBe(false);
   });
 
-  it("answers a connected app and its key, and the application ignores new fields", () =>
+  it("answers a connected app and its key, and the app ignores new fields", () =>
   {
-    const connection = {
-      connectionId: "01900000-0000-7000-8000-000000000001",
+    const app = {
+      appId: "01900000-0000-7000-8000-000000000001",
       name: "Shop",
-      setup: false,
-      receivesUnrequested: false,
-      changesAgent: false,
+      grants: [{ externalAgentId: "reception", receivesUnrequested: false, changesAgent: true }],
       webhookUrl: "https://acme.example/notices",
       webhookSecret: { ending: "x9Q=", previousEndsAt: null },
       failingNotices: { count: 2, since: "2026-12-24T17:31:05Z", status: 503 },
@@ -1569,7 +1658,7 @@ describe("What the Runtime sends", () =>
         endsAt: null,
       }],
     };
-    const created = { key: "jarvix_client_secret", clientId: "client", clientSecret: "secret", connection };
+    const created = { key: "jarvix_client_secret", clientId: "client", clientSecret: "secret", app };
     expect(CreatedKeySchema.parse(created)).toEqual(created);
     expect(accepts(CreatedKeySchema, withNewFields(created))).toBe(false);
     expect(ReceivedCreatedKeySchema.parse(withNewFields(created))).toEqual(created);
@@ -1579,7 +1668,14 @@ describe("What the Runtime sends", () =>
   {
     const site = { kind: "SITE", address: "https://acme.example/", language: "PORTUGUESE" };
     const call = { ...site, externalTenantId: "acme" };
-    expect(AddKnowledgeSourceSchema.parse(call)).toEqual(call);
+    expect(AddKnowledgeSourceSchema.parse(call)).toEqual({ ...call, externalAgentIds: null });
+    const sourceId = "0198f1a0-0000-7000-8000-000000000001";
+    for (const [externalAgentIds, accepted] of usedBy)
+    {
+      const change = { externalTenantId: "acme", sourceId, externalAgentIds };
+      expect(accepts(AddKnowledgeSourceSchema, { ...call, externalAgentIds })).toBe(accepted);
+      expect(accepts(ChangeKnowledgeSourceSchema, change)).toBe(accepted);
+    }
     for (
       const wrong of [
         { kind: "NOTE" },
@@ -1595,7 +1691,8 @@ describe("What the Runtime sends", () =>
     }
     const source = {
       ...site,
-      sourceId: "0198f1a0-0000-7000-8000-000000000001",
+      sourceId,
+      externalAgentIds: ["reception"],
       lastCheckedAt: null,
       lastError: null,
     };
@@ -1608,7 +1705,7 @@ describe("What the Runtime sends", () =>
     });
   });
 
-  it("answers a study with what it says and proposes, and the application ignores new fields", () =>
+  it("answers a study with what it says and proposes, and the app ignores new fields", () =>
   {
     const id = "0198f1a0-0000-7000-8000-000000000001";
     const statement = {
@@ -1666,6 +1763,7 @@ describe("What the Runtime sends", () =>
       origin: "OWNER",
       quote: null,
       address: null,
+      externalAgentIds: null,
       confirmedAt: "2026-12-31T12:00:00.000Z",
     };
     const list = {
@@ -1677,8 +1775,16 @@ describe("What the Runtime sends", () =>
     expect(ReceivedRuleListSchema.parse(newer)).toEqual({ rules: [{ ...rule, origin: "UNKNOWN" }] });
     expect(AddedRuleSchema.parse({ ruleId })).toEqual({ ruleId });
     const call = { externalTenantId: "acme", text: rule.text };
-    expect(AddRuleSchema.parse(call)).toEqual(call);
+    expect(AddRuleSchema.parse(call)).toEqual({ ...call, externalAgentIds: null });
     expect(ChangeRuleSchema.parse({ ...call, ruleId })).toEqual({ ...call, ruleId });
+    for (const [externalAgentIds, accepted] of usedBy)
+    {
+      expect(accepts(AddRuleSchema, { ...call, externalAgentIds })).toBe(accepted);
+      expect(accepts(ChangeRuleSchema, { externalTenantId: "acme", ruleId, externalAgentIds })).toBe(
+        accepted,
+      );
+    }
+    expect(accepts(ChangeRuleSchema, { externalTenantId: "acme", ruleId })).toBe(false);
     for (const text of ["", "   ", "x".repeat(1_001)])
     {
       expect(accepts(AddRuleSchema, { ...call, text })).toBe(false);
@@ -1686,7 +1792,7 @@ describe("What the Runtime sends", () =>
     }
   });
 
-  it("answers the number of a tenant with its codes, and the application ignores new fields", () =>
+  it("answers the number of an agent with its codes, and the app ignores new fields", () =>
   {
     const waiting = {
       number: "+5511087654321",
@@ -1696,17 +1802,17 @@ describe("What the Runtime sends", () =>
       pairingCode: "ABCD1234",
       wrongPhoneEnding: null,
     };
-    expect(TenantNumberSchema.parse(waiting)).toEqual(waiting);
-    expect(accepts(TenantNumberSchema, withNewFields(waiting))).toBe(false);
-    expect(ReceivedTenantNumberSchema.parse(withNewFields(waiting))).toEqual(waiting);
-    expect(ReceivedTenantNumberSchema.parse({ ...waiting, state: "ADDED_LATER" })).toMatchObject({
+    expect(AgentNumberSchema.parse(waiting)).toEqual(waiting);
+    expect(accepts(AgentNumberSchema, withNewFields(waiting))).toBe(false);
+    expect(ReceivedAgentNumberSchema.parse(withNewFields(waiting))).toEqual(waiting);
+    expect(ReceivedAgentNumberSchema.parse({ ...waiting, state: "ADDED_LATER" })).toMatchObject({
       state: "UNKNOWN",
     });
     for (
       const wrong of [{ qr: "2@text-of-the-code" }, { wrongPhoneEnding: "+5511087654321" }, { number: "Ana" }]
     )
     {
-      expect(accepts(TenantNumberSchema, { ...waiting, ...wrong })).toBe(false);
+      expect(accepts(AgentNumberSchema, { ...waiting, ...wrong })).toBe(false);
     }
     for (const oldDevice of [null, { name: null }, { name: "Google Chrome" }])
     {
@@ -1714,7 +1820,7 @@ describe("What the Runtime sends", () =>
       expect(ConnectedNumberSchema.parse(changed)).toEqual(changed);
       expect(ReceivedConnectedNumberSchema.parse(withNewFields(changed))).toEqual(changed);
     }
-    expect(accepts(TenantNumberSchema, { ...waiting, oldDevice: null })).toBe(false);
+    expect(accepts(AgentNumberSchema, { ...waiting, oldDevice: null })).toBe(false);
   });
 
   it.each([
@@ -1723,7 +1829,7 @@ describe("What the Runtime sends", () =>
     ["with a secret of its own", { name: "Shop", webhookSecret: "whsec_acme" }],
   ])("refuses to change a connected app %s", (_name, change) =>
   {
-    const connectionId = "01900000-0000-7000-8000-000000000001";
-    expect(accepts(ChangeConnectionSchema, { connectionId, ...change })).toBe(false);
+    const appId = "01900000-0000-7000-8000-000000000001";
+    expect(accepts(ChangeAppSchema, { externalTenantId: "acme", appId, ...change })).toBe(false);
   });
 });

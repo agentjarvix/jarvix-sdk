@@ -90,14 +90,14 @@ async function expectRefused(result: Promise<string>, reason: AccessRefusalReaso
 
 describe("the check of an access", () =>
 {
-  it("returns the application named by the access", async () =>
+  it("returns the platform named by the access", async () =>
   {
     expect(await createAccessVerifier(configuration)(await signAccess(claims))).toBe("app-hospital");
   });
 
-  it("reads the application from the configured claim", async () =>
+  it("reads the platform from the configured claim", async () =>
   {
-    const verify = createAccessVerifier({ ...configuration, applicationClaim: "azp" });
+    const verify = createAccessVerifier({ ...configuration, platformClaim: "azp" });
     expect(await verify(await signAccess({ ...claims, azp: "app-gym" }))).toBe("app-gym");
   });
 
@@ -106,8 +106,8 @@ describe("the check of an access", () =>
     ["audience", { ...claims, aud: "https://cities.test" }],
     ["expired", { ...claims, exp: 1 }],
     ["not_yet_valid", { ...claims, nbf: 99_999_999_999 }],
-    ["missing_application", { iss: issuer, aud: audience }],
-    ["missing_application", { ...claims, client_id: "" }],
+    ["missing_platform", { iss: issuer, aud: audience }],
+    ["missing_platform", { ...claims, client_id: "" }],
   ])("refuses with the reason %s the claims %j", async (reason, payload) =>
   {
     await expectRefused(createAccessVerifier(configuration)(await signAccess(payload)), reason);

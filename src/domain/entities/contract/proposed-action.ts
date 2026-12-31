@@ -2,7 +2,7 @@ import { z } from "zod";
 import { fitsBytes, RouteBodySchema } from "./bounded-json.ts";
 import { NameSchema } from "./values.ts";
 
-const anySite = "https://application.invalid";
+const anySite = "https://app.invalid";
 
 /** Whether a browser on any site would call this path there, exactly as it is written. */
 function staysOnItsSite(path: string): boolean
@@ -12,7 +12,7 @@ function staysOnItsSite(path: string): boolean
     && !path.includes("//");
 }
 
-/** One of the application's own routes: `/agents/1`, with no site, no `..` and no `//`. */
+/** One of the app's own routes: `/agents/1`, with no site, no `..` and no `//`. */
 export const RoutePathSchema = z.string().max(2_000).refine(staysOnItsSite, "Not the path of a route");
 
 const changesSize = "The changes are too large.";
@@ -33,7 +33,7 @@ const changeFields = {
 };
 
 /**
- * Something that an application's own tool proposes to the person, who does it with a button of the page, by their own
+ * Something that an app's own tool proposes to the person, who does it with a button of the page, by their own
  * session. The tool returns it as `action` in its structured content. The Runtime takes it to the page as it came, does
  * not carry it out, and no model writes any of it. The tool makes the changes from the same data as the body.
  */

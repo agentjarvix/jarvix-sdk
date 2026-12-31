@@ -5,8 +5,8 @@ import { PersonReferenceSchema } from "./person.ts";
 import { TextSchema, UtcInstantSchema } from "./values.ts";
 
 /**
- * Asks for an access of one person to their conversation with the agent, for a page of the application. Only the
- * application's server asks for it: its own key never reaches a browser.
+ * Asks for an access of one person to their conversation with the agent, for a page of the app. Only the
+ * app's server asks for it: its own key never reaches a browser.
  */
 export const CreateWebAccessSchema = z.strictObject({ person: PersonReferenceSchema });
 export type CreateWebAccess = z.infer<typeof CreateWebAccessSchema>;

@@ -10,12 +10,14 @@ export const webhookHeaders = {
   signature: "webhook-signature",
 } as const;
 
-/** What every notice to an application carries. Whoever sends it extends this with its own events and payloads. */
+/** What every notice to an app carries. Whoever sends it extends this with its own events and payloads. */
 export const EventEnvelopeSchema = z.strictObject({
   /** The same event may arrive twice, and its id tells it apart. */
   id: z.uuidv7(),
   event: z.string().min(1),
   externalTenantId: z.string().min(1),
+  /** The agent that it is about; absent when it is about the tenant and none of its agents. */
+  externalAgentId: z.string().min(1).optional(),
   /** Its place among the events of the same subject, which may skip numbers; null when it has no order. */
   sequence: z.int().positive().nullable(),
   /** In UTC. */

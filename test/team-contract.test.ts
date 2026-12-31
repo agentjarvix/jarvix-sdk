@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AddTeamMemberSchema,
+  AgentTeamSchema,
   ChangeTeamMemberSchema,
   ChangeTeamSettingsSchema,
   OrderTeamSchema,
@@ -10,6 +11,7 @@ import {
 } from "../src/domain/entities/contract/index.ts";
 
 const memberId = "01900000-0000-7000-8000-0000000000a1";
+const agent = { externalTenantId: "clinic", externalAgentId: "reception" };
 const add = {
   externalTenantId: "clinic",
   name: "Ana",
@@ -71,11 +73,13 @@ describe("the team that an agent asks for help", () =>
       mayAnswer: true,
       mayApprove: true,
       mayTake: false,
-      state: "INVITED",
-      stateSince: "2026-12-30T18:00:00Z",
+      isOwner: false,
+      wrongNumberAt: null,
       position: 1,
     };
     expect(TeamMemberSchema.parse(member)).toEqual(member);
+    const invited = { memberId, state: "INVITED", stateSince: "2026-12-30T18:00:00Z", firstWroteAt: null };
+    expect(AgentTeamSchema.parse({ members: [invited] })).toEqual({ members: [invited] });
     const settings = {
       routing: "SUBJECT_THEN_ORDER",
       waitMinutes: 30,
@@ -94,13 +98,13 @@ describe("the team that an agent asks for help", () =>
 
   it("keeps the wait between 5 minutes and a day", () =>
   {
-    expect(ChangeTeamSettingsSchema.safeParse({ externalTenantId: "clinic", waitMinutes: 4 }).success).toBe(
+    expect(ChangeTeamSettingsSchema.safeParse({ ...agent, waitMinutes: 4 }).success).toBe(
       false,
     );
-    expect(ChangeTeamSettingsSchema.safeParse({ externalTenantId: "clinic", waitMinutes: 1441 }).success)
+    expect(ChangeTeamSettingsSchema.safeParse({ ...agent, waitMinutes: 1441 }).success)
       .toBe(false);
-    expect(ChangeTeamSettingsSchema.parse({ externalTenantId: "clinic", whenNoAnswer: "SAME" })).toEqual({
-      externalTenantId: "clinic",
+    expect(ChangeTeamSettingsSchema.parse({ ...agent, whenNoAnswer: "SAME" })).toEqual({
+      ...agent,
       whenNoAnswer: "SAME",
     });
   });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { agentReference } from "./agent-reference.ts";
 import { ResultSchemaSchema } from "./bounded-json.ts";
 import { SettingsByCapabilitySchema } from "./capability-settings.ts";
 import { GroupIdSchema, RequestGroupSchema } from "./group.ts";
@@ -14,12 +15,12 @@ import {
   TextSchema,
 } from "./values.ts";
 
-/** An action the application offers. One that does not say it is free needs an OK. */
+/** An action the app offers. One that does not say it is free needs an OK. */
 export const ActionSchema = z.strictObject({
   name: NameSchema,
   description: ShortTextSchema,
   approval: z.enum(["FREE", "REQUIRED"]).default("REQUIRED"),
-  /** Who gives the OK. Without one, the tenant's requirement, the request's approver or whom the work is done for. */
+  /** Who gives the OK. Without one, the agent's requirement, the request's approver or whom the work is done for. */
   approver: PersonReferenceSchema.optional(),
 });
 export type Action = z.infer<typeof ActionSchema>;
@@ -40,7 +41,7 @@ interface TimedRequest
   readonly validOutsideHours?: boolean | undefined;
 }
 
-/** Only an urgent request lets the Runtime write first outside the tenant's hours. */
+/** Only an urgent request lets the Runtime write first outside the agent's hours. */
 function respectsHours(request: TimedRequest): boolean
 {
   return request.validOutsideHours !== true || request.urgency === undefined
@@ -79,11 +80,11 @@ const TextsByLocaleSchema = z.record(LocaleSchema, TextSchema).refine(
 );
 
 const sharedFields = {
-  externalTenantId: ExternalIdSchema,
+  ...agentReference,
   /** Sent again, it is the same request and the first one stands. A change goes through ChangeRequest. */
   externalRequestId: ExternalIdSchema,
   urgency: UrgencySchema.default("NORMAL"),
-  /** Whether the Runtime may write first outside the tenant's hours; only with HIGH or EMERGENCY. */
+  /** Whether the Runtime may write first outside the agent's hours; only with HIGH or EMERGENCY. */
   validOutsideHours: z.boolean().default(false),
 };
 
@@ -94,19 +95,19 @@ const requestFields = {
   /** Whom to talk with. The order means nothing: the Runtime talks to maximumActiveContacts of them at a time. */
   people: PeopleSchema.optional(),
   groups: GroupsSchema.optional(),
-  /** For whom the work is done; without it, the work is the application's own. */
+  /** For whom the work is done; without it, the work is the app's own. */
   onBehalfOf: PersonSchema.optional(),
   /** Who gives the OKs of this work that name nobody else; without it, whom the work is done for. */
   approver: PersonReferenceSchema.optional(),
-  /** The only capabilities to use, among the ones the tenant turned on; without it, all of them. */
+  /** The only capabilities to use, among the ones the agent has turned on; without it, all of them. */
   capabilities: CapabilityNamesSchema.optional(),
   /** What this request changes in the settings of a capability. */
   capabilitySettings: SettingsByCapabilitySchema.optional(),
   deadline: InstantSchema.optional(),
-  /** Without it, the tenant's applies. */
-  applicationAnswerMinutes: AnswerMinutesSchema.optional(),
-  /** Whether the application confirms that the objective is finished; otherwise the Runtime's conclusion stands. */
-  needsApplicationConfirmation: z.boolean().default(false),
+  /** Without it, the agent's applies. */
+  appAnswerMinutes: AnswerMinutesSchema.optional(),
+  /** Whether the app confirms that the objective is finished; otherwise the Runtime's conclusion stands. */
+  needsAppConfirmation: z.boolean().default(false),
   resultSchema: ResultSchemaSchema.optional(),
   actions: ActionsSchema.optional(),
   files: FilesSchema.optional(),
@@ -134,7 +135,7 @@ function hasOneRecipient({ person, groupId }: MessageRecipient): boolean
 }
 
 /**
- * What an application sends to the Runtime: an objective, a single conversation, a fact that a capability reacts to, or
+ * What an app sends to the Runtime: an objective, a single conversation, a fact that a capability reacts to, or
  * a message that goes out word for word, once, in the person's private chat or in the group.
  */
 export const RequestSchema = z.discriminatedUnion("kind", [
@@ -148,13 +149,13 @@ export const RequestSchema = z.discriminatedUnion("kind", [
     person: PersonReferenceSchema.optional(),
     /** The group it goes to, for everyone there to read. */
     groupId: GroupIdSchema.optional(),
-    /** The one that goes out is in the language of the conversation; without it, the one in the tenant's. */
+    /** The one that goes out is in the language of the conversation; without it, the one in the agent's. */
     texts: TextsByLocaleSchema,
   }).refine(hasOneRecipient, "A message goes to one person or to one group."),
 ]).refine(respectsHours, outsideHoursError);
 /** A request as the Runtime reads it, with the defaults filled in. */
 export type Request = z.infer<typeof RequestSchema>;
-/** A request as an application writes it. */
+/** A request as an app writes it. */
 export type RequestInput = z.input<typeof RequestSchema>;
 
 /**
@@ -162,7 +163,7 @@ export type RequestInput = z.input<typeof RequestSchema>;
  * request that results follows the rules of Request, such as the urgency of what is valid outside the hours.
  */
 export const ChangeRequestSchema = z.strictObject({
-  externalTenantId: ExternalIdSchema,
+  ...agentReference,
   externalRequestId: ExternalIdSchema,
   goal: TextSchema.optional(),
   fact: TextSchema.optional(),
@@ -174,13 +175,13 @@ export const ChangeRequestSchema = z.strictObject({
   capabilitySettings: SettingsByCapabilitySchema.optional(),
   urgency: UrgencySchema.optional(),
   deadline: InstantSchema.nullable().optional(),
-  applicationAnswerMinutes: AnswerMinutesSchema.nullable().optional(),
+  appAnswerMinutes: AnswerMinutesSchema.nullable().optional(),
   validOutsideHours: z.boolean().optional(),
-  needsApplicationConfirmation: z.boolean().optional(),
+  needsAppConfirmation: z.boolean().optional(),
   resultSchema: ResultSchemaSchema.nullable().optional(),
   actions: ActionsSchema.optional(),
   files: FilesSchema.optional(),
-}).refine((change) => Object.keys(change).length > 2, "A change says what changes.")
+}).refine((change) => Object.keys(change).length > 3, "A change says what changes.")
   .refine((change) => change.goal === undefined || change.fact === undefined, {
     path: ["fact"],
     error: "A request has a goal or a fact.",
@@ -190,7 +191,7 @@ export type ChangeRequestInput = z.input<typeof ChangeRequestSchema>;
 
 /** Whoever was already contacted gets a short message saying that it is no longer needed. */
 export const CancelRequestSchema = z.strictObject({
-  externalTenantId: ExternalIdSchema,
+  ...agentReference,
   externalRequestId: ExternalIdSchema,
   reason: ShortTextSchema.optional(),
 });

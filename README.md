@@ -33,20 +33,20 @@
 `@agentjarvix/sdk` is the TypeScript library for whoever builds on Jarvix Runtime: developers who connect an app to
 Jarvix, and developers who extend the agent with capabilities and services.
 
-Jarvix Runtime gives an application an agent that talks with people. The application says what it wants, such as "ask
-Ana whether Friday at 9 works for her". The Runtime writes to the people, follows the conversation until there is a
-result, and tells the application what happened.
+Jarvix Runtime gives an app an agent that talks with people. The app says what it wants, such as "ask Ana whether Friday
+at 9 works for her". The Runtime writes to the people, follows the conversation until there is a result, and tells the
+app what happened.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/agentjarvix/jarvix-sdk/main/assets/diagram-dark.png">
-  <img src="https://raw.githubusercontent.com/agentjarvix/jarvix-sdk/main/assets/diagram-light.png" alt="Your application sends a typed request to Jarvix Runtime, which talks with people on WhatsApp, Telegram, Teams, Slack and Discord, and sends the result back as a signed notice. A capability gives the agent something new to do; a service is an API or MCP server that it calls. Each part has its own import in the SDK." width="100%">
+  <img src="https://raw.githubusercontent.com/agentjarvix/jarvix-sdk/main/assets/diagram-light.png" alt="Your app sends a typed request to Jarvix Runtime, which talks with people on WhatsApp, Telegram, Teams, Slack and Discord, and sends the result back as a signed notice. A capability gives the agent something new to do; a service is an API or MCP server that it calls. Each part has its own import in the SDK." width="100%">
 </picture>
 
 This package has the types, the schemas and the shared code for the three things that you can build around it:
 
-- **An application**, which sends requests to the Runtime and receives its signed notices.
+- **An app**, which sends requests to the Runtime and receives its signed notices.
 - **A capability**, a package that the Runtime loads to give its agent something new to do.
-- **A service**, an API or MCP server that the Runtime or an application calls.
+- **A service**, an API or MCP server that the Runtime or an app calls.
 
 The Runtime itself is not in this package.
 
@@ -60,8 +60,8 @@ It needs Node 26.15.1 or later, and has only ES modules. There is no import of t
 
 | Import | What it has | Install it too |
 |---|---|---|
-| `@agentjarvix/sdk/contract` | What an application and the Runtime send each other, as Zod schemas and types | |
-| `@agentjarvix/sdk/web-channel` | The conversation of a person with the agent, on a page of your application. It runs in a browser | |
+| `@agentjarvix/sdk/contract` | What an app and the Runtime send each other, as Zod schemas and types | |
+| `@agentjarvix/sdk/web-channel` | The conversation of a person with the agent, on a page of your app. It runs in a browser | |
 | `@agentjarvix/sdk/webhook` | Signed notices: signing, checking, sending, and when to try again | |
 | `@agentjarvix/sdk/capability` | What a capability exports, its manifest, and what the Runtime hands it | `@mastra/core`, `@ai-sdk/provider` |
 | `@agentjarvix/sdk/access` | The check of an OAuth access token, and for whom a call to a service is made | |
@@ -70,7 +70,7 @@ It needs Node 26.15.1 or later, and has only ES modules. There is no import of t
 | `@agentjarvix/sdk/overture` | A reader of the catalog and the Parquet files of Overture Maps | `hyparquet` |
 | `@agentjarvix/sdk/region-boundary` | The boundary of a region, read from WKB, and whether a point is inside it | `hyparquet` |
 
-## An application
+## An app
 
 Check a request before you send it:
 
@@ -80,6 +80,7 @@ import { type RequestInput, RequestSchema } from "@agentjarvix/sdk/contract";
 const request: RequestInput = {
   kind: "OBJECTIVE",
   externalTenantId: "clinic-1",
+  externalAgentId: "reception",
   externalRequestId: "appointment-52",
   goal: "Ask Ana whether Friday at 9 works for her.",
   people: [
@@ -89,6 +90,9 @@ const request: RequestInput = {
 
 const checked = RequestSchema.parse(request);
 ```
+
+A tenant is a customer, such as a clinic. It has one or more agents, and each has its own people, conversations and
+number.
 
 Read a notice that the Runtime sent. `body` is the text exactly as it arrived, before any JSON parsing:
 
@@ -113,9 +117,9 @@ within its own limit. A file is sent on its own and does not count.
 
 ## A conversation on your page
 
-Your server asks the Runtime for an access of one person, with `POST /v1/tenants/{externalTenantId}/web/accesses`, and
-gives its `token` to the page. Your own key never reaches the browser. An access lasts 10 minutes, and the client asks
-for another by itself:
+Your server asks the Runtime for an access of one person, with
+`POST /v1/tenants/{externalTenantId}/agents/{externalAgentId}/web/accesses`, and gives its `token` to the page. Your own
+key never reaches the browser. An access lasts 10 minutes, and the client asks for another by itself:
 
 ```ts
 import { openWebConversation } from "@agentjarvix/sdk/web-channel";
@@ -134,7 +138,7 @@ for await (const event of conversation.events())
 ```
 
 `events` brings the conversation from its start, or from after the last message that you have. When the connection
-drops, it goes on from there, with nothing lost or repeated. The Runtime only answers the sites that your application
+drops, it goes on from there, with nothing lost or repeated. The Runtime only answers the sites that your app
 listed.
 
 A text is plain, never HTML, so show it as text and keep its line breaks. The agent marks its own as a chat does, and
@@ -177,12 +181,15 @@ const verify = createAccessVerifier({
 
 export async function callerOf(token: string, headers: Headers): Promise<ServiceCaller>
 {
-  const applicationId = await verify(token);
-  return readServiceCaller(headers, { applicationId, trusted: applicationId === "jarvix-runtime" });
+  const platformId = await verify(token);
+  return readServiceCaller(headers, { platformId, trusted: platformId === "jarvix-runtime" });
 }
 ```
 
-Only a caller that you trust, such as the Runtime, may call in the name of another application.
+Only a caller that you trust, such as the Runtime, may call in the name of another platform.
+
+The caller says the platform, the tenant and the agent. A call from a Runtime older than 0.4.0 says no tenant: a service
+that keeps anything by tenant answers it with 400.
 
 ## Versions
 

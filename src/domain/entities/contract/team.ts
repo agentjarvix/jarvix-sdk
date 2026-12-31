@@ -1,10 +1,14 @@
 import { z } from "zod";
+import { agentReference } from "./agent-reference.ts";
 import { ExternalIdSchema, NameSchema, ShortTextSchema, UtcInstantSchema } from "./values.ts";
 
 /** A phone in international format: a plus sign, the country code and only digits. In Brazil, with or without the 9. */
 export const TeamPhoneSchema = z.string().regex(/^\+[1-9]\d{7,14}$/u);
 
-/** Whether the person can be asked now. Nothing but the introduction reaches someone before they confirm. */
+/**
+ * Whether an agent can ask the person now, which each agent of the tenant has on its own. Nothing but the introduction
+ * reaches someone before they confirm.
+ */
 export const TeamMemberStateSchema = z.enum([
   /** The agent introduces itself within the hours it may write first, and waits for the person's yes. */
   "INVITED",
@@ -16,7 +20,7 @@ export const TeamMemberStateSchema = z.enum([
 ]);
 export type TeamMemberState = z.infer<typeof TeamMemberStateSchema>;
 
-/** Someone on the list of people the agent asks for help, in the order it asks them. */
+/** Someone on the list of people whom the tenant's agents ask for help, the same list for all of them. */
 export const TeamMemberSchema = z.strictObject({
   memberId: z.uuid(),
   name: NameSchema,
@@ -29,15 +33,33 @@ export const TeamMemberSchema = z.strictObject({
   mayApprove: z.boolean(),
   /** May take over a conversation. */
   mayTake: z.boolean(),
-  state: TeamMemberStateSchema,
-  stateSince: UtcInstantSchema,
-  /** From 1, in the order the agent asks. */
+  isOwner: z.boolean(),
+  /** When whoever answered an introduction said that it is not their number; null when nobody did. */
+  wrongNumberAt: UtcInstantSchema.nullable(),
+  /** From 1, in the order the agents ask. */
   position: z.int().positive(),
 });
 export type TeamMember = z.infer<typeof TeamMemberSchema>;
 
 export const TeamSchema = z.strictObject({ members: z.array(TeamMemberSchema) });
 export type Team = z.infer<typeof TeamSchema>;
+
+/** Someone of the team as one agent has them. */
+export const AgentTeamMemberSchema = z.strictObject({
+  memberId: z.uuid(),
+  state: TeamMemberStateSchema,
+  stateSince: UtcInstantSchema,
+  /**
+   * When they first wrote to this agent; null while they did not. Until an owner does, the agent sends nothing to their
+   * number.
+   */
+  firstWroteAt: UtcInstantSchema.nullable(),
+});
+export type AgentTeamMember = z.infer<typeof AgentTeamMemberSchema>;
+
+/** The people on the team's list as one agent has them, in its order. An owner who is not on it is only in Agent. */
+export const AgentTeamSchema = z.strictObject({ members: z.array(AgentTeamMemberSchema) });
+export type AgentTeam = z.infer<typeof AgentTeamSchema>;
 
 const teamMemberFields = {
   name: NameSchema,
@@ -51,12 +73,12 @@ const teamMemberFields = {
 const memberReferenceFields = { externalTenantId: ExternalIdSchema, memberId: z.uuid() };
 
 /**
- * Puts someone at the end of the list. They start `INVITED`, and the agent introduces itself within the hours it may
- * write first. An owner of the agent who is added is confirmed already, and gets no introduction.
+ * Puts someone at the end of the list. They start `INVITED` with each agent, which introduces itself within the
+ * hours it may write first. An owner is confirmed already with the agents that they wrote to, and gets no introduction.
  *
  * Refused with `invalid_phone` when the phone is not in international format, `phone_taken` when someone on the list
- * has the same phone, also written with or without the ninth digit in Brazil, and `own_number` when it is the agent's
- * own number.
+ * has the same phone, also written with or without the ninth digit in Brazil, and `own_number` when it is the
+ * number of one of the tenant's agents.
  */
 export const AddTeamMemberSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
@@ -65,14 +87,14 @@ export const AddTeamMemberSchema = z.strictObject({
 });
 export type AddTeamMember = z.infer<typeof AddTeamMemberSchema>;
 
-/** Changes any of the fields. A new phone makes the person `INVITED` again, and the agent introduces itself again. */
+/** Changes any of the fields. A new phone makes the person `INVITED` again, and the agents introduce themselves again. */
 export const ChangeTeamMemberSchema = z.strictObject({
   ...memberReferenceFields,
   ...z.strictObject(teamMemberFields).partial().shape,
 });
 export type ChangeTeamMember = z.infer<typeof ChangeTeamMemberSchema>;
 
-/** Takes someone off the list. An owner of the agent stays an owner. */
+/** Takes someone off the list. An owner stays an owner. */
 export const RemoveTeamMemberSchema = z.strictObject(memberReferenceFields);
 export type RemoveTeamMember = z.infer<typeof RemoveTeamMemberSchema>;
 
@@ -83,7 +105,7 @@ export const OrderTeamSchema = z.strictObject({
 });
 export type OrderTeam = z.infer<typeof OrderTeamSchema>;
 
-/** How the agent chooses whom to ask, and what it does when nobody answers. */
+/** How one agent chooses whom to ask, and what it does when nobody answers. */
 const teamSettingsFields = {
   /** Who knows the subject first and then the list's order, or only the list's order. */
   routing: z.enum(["SUBJECT_THEN_ORDER", "ORDER"]),
@@ -91,7 +113,7 @@ const teamSettingsFields = {
   waitMinutes: z.int().min(5).max(1440),
   /** When that time is over: ask the next person, or go on waiting for the same one. */
   whenNoAnswer: z.enum(["NEXT", "SAME"]),
-  /** Whether the agent's owners get an email when a question waits for nobody. */
+  /** Whether the tenant's owners get an email when a question waits for nobody. */
   emailOwners: z.boolean(),
 };
 
@@ -108,7 +130,7 @@ export const TeamSettingsSchema = z.strictObject({
 export type TeamSettings = z.infer<typeof TeamSettingsSchema>;
 
 export const ChangeTeamSettingsSchema = z.strictObject({
-  externalTenantId: ExternalIdSchema,
+  ...agentReference,
   ...z.strictObject(teamSettingsFields).partial().shape,
 });
 export type ChangeTeamSettings = z.infer<typeof ChangeTeamSettingsSchema>;

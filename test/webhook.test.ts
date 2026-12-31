@@ -13,7 +13,7 @@ import {
   WebhookSecretInvalid,
 } from "../src/infrastructure/webhook/index.ts";
 import { publicAddress } from "../src/infrastructure/webhook/public-address.ts";
-import events from "./fixtures/contract-0.1.0/events.json" with { type: "json" };
+import events from "./fixtures/contract-0.4.0/events.json" with { type: "json" };
 
 const ReceivedEnvelopeSchema = z.object(EventEnvelopeSchema.shape);
 
@@ -51,11 +51,14 @@ describe("The envelope of a notice", () =>
       id,
       event: "REMINDER_DUE",
       externalTenantId: "home-7",
+      externalAgentId: "reception",
       sequence: null,
       createdAt: "2026-12-24T12:00:00Z",
       payload: { title: "Water the plants" },
     };
     expect(EventEnvelopeSchema.parse(event)).toEqual(event);
+    const { externalAgentId: _agent, ...ofTheTenant } = event;
+    expect(EventEnvelopeSchema.parse(ofTheTenant)).toEqual(ofTheTenant);
     expect(EventEnvelopeSchema.safeParse({ ...event, sequence: 3 }).success).toBe(true);
     expect(EventEnvelopeSchema.safeParse({ ...event, createdAt: "2026-12-24T09:00:00-03:00" }).success)
       .toBe(false);

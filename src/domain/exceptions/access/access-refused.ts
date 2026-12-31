@@ -6,7 +6,7 @@ export type AccessRefusalReason =
   | "expired"
   | "not_yet_valid"
   | "missing_expiry"
-  | "missing_application";
+  | "missing_platform";
 
 /** The access is not valid for this service. It carries only the reason, never the access or its claims. */
 export class AccessRefused extends Error

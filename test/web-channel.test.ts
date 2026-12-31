@@ -95,7 +95,7 @@ describe("the messages of a conversation", () =>
     ) expect(MessageSchema.safeParse({ ...base, content }).success).toBe(false);
   });
 
-  it("carries with a text what an application's tool proposed, and only the text when it cannot be read whole", () =>
+  it("carries with a text what an app's tool proposed, and only the text when it cannot be read whole", () =>
   {
     const message = { ...base, content: { contentKind: "TEXT", text: "Shall I?", action: proposed } };
     expect(MessageSchema.parse(message)).toEqual(message);
@@ -111,7 +111,7 @@ describe("the messages of a conversation", () =>
     ) expect(readWith(unreadable)).toEqual({ contentKind: "TEXT", text: "Shall I?" });
   });
 
-  it("proposes only a route of the application itself, and shows what changes", () =>
+  it("proposes only a route of the app itself, and shows what changes", () =>
   {
     const accepts = (changes: object) => ProposedActionSchema.safeParse({ ...proposed, ...changes }).success;
     const goesTo = (path: string) => accepts({ route: { method: "POST", path } });
@@ -150,11 +150,11 @@ describe("the messages of a conversation", () =>
     expect(ChannelSchema.options).toEqual(["WHATSAPP", "WEB"]);
   });
 
-  it("is still read by an application on the published version, which knows neither the kinds nor the channel", () =>
+  it("is still read by an app on the published version, which knows neither the kinds nor the channel", () =>
   {
     const text = { contentKind: "TEXT", text: "Hello" };
     const whatsApp = { channel: "WHATSAPP", address: "+5511000000001" };
-    const eventWith = (content: unknown, address: unknown): unknown => ({
+    const eventWith = (content: unknown, address: unknown): object => ({
       id: messageId,
       externalTenantId: "clinic-1",
       createdAt: base.occurredAt,
@@ -164,8 +164,9 @@ describe("the messages of a conversation", () =>
       event: "MESSAGE_AFTER_CLOSE",
       payload: { message: { ...base, person: { ...base.person, address }, content } },
     });
-    // What it receives today does not change.
-    expect(PublishedOutboxEventSchema.parse(eventWith(text, whatsApp))).toEqual(eventWith(text, whatsApp));
+    // It ignores the agent, which it does not know.
+    expect(PublishedOutboxEventSchema.parse({ ...eventWith(text, whatsApp), externalAgentId: "reception" }))
+      .toEqual(eventWith(text, whatsApp));
     for (const content of contents)
     {
       expect(PublishedOutboxEventSchema.parse(eventWith(content, whatsApp)))

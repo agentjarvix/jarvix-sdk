@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ExternalIdSchema, UnknownValueSchema, UtcInstantSchema } from "./values.ts";
+import { ExternalIdSchema, UnknownValueSchema, UsedByAgentsSchema, UtcInstantSchema } from "./values.ts";
 
 /** The language that a source is written in, which the search by words depends on. */
 export const SourceLanguageSchema = z.enum(["PORTUGUESE", "ENGLISH", "OTHER"]);
@@ -14,8 +14,17 @@ export const AddKnowledgeSourceSchema = z.strictObject({
   kind: z.enum(["SITE", "FILE"]),
   address: z.url({ protocol: /^https?$/u, hostname: z.regexes.domain }).max(2_000),
   language: SourceLanguageSchema,
+  externalAgentIds: UsedByAgentsSchema.default(null),
 });
 export type AddKnowledgeSource = z.infer<typeof AddKnowledgeSourceSchema>;
+
+/** Changes the agents that use a source. An agent that is left out no longer finds anything of it. */
+export const ChangeKnowledgeSourceSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  sourceId: z.uuid(),
+  externalAgentIds: UsedByAgentsSchema,
+});
+export type ChangeKnowledgeSource = z.infer<typeof ChangeKnowledgeSourceSchema>;
 
 /** The source that was added. */
 export const AddedKnowledgeSourceSchema = z.strictObject({ sourceId: z.uuid() });
@@ -28,13 +37,15 @@ const sourceFields = {
   sourceId: z.uuid(),
   /** Where it is on the web, or the name of a file that was sent. For a note it only tells it from the others. */
   address: z.string(),
+  /** The agents that use it. Null is all of them. */
+  externalAgentIds: z.array(z.string()).nullable(),
   /** Null until it is read for the first time. */
   lastCheckedAt: UtcInstantSchema.nullable(),
   /** What went wrong the last time, for whoever takes care of the source; null when nothing did. */
   lastError: z.string().nullable(),
 };
 
-/** What a tenant's agent answers from: a site, a file or a note of the team. */
+/** What a tenant's agents answer from: a site, a file or a note of the team. */
 export const KnowledgeSourceSchema = z.strictObject({
   ...sourceFields,
   kind: z.enum(["SITE", "FILE", "NOTE"]),

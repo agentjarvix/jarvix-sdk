@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { CapabilityManifestSchema, runtimeExtensionKey } from "../src/application/capability/index.ts";
-import { ApplicationCapabilityManifestSchema } from "../src/domain/entities/contract/application-capability.ts";
+import { PlatformCapabilityManifestSchema } from "../src/domain/entities/contract/platform-capability.ts";
 
 const followUp = {
   name: "follow-up",
@@ -26,7 +26,7 @@ const followUp = {
 const challenge = {
   name: "challenge-of-the-month",
   version: "1.2.0",
-  description: "Posts a monthly challenge in the tenant's groups.",
+  description: "Posts a monthly challenge in the agent's groups.",
   license: "Apache-2.0",
   extensions: {
     [runtimeExtensionKey]: {
@@ -75,21 +75,21 @@ describe("capability manifest", () =>
     expect(closes({})).toBe(false);
     expect(closes({ closesWithinLimits: true })).toBe(true);
     expect(closes({ closesWithinLimits: "yes" })).toBeUndefined();
-    const ofApplication = (stated: object) =>
-      ApplicationCapabilityManifestSchema.safeParse({
+    const ofPlatform = (stated: object) =>
+      PlatformCapabilityManifestSchema.safeParse({
         name: "negotiation",
         version: "1.0.0",
         description: "How the assistant negotiates.",
         extensions: {
           [runtimeExtensionKey]: {
-            kind: "APPLICATION",
+            kind: "PLATFORM",
             wakes: [{ on: "MESSAGE", scope: "ANY" }],
             ...stated,
           },
         },
       }).success;
-    expect(ofApplication({})).toBe(true);
-    expect(ofApplication({ closesWithinLimits: true })).toBe(false);
+    expect(ofPlatform({})).toBe(true);
+    expect(ofPlatform({ closesWithinLimits: true })).toBe(false);
   });
 
   test("joins the works that another capability opened unless it says not to", () =>
@@ -104,7 +104,7 @@ describe("capability manifest", () =>
     expect(joins({ joinsOpenedWork: "no" })).toBeUndefined();
   });
 
-  test("stays on while the work of the tenant is off unless it says that it needs work", () =>
+  test("stays on while the work of the agent is off unless it says that it needs work", () =>
   {
     const needs = (stated: object) =>
       CapabilityManifestSchema.safeParse({

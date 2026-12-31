@@ -29,8 +29,12 @@ function supportedTimeZone(timeZone: string): boolean
 
 const notBlank = /\S/u;
 
-/** The application's own identifier for something of its own, such as a tenant or a person. */
+/** The platform's own identifier for something of its own, such as a tenant, an agent or a person. */
 export const ExternalIdSchema = z.string().max(200).regex(notBlank);
+
+/** The agents of the tenant that use it, by their external ids. Null is all of them, also those created later. */
+export const UsedByAgentsSchema = z.array(ExternalIdSchema).min(1)
+  .refine((ids) => new Set(ids).size === ids.length, "An agent is listed once.").nullable();
 
 export const NameSchema = z.string().max(200).regex(notBlank);
 
@@ -46,13 +50,13 @@ export const LocaleSchema = z.string().max(100).refine(supportedLocale, "Unsuppo
 
 export const TimeZoneSchema = z.string().max(100).refine(supportedTimeZone, "Unsupported time zone");
 
-/** An instant that an application sends, with its offset. */
+/** An instant that an app sends, with its offset. */
 export const InstantSchema = z.iso.datetime({ offset: true });
 
 /** An instant that the Runtime sends, always in UTC. */
 export const UtcInstantSchema = z.iso.datetime();
 
-/** How long the application has to answer a question before the Runtime asks the tenant's team. */
+/** How long the app has to answer a question before the Runtime asks the tenant's team. */
 export const AnswerMinutesSchema = z.int().positive();
 
 /** A place in a list, given by the Runtime and sent back as it came. */

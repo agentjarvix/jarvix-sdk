@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { TenantCapabilitiesSchema } from "./capability-settings.ts";
-import { AddressSchema, hasDistinctPeople, PersonReferenceSchema, PersonSchema } from "./person.ts";
+import { agentReference } from "./agent-reference.ts";
+import { AgentCapabilitiesSchema } from "./capability-settings.ts";
+import { AddressSchema, hasDistinctPeople, PersonReferenceSchema } from "./person.ts";
 import {
   AnswerMinutesSchema,
-  ExternalIdSchema,
   LocaleSchema,
   NameSchema,
   ShortTextSchema,
@@ -11,7 +11,7 @@ import {
   TimeZoneSchema,
 } from "./values.ts";
 
-/** A period of the week in the tenant's time zone; weekdays go from 1, Monday, to 7, Sunday. */
+/** A period of the week in the agent's time zone; weekdays go from 1, Monday, to 7, Sunday. */
 export const ContactHoursSchema = z.strictObject({
   weekdays: z.array(z.int().min(1).max(7)).min(1).max(7),
   start: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/u),
@@ -19,7 +19,7 @@ export const ContactHoursSchema = z.strictObject({
 }).refine((hours) => hours.start < hours.end, { path: ["end"], error: "The hours end after they start." });
 export type ContactHours = z.infer<typeof ContactHoursSchema>;
 
-/** How the agent presents itself and speaks. A field left out follows the application, and then the neutral default. */
+/** How the agent presents itself and speaks. A field left out has the neutral default. */
 export const PersonalitySchema = z.strictObject({
   name: NameSchema.optional(),
   tone: ShortTextSchema.optional(),
@@ -35,7 +35,7 @@ export const PersonalitySchema = z.strictObject({
 });
 export type Personality = z.infer<typeof PersonalitySchema>;
 
-/** An action that needs an OK in this tenant, even when the application leaves it free. */
+/** An action that needs an OK with this agent, even when the platform leaves it free. */
 export const ApprovalRequirementSchema = z.strictObject({
   action: NameSchema,
   /** Who gives the OK. */
@@ -44,8 +44,6 @@ export const ApprovalRequirementSchema = z.strictObject({
 export type ApprovalRequirement = z.infer<typeof ApprovalRequirementSchema>;
 
 export const ApprovalRequirementsSchema = z.array(ApprovalRequirementSchema).max(50);
-
-export const TeamSchema = z.array(PersonSchema).max(50).refine(hasDistinctPeople, "A person is listed once.");
 
 export const RetentionDaysSchema = z.int().positive();
 
@@ -67,20 +65,20 @@ export const GroupSpeaksBySelfListSchema = z.array(GroupSpeaksBySelfSchema).max(
 /** What the Runtime never keeps in its memory, each one in plain words, such as "anything clinical". */
 export const MemoryExcludedSubjectsSchema = z.array(ShortTextSchema).max(20);
 
-/** The people who may see the data of the whole tenant, and not only their own. */
-export const TenantDataPeopleSchema = z.array(PersonReferenceSchema).max(50)
+/** The people who may see all that the agent has, and not only their own. */
+export const AgentDataPeopleSchema = z.array(PersonReferenceSchema).max(50)
   .refine(hasDistinctPeople, "A person is listed once.");
 
 /**
- * Whom the agent answers in a private conversation: anyone; only whom the application named, by the team, the tenant's
- * data or the list of numbers; or also whom the application registered. Whoever is part of open work always gets an
+ * Whom the agent answers in a private conversation: anyone; only those named, by the team, the agent's
+ * data or the list of numbers; or also whom an app registered. Whoever is part of open work always gets an
  * answer. In a group, any member who calls it does.
  */
 export const AnswersSchema = z.enum(["ANYONE", "NAMED", "REGISTERED"]);
 export type Answers = z.infer<typeof AnswersSchema>;
 
 /**
- * When the team answers and the agent steps aside, in the tenant's time zone, groups included. It then finishes the
+ * When the team answers and the agent steps aside, in the agent's time zone, groups included. It then finishes the
  * conversations it had started, and starts no other.
  */
 export const TeamHoursSchema = z.array(ContactHoursSchema).min(1).max(50);
@@ -100,17 +98,14 @@ export const NotFoundPlaceSchema = z.discriminatedUnion("kind", [
 ]);
 export type NotFoundPlace = z.infer<typeof NotFoundPlaceSchema>;
 
-/** Numbers that the agent answers, besides the people that the application named. */
+/** Numbers that the agent answers, besides the people that were named. */
 export const AnsweredNumbersSchema = z.array(AddressSchema)
   .refine(
     (numbers) => new Set(numbers.map(({ address }) => address)).size === numbers.length,
     "A number is listed once.",
   );
 
-/**
- * The most that the models may cost for a tenant, in US dollars, from its first day and with no period. Null is no
- * maximum.
- */
+/** The most that the models may cost, in US dollars, from the first day and with no period. Null is no maximum. */
 export const SpendingLimitSchema = z.number().nonnegative().max(1_000_000);
 
 interface WhomItAnswers
@@ -126,29 +121,35 @@ function saysWhomOnce({ answers, answersStrangers }: WhomItAnswers): boolean
 
 const saidTwice = { path: ["answersStrangers"], error: "Whom it answers is said once, by answers." };
 
-export const TenantStatusSchema = z.enum(["ACTIVE", "INACTIVE"]);
+/** An agent in SETUP answers nobody. It leaves it when a change says leaveSetup, and never goes back. */
+export const AgentStatusSchema = z.enum(["SETUP", "ACTIVE", "INACTIVE"]);
+export type AgentStatus = z.infer<typeof AgentStatusSchema>;
 
-/** What every tenant has. */
-export const requiredTenantFields = {
+const contactHours = z.array(ContactHoursSchema).min(1).max(50);
+
+/** The services that an agent uses, by name, among those that its platform offers. */
+const ServicesSchema = z.array(NameSchema).refine(
+  (names) => new Set(names).size === names.length,
+  "A service is listed once.",
+);
+
+/**
+ * Creates an agent of the tenant, in SETUP, with whatever is already known of it. An agent has its own people,
+ * conversations, memory and number, which no other agent of the tenant sees.
+ */
+export const CreateAgentSchema = z.strictObject({
+  ...agentReference,
   name: NameSchema,
-  /** When the Runtime may write first. */
-  contactHours: z.array(ContactHoursSchema).min(1).max(50),
-  timeZone: TimeZoneSchema,
-  locale: LocaleSchema,
-};
-
-/** Everything an application says about one of its tenants. */
-export const TenantSettingsSchema = z.strictObject({
-  externalTenantId: ExternalIdSchema,
-  ...requiredTenantFields,
   personality: PersonalitySchema.optional(),
+  /** When the Runtime may write first. */
+  contactHours: contactHours.optional(),
+  timeZone: TimeZoneSchema.optional(),
+  locale: LocaleSchema.optional(),
   /** Without it, conversations and memories are kept until someone asks to erase them. */
   retentionDays: RetentionDaysSchema.optional(),
   approvalRequirements: ApprovalRequirementsSchema.optional(),
-  applicationAnswerMinutes: AnswerMinutesSchema.default(30),
+  appAnswerMinutes: AnswerMinutesSchema.default(30),
   maximumActiveContacts: MaximumActiveContactsSchema.default(3),
-  /** Whom the Runtime asks, in this order, when the application does not answer a question. */
-  team: TeamSchema.optional(),
   /** Whether the Runtime takes part in groups. While it is off, every group is as if it were blocked. */
   groupsEnabled: z.boolean().default(false),
   /** Being called always gets an answer; an empty list is only that. */
@@ -166,8 +167,8 @@ export const TenantSettingsSchema = z.strictObject({
    * it knew is used again once it is on, and what was said meanwhile is not learned later.
    */
   memoryEnabled: z.boolean().default(true),
-  /** The Runtime tells a service so with `x-jarvix-tenant-access`, only in a private conversation with one of them. */
-  tenantDataPeople: TenantDataPeopleSchema.default([]),
+  /** The Runtime tells a service so with `x-jarvix-agent-access`, only in a private conversation with one of them. */
+  agentDataPeople: AgentDataPeopleSchema.default([]),
   /**
    * Whether the Runtime asks for the OKs. While it is off, an action that needs one waits, and is never done without
    * it.
@@ -183,42 +184,60 @@ export const TenantSettingsSchema = z.strictObject({
   /** Until it is open, it answers only its team and whoever is part of open work, and takes part in no group. */
   open: z.boolean().optional(),
   answeredNumbers: AnsweredNumbersSchema.optional(),
-  /**
-   * Once the models cost this much, nothing new starts: a message is kept without an answer, and a request for new work
-   * is refused with 409 `spending_limit_reached`. Work in progress is finished, so the cost may go beyond it.
-   */
+  /** The most of the tenant's own maximum that this agent may cost. Reaching it does here what the tenant's does. */
   spendingLimitUsd: SpendingLimitSchema.optional(),
-  capabilities: TenantCapabilitiesSchema.optional(),
+  capabilities: AgentCapabilitiesSchema.optional(),
+  services: ServicesSchema.optional(),
 }).refine(saysWhomOnce, saidTwice);
-/** The settings as the Runtime reads them, with the defaults filled in. */
-export type TenantSettings = z.infer<typeof TenantSettingsSchema>;
-/** The settings as an application writes them. */
-export type TenantSettingsInput = z.input<typeof TenantSettingsSchema>;
+/** An agent as the Runtime reads it, with the defaults filled in. */
+export type CreateAgent = z.infer<typeof CreateAgentSchema>;
+/** An agent as an app writes it. */
+export type CreateAgentInput = z.input<typeof CreateAgentSchema>;
+
+const presentation = PersonalitySchema.shape;
 
 /**
- * Only what changes in a tenant. A field that is sent replaces its whole earlier value, except capabilities, which
- * changes by name: each capability sent replaces its own entry, and the others stay as they were. Null removes a
- * field: the tenant is then as if it had never been said, so applicationAnswerMinutes goes back to 30. What the memory
- * already kept stays when memoryExcludedSubjects changes. The personality is one field here and is replaced whole, unlike
- * the one of an agent that was created through the API, which changes field by field.
+ * Only what changes in an agent. A field that is sent replaces its whole earlier value, except the personality, which
+ * changes field by field, and capabilities, which changes by name: each one sent replaces its own entry, and the others
+ * stay as they were. Null removes a field: the agent is then as if it had never been said, so appAnswerMinutes goes back
+ * to 30, and a null personality removes all of its fields. What the memory already kept stays when
+ * memoryExcludedSubjects changes.
  */
-export const ChangeTenantSettingsSchema = z.strictObject({
-  externalTenantId: ExternalIdSchema,
-  ...z.strictObject(requiredTenantFields).partial().shape,
-  status: TenantStatusSchema.optional(),
-  personality: PersonalitySchema.nullable().optional(),
+export const ChangeAgentSchema = z.strictObject({
+  ...agentReference,
+  name: NameSchema.optional(),
+  contactHours: contactHours.optional(),
+  timeZone: TimeZoneSchema.optional(),
+  locale: LocaleSchema.optional(),
+  /** Turns the agent on or off. While it is in SETUP, both are refused with 409 `agent_in_setup`. */
+  status: AgentStatusSchema.exclude(["SETUP"]).optional(),
+  /**
+   * Takes the agent out of SETUP, to ACTIVE, with the rest of this change. Refused whole with 409 `setup_incomplete`,
+   * which names what is missing, while there is no contactHours, timeZone or locale. An agent that already left SETUP
+   * stays on or off as it was, and the rest of the change still applies. It never opens the agent.
+   */
+  leaveSetup: z.literal(true).optional(),
+  personality: z.strictObject({
+    name: presentation.name.nullable(),
+    tone: presentation.tone.nullable(),
+    personality: presentation.personality.nullable(),
+    disclosesVirtualAssistant: presentation.disclosesVirtualAssistant.nullable(),
+    otherSubjects: presentation.otherSubjects.nullable(),
+    does: presentation.does.nullable(),
+    doesNot: presentation.doesNot.nullable(),
+  }).refine((personality) => Object.keys(personality).length > 0, "A change says what changes.").nullable()
+    .optional(),
   retentionDays: RetentionDaysSchema.nullable().optional(),
   approvalRequirements: ApprovalRequirementsSchema.nullable().optional(),
-  applicationAnswerMinutes: AnswerMinutesSchema.nullable().optional(),
+  appAnswerMinutes: AnswerMinutesSchema.nullable().optional(),
   maximumActiveContacts: MaximumActiveContactsSchema.nullable().optional(),
-  team: TeamSchema.nullable().optional(),
   groupsEnabled: z.boolean().nullable().optional(),
   groupSpeaksBySelf: GroupSpeaksBySelfListSchema.nullable().optional(),
   groupWorkDecidedBy: GroupWorkDecidedBySchema.nullable().optional(),
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema.nullable().optional(),
   workEnabled: z.boolean().nullable().optional(),
   memoryEnabled: z.boolean().nullable().optional(),
-  tenantDataPeople: TenantDataPeopleSchema.nullable().optional(),
+  agentDataPeople: AgentDataPeopleSchema.nullable().optional(),
   approvalEnabled: z.boolean().nullable().optional(),
   answersStrangers: z.boolean().nullable().optional(),
   answers: AnswersSchema.nullable().optional(),
@@ -228,37 +247,10 @@ export const ChangeTenantSettingsSchema = z.strictObject({
   answeredNumbers: AnsweredNumbersSchema.nullable().optional(),
   spendingLimitUsd: SpendingLimitSchema.nullable().optional(),
   /** Turning one off is explicit, with enabled false. */
-  capabilities: TenantCapabilitiesSchema.optional(),
-}).refine((change) => Object.keys(change).length > 1, "A change says what changes.").refine(
+  capabilities: AgentCapabilitiesSchema.optional(),
+  services: ServicesSchema.nullable().optional(),
+}).refine((change) => Object.keys(change).length > 2, "A change says what changes.").refine(
   saysWhomOnce,
   saidTwice,
 );
-export type ChangeTenantSettings = z.infer<typeof ChangeTenantSettingsSchema>;
-
-/**
- * What belongs to one tenant, and never comes from a general setup. It is all that is said of the tenant of an agent
- * that was created through the API, whose other fields come from the agent.
- */
-export const TenantOwnSettingsSchema = z.strictObject({
-  externalTenantId: ExternalIdSchema,
-  name: NameSchema,
-  team: TeamSchema.optional(),
-  tenantDataPeople: TenantDataPeopleSchema.optional(),
-  answeredNumbers: AnsweredNumbersSchema.optional(),
-  /** Only the application that created the agent says it: another app of the agent gets 403 `only_creator`. */
-  spendingLimitUsd: SpendingLimitSchema.optional(),
-});
-export type TenantOwnSettings = z.infer<typeof TenantOwnSettingsSchema>;
-
-/** Only what changes of it, as in ChangeTenantSettings. */
-export const ChangeTenantOwnSettingsSchema = z.strictObject({
-  externalTenantId: ExternalIdSchema,
-  name: NameSchema.optional(),
-  status: TenantStatusSchema.optional(),
-  team: TeamSchema.nullable().optional(),
-  tenantDataPeople: TenantDataPeopleSchema.nullable().optional(),
-  answeredNumbers: AnsweredNumbersSchema.nullable().optional(),
-  /** As in TenantOwnSettings. */
-  spendingLimitUsd: SpendingLimitSchema.nullable().optional(),
-}).refine((change) => Object.keys(change).length > 1, "A change says what changes.");
-export type ChangeTenantOwnSettings = z.infer<typeof ChangeTenantOwnSettingsSchema>;
+export type ChangeAgent = z.infer<typeof ChangeAgentSchema>;

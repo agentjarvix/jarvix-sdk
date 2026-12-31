@@ -1,18 +1,22 @@
 import type { RequestContext } from "@mastra/core/request-context";
 import { z } from "zod";
 
-/** Where the Runtime's base puts the application and the tenant of a run. */
-export const runTenantKey = "runtime.run.tenant";
+/** Where the Runtime's base puts the platform, the tenant and the agent of a run. */
+export const runAgentKey = "runtime.run.agent";
 
-const RunTenantSchema = z.strictObject({ applicationId: z.uuidv7(), tenantId: z.uuidv7() }).readonly();
-export type RunTenant = z.infer<typeof RunTenantSchema>;
+const RunAgentSchema = z.strictObject({
+  platformId: z.uuidv7(),
+  tenantId: z.uuidv7(),
+  agentId: z.uuidv7(),
+}).readonly();
+export type RunAgent = z.infer<typeof RunAgentSchema>;
 
-/** The application and the tenant a run acts for; a run without them is refused. */
-export function runTenant(requestContext: RequestContext): RunTenant
+/** Which agent a run acts for; a run without them is refused. */
+export function runAgent(requestContext: RequestContext): RunAgent
 {
-  const value: unknown = requestContext.get(runTenantKey);
-  if (value === undefined) throw new Error("The run names no tenant");
-  return RunTenantSchema.parse(value);
+  const value: unknown = requestContext.get(runAgentKey);
+  if (value === undefined) throw new Error("The run names no agent");
+  return RunAgentSchema.parse(value);
 }
 
 /** Where the Runtime's base puts the person a run acts as; the resolver writes it from the run. */

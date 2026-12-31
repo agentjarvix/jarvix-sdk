@@ -1,0 +1,166 @@
+{
+  "change": {
+    "externalTenantId": "hospital-1",
+    "externalAgentId": "reception",
+    "name": "Reception North",
+    "status": "INACTIVE",
+    "retentionDays": null
+  },
+  "agent": {
+    "externalTenantId": "hospital-1",
+    "externalAgentId": "reception",
+    "name": "Reception",
+    "contactHours": [
+      {
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "start": "08:00",
+        "end": "18:00"
+      }
+    ],
+    "timeZone": "America/Sao_Paulo",
+    "locale": "pt-BR",
+    "personality": {
+      "name": "Nina",
+      "tone": "Calm",
+      "personality": "Direct",
+      "disclosesVirtualAssistant": true,
+      "otherSubjects": "Returns to the matter"
+    },
+    "retentionDays": 365,
+    "approvalRequirements": [
+      {
+        "action": "reschedule",
+        "approver": {
+          "externalPersonId": "head"
+        }
+      }
+    ],
+    "capabilities": {
+      "follow-up": {
+        "enabled": true,
+        "settings": {
+          "intervalMinutes": 60,
+          "maximumAttempts": 3
+        }
+      },
+      "negotiation": {
+        "enabled": false
+      },
+      "groups": {
+        "enabled": true,
+        "settings": {
+          "when": [
+            "CALLED"
+          ]
+        }
+      }
+    },
+    "appAnswerMinutes": 15,
+    "status": "ACTIVE",
+    "createdAt": "2026-12-24T12:00:00Z",
+    "maximumActiveContacts": 3,
+    "groupsEnabled": true,
+    "groupSpeaksBySelf": [
+      "WORK_IN_PROGRESS"
+    ],
+    "groupWorkDecidedBy": "REQUESTER",
+    "memoryExcludedSubjects": [
+      "anything clinical"
+    ],
+    "workEnabled": true,
+    "memoryEnabled": true,
+    "workInProgress": 2,
+    "agentDataPeople": [
+      {
+        "externalPersonId": "head"
+      }
+    ],
+    "approvalEnabled": true,
+    "answersStrangers": true,
+    "answers": "ANYONE",
+    "teamHours": [
+      {
+        "weekdays": [
+          1,
+          2
+        ],
+        "start": "08:00",
+        "end": "12:00"
+      }
+    ],
+    "notFoundPlace": {
+      "kind": "TEAM"
+    },
+    "open": true,
+    "answeredNumbers": [
+      {
+        "channel": "WHATSAPP",
+        "address": "+550000000003"
+      }
+    ],
+    "wroteWhileOff": false,
+    "onAt": "2026-12-24T12:00:00Z",
+    "lastUnknownNumber": null,
+    "spendingLimitUsd": 20,
+    "spentUsd": 1.25,
+    "services": [
+      "providers"
+    ],
+    "owners": [
+      {
+        "externalPersonId": "head",
+        "firstWroteAt": "2026-12-24T12:00:00Z"
+      },
+      {
+        "externalPersonId": "partner",
+        "firstWroteAt": null
+      }
+    ]
+  },
+  "agentInSetup": {
+    "externalTenantId": "hospital-1",
+    "externalAgentId": "reception",
+    "name": "Reception",
+    "contactHours": null,
+    "timeZone": null,
+    "locale": null,
+    "status": "SETUP",
+    "personality": {},
+    "retentionDays": null,
+    "approvalRequirements": [],
+    "appAnswerMinutes": 30,
+    "capabilities": {},
+    "createdAt": "2026-12-24T12:00:00Z",
+    "maximumActiveContacts": 3,
+    "groupsEnabled": false,
+    "groupSpeaksBySelf": [
+      "WORK_IN_PROGRESS"
+    ],
+    "groupWorkDecidedBy": "REQUESTER",
+    "memoryExcludedSubjects": [],
+    "workEnabled": true,
+    "memoryEnabled": true,
+    "workInProgress": 0,
+    "agentDataPeople": [],
+    "approvalEnabled": true,
+    "answersStrangers": false,
+    "answers": "NAMED",
+    "teamHours": null,
+    "notFoundPlace": null,
+    "open": false,
+    "answeredNumbers": [],
+    "wroteWhileOff": false,
+    "onAt": null,
+    "lastUnknownNumber": null,
+    "spendingLimitUsd": null,
+    "spentUsd": 0,
+    "services": null,
+    "owners": []
+  }
+}

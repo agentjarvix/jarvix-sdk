@@ -51,7 +51,7 @@ export interface WebFileToSend
 }
 export type WebMessageToSend = WebTextToSend | WebChoiceToSend | WebReactionToSend | WebFileToSend;
 
-/** The conversation of one person with the agent, on a page of an application. */
+/** The conversation of one person with the agent, on a page of an app. */
 export interface WebConversation
 {
   /**
@@ -266,7 +266,7 @@ class FetchedWebConversation implements WebConversation
   }
 }
 
-/** Opens the conversation of a person with the agent, on a page of an application. It runs in a browser. */
+/** Opens the conversation of a person with the agent, on a page of an app. It runs in a browser. */
 export function openWebConversation(configuration: WebConversationConfiguration): WebConversation
 {
   return new FetchedWebConversation(configuration);

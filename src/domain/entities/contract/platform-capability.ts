@@ -16,19 +16,19 @@ const MessageWakeSchema = z.strictObject({
 });
 
 /** It has no code, settings, models or access of its own, so any of them is an unknown field. */
-const ApplicationExtensionSchema = z.strictObject({
-  kind: z.literal("APPLICATION"),
+const PlatformExtensionSchema = z.strictObject({
+  kind: z.literal("PLATFORM"),
   wakes: z.array(MessageWakeSchema).min(1).max(2),
 });
 
-/** The `plugin.json` of a capability that an application registers for its own tenants, made only of instructions. */
-export const ApplicationCapabilityManifestSchema = z.strictObject({
+/** The `plugin.json` of a capability that a platform registers for its own agents, made only of instructions. */
+export const PlatformCapabilityManifestSchema = z.strictObject({
   name: CapabilityNameSchema,
   version: z.string().max(100).regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u),
   description: ShortTextSchema,
-  extensions: z.strictObject({ [runtimeExtensionKey]: ApplicationExtensionSchema }),
+  extensions: z.strictObject({ [runtimeExtensionKey]: PlatformExtensionSchema }),
 });
-export type ApplicationCapabilityManifest = z.infer<typeof ApplicationCapabilityManifestSchema>;
+export type PlatformCapabilityManifest = z.infer<typeof PlatformCapabilityManifestSchema>;
 
 /**
  * What the agent is doing: answering a conversation, working on a request, writing a message of its own, or taking
@@ -38,7 +38,7 @@ export const InstructionRunSchema = z.enum(["CONVERSATION", "WORK", "COMPOSITION
 export type InstructionRun = z.infer<typeof InstructionRunSchema>;
 
 /**
- * The runs that receive an instruction or an action of the application. When absent, every one but CAPTURE, which only
+ * The runs that receive an instruction or an action of the platform. When absent, every one but CAPTURE, which only
  * gets what names it.
  */
 export const RunsSchema = z.array(InstructionRunSchema).min(1).max(4)
@@ -64,27 +64,27 @@ export const CapabilityInstructionsSchema = z.record(CapabilityNameSchema, Capab
   .refine(fitsInstructions, "The instructions are too large.");
 export type CapabilityInstructions = z.infer<typeof CapabilityInstructionsSchema>;
 
-/** What an application sends to create or replace its capability. */
-export const PutApplicationCapabilitySchema = z.strictObject({
-  manifest: ApplicationCapabilityManifestSchema,
+/** What a platform sends to create or replace its capability. */
+export const PutPlatformCapabilitySchema = z.strictObject({
+  manifest: PlatformCapabilityManifestSchema,
   instructions: CapabilityInstructionsSchema,
 });
-export type PutApplicationCapability = z.output<typeof PutApplicationCapabilitySchema>;
-export type PutApplicationCapabilityInput = z.input<typeof PutApplicationCapabilitySchema>;
+export type PutPlatformCapability = z.output<typeof PutPlatformCapabilitySchema>;
+export type PutPlatformCapabilityInput = z.input<typeof PutPlatformCapabilitySchema>;
 
 /** The capability as the Runtime answers it. */
-export const ApplicationCapabilitySchema = z.strictObject({
-  manifest: ApplicationCapabilityManifestSchema,
+export const PlatformCapabilitySchema = z.strictObject({
+  manifest: PlatformCapabilityManifestSchema,
   instructions: CapabilityInstructionsSchema,
   createdAt: UtcInstantSchema,
 });
-export type ApplicationCapability = z.infer<typeof ApplicationCapabilitySchema>;
+export type PlatformCapability = z.infer<typeof PlatformCapabilitySchema>;
 
-/** The application's own capabilities by name, without their texts. */
-export const ApplicationCapabilityListSchema = z.strictObject({
-  capabilities: z.array(ApplicationCapabilityManifestSchema),
+/** The platform's own capabilities by name, without their texts. */
+export const PlatformCapabilityListSchema = z.strictObject({
+  capabilities: z.array(PlatformCapabilityManifestSchema),
 });
-export type ApplicationCapabilityList = z.infer<typeof ApplicationCapabilityListSchema>;
+export type PlatformCapabilityList = z.infer<typeof PlatformCapabilityListSchema>;
 
 const ReceivedManifestSchema = z.object({
   name: z.string(),
@@ -98,7 +98,7 @@ const ReceivedManifestSchema = z.object({
   }),
 });
 
-export const ReceivedApplicationCapabilitySchema = z.object({
+export const ReceivedPlatformCapabilitySchema = z.object({
   manifest: ReceivedManifestSchema,
   instructions: z.record(
     z.string(),
@@ -106,9 +106,9 @@ export const ReceivedApplicationCapabilitySchema = z.object({
   ),
   createdAt: UtcInstantSchema,
 });
-export type ReceivedApplicationCapability = z.infer<typeof ReceivedApplicationCapabilitySchema>;
+export type ReceivedPlatformCapability = z.infer<typeof ReceivedPlatformCapabilitySchema>;
 
-export const ReceivedApplicationCapabilityListSchema = z.object({
+export const ReceivedPlatformCapabilityListSchema = z.object({
   capabilities: z.array(ReceivedManifestSchema),
 });
-export type ReceivedApplicationCapabilityList = z.infer<typeof ReceivedApplicationCapabilityListSchema>;
+export type ReceivedPlatformCapabilityList = z.infer<typeof ReceivedPlatformCapabilityListSchema>;

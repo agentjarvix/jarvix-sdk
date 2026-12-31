@@ -1,7 +1,8 @@
 {
-  "tenantSettings": {
+  "createAgent": {
     "externalTenantId": "hospital-1",
-    "name": "Hospital One",
+    "externalAgentId": "reception",
+    "name": "Reception",
     "contactHours": [
       {
         "weekdays": [
@@ -33,18 +34,6 @@
         }
       }
     ],
-    "team": [
-      {
-        "externalPersonId": "head",
-        "name": "Head",
-        "addresses": [
-          {
-            "channel": "WHATSAPP",
-            "address": "+550000000009"
-          }
-        ]
-      }
-    ],
     "capabilities": {
       "follow-up": {
         "enabled": true,
@@ -65,12 +54,13 @@
         }
       }
     },
-    "applicationAnswerMinutes": 15
+    "appAnswerMinutes": 15
   },
   "requests": {
     "criticalFinding": {
       "kind": "OBJECTIVE",
       "externalTenantId": "hospital-1",
+      "externalAgentId": "reception",
       "externalRequestId": "finding-881",
       "goal": "Have one physician confirm having spoken with the radiologist about this finding. Write in private first to Dr. Ana, who ordered the exam, and then to Dr. Leo, who is on duty. If neither answers, call in the group of the team on duty. Give the radiologist's contact to whoever takes it. When the deadline is close and nobody confirmed, tell the radiologist, Dr. Rui, to call.",
       "context": "Patient: Maria Example. Finding, as the radiologist wrote it: \"Acute pulmonary embolism.\" Report: https://hospital.example/reports/881 (opens after a login).",
@@ -142,11 +132,12 @@
           "text": "There is a critical finding waiting for a physician of the team on duty. Whoever can take it, please answer here."
         }
       ],
-      "applicationAnswerMinutes": 10
+      "appAnswerMinutes": 10
     },
     "quotes": {
       "kind": "OBJECTIVE",
       "externalTenantId": "jarvix-assistant",
+      "externalAgentId": "reception",
       "externalRequestId": "quote-52",
       "onBehalfOf": {
         "externalPersonId": "bia"
@@ -196,7 +187,7 @@
           "limits": "Up to BRL 300, on weekdays."
         }
       },
-      "needsApplicationConfirmation": true,
+      "needsAppConfirmation": true,
       "actions": [
         {
           "name": "accept-quote",
@@ -231,6 +222,7 @@
     "conversation": {
       "kind": "CONVERSATION",
       "externalTenantId": "band-1",
+      "externalAgentId": "reception",
       "externalRequestId": "ask-1",
       "goal": "Ask Lucas whether he can play on Sunday.",
       "people": [
@@ -242,29 +234,34 @@
     "fact": {
       "kind": "FACT",
       "externalTenantId": "gym-1",
+      "externalAgentId": "reception",
       "externalRequestId": "overdue-7",
       "fact": "João's payment is overdue."
     }
   },
   "changeRequest": {
     "externalTenantId": "hospital-1",
+    "externalAgentId": "reception",
     "externalRequestId": "finding-881",
     "urgency": "HIGH",
     "deadline": null
   },
   "cancelRequest": {
     "externalTenantId": "hospital-1",
+    "externalAgentId": "reception",
     "externalRequestId": "finding-881",
     "reason": "The exam was cancelled."
   },
   "answerQuestion": [
     {
       "externalTenantId": "jarvix-assistant",
+      "externalAgentId": "reception",
       "questionId": "0199a000-0000-7000-8000-000000000070",
       "answer": "PVC"
     },
     {
       "externalTenantId": "jarvix-assistant",
+      "externalAgentId": "reception",
       "questionId": "0199a000-0000-7000-8000-000000000070",
       "unknown": true
     }
@@ -272,11 +269,13 @@
   "confirmObjective": [
     {
       "externalTenantId": "jarvix-assistant",
+      "externalAgentId": "reception",
       "workId": "0199a000-0000-7000-8000-000000000050",
       "confirmed": true
     },
     {
       "externalTenantId": "jarvix-assistant",
+      "externalAgentId": "reception",
       "workId": "0199a000-0000-7000-8000-000000000050",
       "confirmed": false,
       "reason": "The leak came back."
@@ -284,21 +283,25 @@
   ],
   "getWork": {
     "externalTenantId": "hospital-1",
+    "externalAgentId": "reception",
     "workId": "0199a000-0000-7000-8000-000000000050"
   },
   "listWork": {
     "externalTenantId": "hospital-1",
+    "externalAgentId": "reception",
     "capability": "groups",
     "after": "next-page"
   },
   "finishOrCancelWork": {
     "externalTenantId": "hospital-1",
+    "externalAgentId": "reception",
     "capability": "groups",
     "decision": "FINISH"
   },
   "identifyPerson": [
     {
       "externalTenantId": "hospital-1",
+      "externalAgentId": "reception",
       "person": {
         "externalPersonId": "dr-ana"
       },
@@ -315,6 +318,7 @@
     },
     {
       "externalTenantId": "hospital-1",
+      "externalAgentId": "reception",
       "personId": "0199a000-0000-7000-8000-000000000005",
       "externalPersonId": "dr-new"
     }
@@ -322,12 +326,14 @@
   "erasePerson": [
     {
       "externalTenantId": "hospital-1",
+      "externalAgentId": "reception",
       "person": {
         "externalPersonId": "dr-ana"
       }
     },
     {
       "externalTenantId": "hospital-1",
+      "externalAgentId": "reception",
       "person": {
         "personId": "0199a000-0000-7000-8000-000000000005"
       }
@@ -335,11 +341,13 @@
   ],
   "listOutboxEvents": {
     "externalTenantId": "hospital-1",
+    "externalAgentId": "reception",
     "workId": "0199a000-0000-7000-8000-000000000050",
     "after": "next-page"
   },
   "listGroups": {
     "externalTenantId": "hospital-1",
+    "externalAgentId": "reception",
     "after": "next-page"
   }
 }

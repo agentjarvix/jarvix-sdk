@@ -7,15 +7,24 @@ import {
   type VerifiedCaller,
 } from "../src/infrastructure/access/index.ts";
 
-const runtime: VerifiedCaller = { applicationId: "jarvix-runtime", trusted: true };
-const hospital: VerifiedCaller = { applicationId: "app-hospital", trusted: false };
+const runtime: VerifiedCaller = { platformId: "jarvix-runtime", trusted: true };
+const hospital: VerifiedCaller = { platformId: "app-hospital", trusted: false };
 const names = {
-  "x-jarvix-application": "app-hospital",
+  "x-jarvix-platform": "app-hospital",
   "x-jarvix-tenant": "São Paulo, unit 1",
+  "x-jarvix-agent": "reception",
   "x-jarvix-person": "ana@example.test",
   "x-jarvix-group": "120363000000000001@g.us",
   "x-jarvix-run": "WORK",
 };
+
+const agentOnly = {
+  "x-jarvix-platform": "app-hospital",
+  "x-jarvix-tenant": "home",
+  "x-jarvix-agent": "reception",
+};
+/** The headers that a version before 0.4.0 sends. */
+const earlier = { "x-jarvix-application": "app-hospital", "x-jarvix-tenant": "home" };
 
 /** The caller read from these headers, encoded as the Runtime sends them. */
 function read(sent: Readonly<Record<string, string>>, caller = runtime): ServiceCaller
@@ -33,11 +42,12 @@ function without(name: keyof typeof names): Record<string, string>
 
 describe("For whom a call to a service is made", () =>
 {
-  it("is read from the headers, in the application's own ids", () =>
+  it("is read from the headers, in the platform's own ids", () =>
   {
     expect(read(names)).toEqual({
-      applicationId: "app-hospital",
+      platformId: "app-hospital",
       tenantId: "São Paulo, unit 1",
+      agentId: "reception",
       personId: "ana@example.test",
       groupId: "120363000000000001@g.us",
       run: "WORK",
@@ -46,10 +56,7 @@ describe("For whom a call to a service is made", () =>
 
   it("has no person, group or kind of run when they were not sent", () =>
   {
-    expect(read({ "x-jarvix-application": "app-hospital", "x-jarvix-tenant": "home" })).toEqual({
-      applicationId: "app-hospital",
-      tenantId: "home",
-    });
+    expect(read(agentOnly)).toEqual({ platformId: "app-hospital", tenantId: "home", agentId: "reception" });
   });
 
   it("reads a kind of run that a newer Runtime added as UNKNOWN", () =>
@@ -57,23 +64,41 @@ describe("For whom a call to a service is made", () =>
     expect(read({ ...names, "x-jarvix-run": "ADDED_LATER" }).run).toBe("UNKNOWN");
   });
 
-  it("is the application of the access when the caller is not trusted, named or not", () =>
+  it("is refused when a caller that is not trusted names another platform", () =>
   {
-    expect(read(names, hospital).applicationId).toBe("app-hospital");
-    expect(read(without("x-jarvix-application"), hospital).applicationId).toBe("app-hospital");
+    expect(read(names, hospital).platformId).toBe("app-hospital");
+    expect(() => read({ ...names, "x-jarvix-platform": "app-school" }, hospital)).toThrow(CallerRefused);
+    expect(() => read({ ...earlier, "x-jarvix-application": "app-school" }, hospital)).toThrow(CallerRefused);
   });
 
-  it("is refused when a caller that is not trusted names another application", () =>
+  it.each(["x-jarvix-platform", "x-jarvix-tenant", "x-jarvix-agent"] as const)(
+    "needs %s, and never reads the call as one of an earlier version",
+    (name) =>
+    {
+      expect(() => read(without(name))).toThrow(new CallerHeaderInvalid(name));
+      expect(() => read({ ...without(name), "x-jarvix-application": "app-hospital" }))
+        .toThrow(new CallerHeaderInvalid(name));
+    },
+  );
+
+  it("reads the headers before 0.4.0 as the platform and the agent, and does not guess the tenant", () =>
   {
-    expect(() => read({ ...names, "x-jarvix-application": "app-school" }, hospital)).toThrow(CallerRefused);
+    expect(read(earlier)).toEqual({ platformId: "app-hospital", agentId: "home" });
+    const { "x-jarvix-application": _named, ...unnamed } = earlier;
+    expect(read(unnamed, hospital)).toEqual({ platformId: "app-hospital", agentId: "home" });
+    expect(() => read(unnamed)).toThrow(new CallerHeaderInvalid("x-jarvix-application"));
+    expect(() => read({ "x-jarvix-application": "app-hospital" }))
+      .toThrow(new CallerHeaderInvalid("x-jarvix-tenant"));
   });
 
-  it.each(["x-jarvix-application", "x-jarvix-tenant"] as const)("needs %s", (name) =>
+  it("takes the earlier header beside the new ones only when it names the same platform", () =>
   {
-    expect(() => read(without(name))).toThrow(new CallerHeaderInvalid(name));
+    expect(read({ ...names, "x-jarvix-application": "app-hospital" })).toEqual(read(names));
+    expect(() => read({ ...names, "x-jarvix-application": "app-school" }))
+      .toThrow(new CallerHeaderInvalid("x-jarvix-application"));
   });
 
-  it.each(["x-jarvix-application", "x-jarvix-tenant", "x-jarvix-person", "x-jarvix-group"])(
+  it.each(["x-jarvix-platform", "x-jarvix-tenant", "x-jarvix-agent", "x-jarvix-person", "x-jarvix-group"])(
     "limits %s to 200 characters once decoded, and refuses an empty or broken one",
     (name) =>
     {
@@ -83,7 +108,7 @@ describe("For whom a call to a service is made", () =>
       expect(() => read({ ...names, [name]: "" })).toThrow(invalid);
       expect(() =>
         readServiceCaller(
-          new Headers({ ...without("x-jarvix-tenant"), "x-jarvix-tenant": "home", [name]: "%E0%A4%A" }),
+          new Headers({ ...agentOnly, [name]: "%E0%A4%A" }),
           runtime,
         )
       )
@@ -113,18 +138,25 @@ describe("For whom a call to a service is made", () =>
     );
   });
 
-  it("reads the access to the whole tenant only from the exact word, and anything else is no access", () =>
+  it("reads the access to all that the agent has only from the exact word, and anything else is no access", () =>
   {
-    expect(read({ ...names, "x-jarvix-tenant-access": "true" }).tenantAccess).toBe(true);
-    expect(read(names)).not.toHaveProperty("tenantAccess");
+    expect(read({ ...names, "x-jarvix-agent-access": "true" }).agentAccess).toBe(true);
+    expect(read(names)).not.toHaveProperty("agentAccess");
     for (const other of ["", "false", "TRUE", "1", "yes", "true,true", "%"])
     {
       const caller = readServiceCaller(
-        new Headers({ ...names, "x-jarvix-tenant-access": other }),
-        { applicationId: "jarvix-runtime", trusted: true },
+        new Headers({ ...agentOnly, "x-jarvix-agent-access": other }),
+        { platformId: "jarvix-runtime", trusted: true },
       );
-      expect(caller).not.toHaveProperty("tenantAccess");
+      expect(caller).not.toHaveProperty("agentAccess");
     }
+  });
+
+  it("reads the earlier name of that access only in a call with the earlier headers", () =>
+  {
+    expect(read({ ...earlier, "x-jarvix-tenant-access": "true" }).agentAccess).toBe(true);
+    expect(read({ ...names, "x-jarvix-tenant-access": "true" })).not.toHaveProperty("agentAccess");
+    expect(read({ ...earlier, "x-jarvix-agent-access": "true" })).not.toHaveProperty("agentAccess");
   });
 
   it("reads the person's time zone, and refuses one that does not exist", () =>
@@ -143,7 +175,7 @@ describe("For whom a call to a service is made", () =>
   {
     const readList = (value: string) =>
       readServiceCaller(
-        new Headers({ "x-jarvix-application": "app-hospital", "x-jarvix-tenant": "home", [name]: value }),
+        new Headers({ ...agentOnly, [name]: value }),
         runtime,
       )[field];
     const ids = ["ana, of the 2nd floor", "joão"];

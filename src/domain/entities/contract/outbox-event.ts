@@ -28,14 +28,15 @@ export { webhookHeaders as outboxEventHeaders } from "../webhook/event-envelope.
 const eventFields = {
   /** The same event may arrive twice, and its id tells it apart. */
   id: z.uuidv7(),
-  /** The agent that it is about, when the application created it; absent when it is about the application itself. */
-  externalApplicationId: z.string().min(1).optional(),
   externalTenantId: z.string().min(1),
   createdAt: UtcInstantSchema,
 };
 
+/** Every notice is about one agent, except the one that tries an app. */
+const agentFields = { ...eventFields, externalAgentId: z.string().min(1) };
+
 const workEventFields = {
-  ...eventFields,
+  ...agentFields,
   workId: z.uuidv7(),
   /** Null when the work started in a chat. */
   externalRequestId: z.string().nullable(),
@@ -43,13 +44,13 @@ const workEventFields = {
   sequence: z.int().positive(),
 };
 
-/** An event of the tenant, not of a piece of work. It has no order and never holds back another event. */
-const tenantEventFields = {
-  ...eventFields,
-  workId: z.null(),
-  externalRequestId: z.null(),
-  sequence: z.null(),
-};
+const withoutWork = { workId: z.null(), externalRequestId: z.null(), sequence: z.null() };
+
+/** An event of the agent, not of a piece of work. It has no order and never holds back another event. */
+const agentEventFields = { ...agentFields, ...withoutWork };
+
+/** The tenant's app is tried whatever the agents that it may call, so it names none. */
+const appEventFields = { ...eventFields, ...withoutWork };
 
 const questionAskedFields = {
   questionId: z.uuidv7(),
@@ -75,7 +76,7 @@ const ReceivedPersonOrGroupSchema = z.union([
   z.object({ groupId: z.string() }),
 ]);
 
-/** The person or the group that a piece of work is for; null when it is the application's own. */
+/** The person or the group that a piece of work is for; null when it is the app's own. */
 const ForWhomSchema = PersonOrGroupSchema.nullable();
 const ReceivedForWhomSchema = ReceivedPersonOrGroupSchema.nullable();
 
@@ -119,8 +120,8 @@ export const ContactCheckResultSchema = z.enum(["REGISTERED", "UNREGISTERED"]);
 
 /** Whether someone of the team wrote in it by hand, or the Runtime passed it to them. */
 export const ConversationWithTeamCauseSchema = z.enum(["TEAM_TYPED", "HANDOVER"]);
-/** Whether the application returned it, or someone of the team told the Runtime to go on. */
-export const ConversationBackCauseSchema = z.enum(["APPLICATION", "TEAM_MESSAGE"]);
+/** Whether the app returned it, or someone of the team told the Runtime to go on. */
+export const ConversationBackCauseSchema = z.enum(["APP", "TEAM_MESSAGE"]);
 
 /** Whether the number was unlinked on its phone, or the Runtime tried for hours to connect it again and stopped. */
 export const NumberStoppedReasonSchema = z.enum(["UNLINKED", "GAVE_UP"]);
@@ -131,7 +132,7 @@ const conversationWithTeamFields = {
   summary: z.string().min(1).optional(),
 };
 
-/** Someone who entered a group by writing there, and what the application needs to know to welcome them. */
+/** Someone who entered a group by writing there, and what the app needs to know to welcome them. */
 const groupMemberJoinedFields = {
   groupName: z.string(),
   /** The message that they wrote. */
@@ -142,7 +143,7 @@ const groupMemberJoinedFields = {
   newPerson: z.boolean(),
   /** Whether they already wrote to the Runtime in private. */
   talkedInPrivate: z.boolean(),
-  /** Whether the group is on a person's own number, and not on the tenant's. */
+  /** Whether the group is on a person's own number, and not on the agent's. */
   personalAccount: z.boolean(),
 };
 /** In a BLOCKED group nobody enters. */
@@ -172,26 +173,26 @@ export const OutboxEventNameSchema = z.enum([
   "CONVERSATION_BACK",
   "GROUP_MEMBER_JOINED",
   "NUMBER_STOPPED",
-  "CONNECTION_TRIED",
+  "APP_TRIED",
 ]);
 
-/** The notices that the Runtime only sends to an application that asked for them. */
-export const ApplicationNoticeSchema = OutboxEventNameSchema.extract([
+/** The notices that the Runtime only sends to an app that asked for them. */
+export const AppNoticeSchema = OutboxEventNameSchema.extract([
   "TALKED_WITH",
   "CONTACT_CHECKED",
   "GROUP_MEMBER_JOINED",
   "NUMBER_STOPPED",
 ]);
-export type ApplicationNotice = z.infer<typeof ApplicationNoticeSchema>;
+export type AppNotice = z.infer<typeof AppNoticeSchema>;
 
-export const ApplicationNoticesSchema = z.array(ApplicationNoticeSchema)
+export const AppNoticesSchema = z.array(AppNoticeSchema)
   .refine((notices) => new Set(notices).size === notices.length, "A notice is listed once.")
   .default([]);
 
-/** The application's own name of what a work came from, such as an entry of one of its lists. */
+/** The app's own name of what a work came from, such as an entry of one of its lists. */
 export const OriginReferenceSchema = z.string().min(1).max(200);
 
-/** What the Runtime tells the application, kept until it is delivered and available to fetch afterwards. */
+/** What the Runtime tells the app, kept until it is delivered and available to fetch afterwards. */
 export const OutboxEventSchema = z.discriminatedUnion("event", [
   z.strictObject({
     ...workEventFields,
@@ -199,7 +200,7 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
     payload: z.strictObject({
       work: WorkSchema,
       /**
-       * What the work came from, as a tool of the application named it when the person asked for it. The Runtime only
+       * What the work came from, as a tool of the app named it when the person asked for it. The Runtime only
        * carries it. Absent when the work came from nothing named.
        */
       originReference: OriginReferenceSchema.optional(),
@@ -267,17 +268,17 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
     payload: MessageAfterCloseSchema,
   }),
   z.strictObject({
-    ...tenantEventFields,
+    ...agentEventFields,
     event: z.literal("PERSON_ERASED"),
     payload: z.strictObject(personErasedFields),
   }),
   z.strictObject({
-    ...tenantEventFields,
+    ...agentEventFields,
     event: z.literal("TALKED_WITH"),
     payload: TalkedWithSchema,
   }),
   z.strictObject({
-    ...tenantEventFields,
+    ...agentEventFields,
     event: z.literal("CONTACT_CHECKED"),
     payload: z.strictObject({
       person: PersonReferenceSchema,
@@ -286,13 +287,13 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
     }),
   }),
   z.strictObject({
-    ...tenantEventFields,
+    ...agentEventFields,
     event: z.literal("DO_NOT_CONTACT"),
     /** They asked not to be written to: the Runtime only answers what they write, until they say that it may write again. */
     payload: z.strictObject({ person: PersonReferenceSchema }),
   }),
   z.strictObject({
-    ...tenantEventFields,
+    ...agentEventFields,
     event: z.literal("ADDRESS_PROVEN"),
     /** The answer to ProveAddress. Nothing moved yet: IdentifyPerson gives the address to the person. */
     payload: z.strictObject({
@@ -305,7 +306,7 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
     }),
   }),
   z.strictObject({
-    ...tenantEventFields,
+    ...agentEventFields,
     event: z.literal("CONVERSATION_WITH_TEAM"),
     /** The Runtime stays quiet in this conversation, with the person or of the group, until it comes back. */
     payload: z.strictObject({
@@ -315,15 +316,15 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
     }),
   }),
   z.strictObject({
-    ...tenantEventFields,
+    ...agentEventFields,
     event: z.literal("CONVERSATION_BACK"),
     /** The Runtime answers again in this conversation. */
     payload: z.strictObject({ conversationId: z.uuidv7(), cause: ConversationBackCauseSchema }),
   }),
   z.strictObject({
-    ...tenantEventFields,
+    ...agentEventFields,
     event: z.literal("GROUP_MEMBER_JOINED"),
-    /** Sent once for each person who enters a group by writing there, never for whom the application puts in it. */
+    /** Sent once for each person who enters a group by writing there, never for whom the app puts in it. */
     payload: z.strictObject({
       ...groupMemberJoinedFields,
       groupId: GroupIdSchema,
@@ -332,22 +333,23 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
     }),
   }),
   z.strictObject({
-    ...tenantEventFields,
+    ...agentEventFields,
     event: z.literal("NUMBER_STOPPED"),
     /**
-     * The number of the tenant answers nobody until somebody connects it again. Never sent for a connection that is only
+     * The number of the agent answers nobody until somebody connects it again. Never sent for a connection that is only
      * being tried again, nor for one that was disconnected through the API.
      */
     payload: z.strictObject({ reason: NumberStoppedReasonSchema }),
   }),
-  /** Someone tried the connection. It asks for nothing, and answering it as any other is enough. */
-  z.strictObject({ ...tenantEventFields, event: z.literal("CONNECTION_TRIED"), payload: z.strictObject({}) }),
+  /** Someone tried the app. It asks for nothing, and answering it as any other is enough. */
+  z.strictObject({ ...appEventFields, event: z.literal("APP_TRIED"), payload: z.strictObject({}) }),
 ]);
 export type OutboxEvent = z.infer<typeof OutboxEventSchema>;
 
 /** An event that the Runtime started sending after this version of the SDK, with its own name and payload kept. */
 const UnknownEventSchema = z.object({
   ...eventFields,
+  externalAgentId: z.string().min(1).optional(),
   workId: z.uuidv7().nullable(),
   externalRequestId: z.string().nullable(),
   sequence: z.int().positive().nullable(),
@@ -355,7 +357,7 @@ const UnknownEventSchema = z.object({
   payload: z.record(z.string(), z.json()),
 }).transform(({ event, ...fields }) => ({ ...fields, event: "UNKNOWN" as const, unknownEvent: event }));
 
-/** An event as an application reads it: what a newer Runtime added is ignored or comes as UNKNOWN, and never fails. */
+/** An event as an app reads it: what a newer Runtime added is ignored or comes as UNKNOWN, and never fails. */
 export const ReceivedOutboxEventSchema = z.union([
   z.discriminatedUnion("event", [
     z.object({
@@ -426,12 +428,12 @@ export const ReceivedOutboxEventSchema = z.union([
       payload: ReceivedMessageAfterCloseSchema,
     }),
     z.object({
-      ...tenantEventFields,
+      ...agentEventFields,
       event: z.literal("PERSON_ERASED"),
       payload: z.object(personErasedFields),
     }),
     z.object({
-      ...tenantEventFields,
+      ...agentEventFields,
       event: z.literal("TALKED_WITH"),
       payload: z.object({
         talked: ReceivedPersonReferenceSchema,
@@ -440,7 +442,7 @@ export const ReceivedOutboxEventSchema = z.union([
       }),
     }),
     z.object({
-      ...tenantEventFields,
+      ...agentEventFields,
       event: z.literal("CONTACT_CHECKED"),
       payload: z.object({
         person: ReceivedPersonReferenceSchema,
@@ -449,12 +451,12 @@ export const ReceivedOutboxEventSchema = z.union([
       }),
     }),
     z.object({
-      ...tenantEventFields,
+      ...agentEventFields,
       event: z.literal("DO_NOT_CONTACT"),
       payload: z.object({ person: ReceivedPersonReferenceSchema }),
     }),
     z.object({
-      ...tenantEventFields,
+      ...agentEventFields,
       event: z.literal("ADDRESS_PROVEN"),
       payload: z.object({
         person: ReceivedPersonReferenceSchema,
@@ -464,7 +466,7 @@ export const ReceivedOutboxEventSchema = z.union([
       }),
     }),
     z.object({
-      ...tenantEventFields,
+      ...agentEventFields,
       event: z.literal("CONVERSATION_WITH_TEAM"),
       payload: z.object({
         ...conversationWithTeamFields,
@@ -473,7 +475,7 @@ export const ReceivedOutboxEventSchema = z.union([
       }),
     }),
     z.object({
-      ...tenantEventFields,
+      ...agentEventFields,
       event: z.literal("CONVERSATION_BACK"),
       payload: z.object({
         conversationId: z.uuidv7(),
@@ -481,7 +483,7 @@ export const ReceivedOutboxEventSchema = z.union([
       }),
     }),
     z.object({
-      ...tenantEventFields,
+      ...agentEventFields,
       event: z.literal("GROUP_MEMBER_JOINED"),
       payload: z.object({
         ...groupMemberJoinedFields,
@@ -491,11 +493,11 @@ export const ReceivedOutboxEventSchema = z.union([
       }),
     }),
     z.object({
-      ...tenantEventFields,
+      ...agentEventFields,
       event: z.literal("NUMBER_STOPPED"),
       payload: z.object({ reason: NumberStoppedReasonSchema.or(UnknownValueSchema) }),
     }),
-    z.object({ ...tenantEventFields, event: z.literal("CONNECTION_TRIED"), payload: z.object({}) }),
+    z.object({ ...appEventFields, event: z.literal("APP_TRIED"), payload: z.object({}) }),
   ]),
   UnknownEventSchema,
 ]);

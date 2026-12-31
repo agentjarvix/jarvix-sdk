@@ -1,6 +1,6 @@
 {
   "name": "@agentjarvix/sdk",
-  "version": "0.2.2",
+  "version": "0.4.0",
   "description": "TypeScript SDK for Jarvix, the AI agent runtime that gets things done with people on WhatsApp, Telegram, Teams, Slack and Discord: typed contracts, signed webhooks, capabilities and MCP services.",
   "keywords": [
     "jarvix",

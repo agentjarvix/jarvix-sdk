@@ -69,7 +69,7 @@ function isJustified(outcome: JustifiedOutcome): boolean
 
 const unjustified = "A resolution needs evidence, and only a failure has a reason.";
 
-/** What the Runtime concluded and the application has not confirmed yet. */
+/** What the Runtime concluded and the app has not confirmed yet. */
 export const ProposedOutcomeSchema = z.strictObject(sentFields).refine(isJustified, unjustified);
 export type ProposedOutcome = z.infer<typeof ProposedOutcomeSchema>;
 

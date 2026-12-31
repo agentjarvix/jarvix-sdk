@@ -1,9 +1,9 @@
 import { z } from "zod";
+import { GroupIdSchema } from "../../domain/entities/contract/group.ts";
 import {
   type InstructionRun,
   InstructionRunSchema,
-} from "../../domain/entities/contract/application-capability.ts";
-import { GroupIdSchema } from "../../domain/entities/contract/group.ts";
+} from "../../domain/entities/contract/platform-capability.ts";
 import {
   ExternalIdSchema,
   TimeZoneSchema,
@@ -19,17 +19,22 @@ export type CallHeaders = Pick<Headers, "get">;
 export interface VerifiedCaller
 {
   /** What the `AccessVerifier` returned. */
-  readonly applicationId: string;
-  /** Whether the service was set to trust this caller to ask for any application, as it trusts the Runtime. */
+  readonly platformId: string;
+  /** Whether the service was set to trust this caller to ask for any platform, as it trusts the Runtime. */
   readonly trusted: boolean;
 }
 
-/** For whom a call to a service is made, in the application's own ids. */
+/** For whom a call to a service is made, in the platform's own ids. */
 export interface ServiceCaller
 {
-  readonly applicationId: string;
-  readonly tenantId: string;
-  /** Absent when the call is on nobody's behalf. It is the Runtime's id for a person without one of the application. */
+  readonly platformId: string;
+  /**
+   * The customer that the agent belongs to. Absent when the call came with the headers of an earlier version, which do
+   * not say it: a service that keeps anything by tenant refuses that call.
+   */
+  readonly tenantId?: string;
+  readonly agentId: string;
+  /** Absent when the call is on nobody's behalf. It is the Runtime's id for a person without one of the platform. */
   readonly personId?: string;
   /** The person's IANA time zone. */
   readonly timeZone?: string;
@@ -48,10 +53,10 @@ export interface ServiceCaller
    */
   readonly messageId?: string;
   /**
-   * The person may see the data of the whole tenant. The Runtime says so only in a private conversation, when the
-   * current person is in the tenant's tenantDataPeople, and never in a group's run.
+   * The person may see all that the agent has. The Runtime says so only in a private conversation, when the current
+   * person is in the agent's agentDataPeople, and never in a group's run.
    */
-  readonly tenantAccess?: true;
+  readonly agentAccess?: true;
 }
 
 const maximumIds = 256;
@@ -100,17 +105,64 @@ function readIds(
   return valid(name, ids, schema);
 }
 
+type CalledAgent = Pick<ServiceCaller, "platformId" | "tenantId" | "agentId" | "agentAccess">;
+
+/** Only the exact word gives access. Anything else gives none, and is no error. */
+function readAccess(headers: CallHeaders, name: string): Pick<ServiceCaller, "agentAccess">
+{
+  return headers.get(name) === "true" ? { agentAccess: true } : {};
+}
+
+function required(headers: CallHeaders, name: string): string
+{
+  const value = readHeader(headers, name, ExternalIdSchema);
+  if (value === undefined) throw new CallerHeaderInvalid(name);
+  return value;
+}
+
 /**
- * Reads for whom a call is made. Only a trusted caller names another application; any other one is the application of
- * its access, named in the header or not. Throws `CallerRefused` or `CallerHeaderInvalid`.
+ * The headers before 0.4.0: `x-jarvix-application` was the platform, `x-jarvix-tenant` was the agent, and
+ * `x-jarvix-tenant-access` was the access to all that the agent has.
  */
-export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller): ServiceCaller
+function readEarlierAgent(headers: CallHeaders, caller: VerifiedCaller): CalledAgent
 {
   const named = readHeader(headers, "x-jarvix-application", ExternalIdSchema);
   if (named === undefined && caller.trusted) throw new CallerHeaderInvalid("x-jarvix-application");
-  if (named !== undefined && named !== caller.applicationId && !caller.trusted) throw new CallerRefused();
-  const tenantId = readHeader(headers, "x-jarvix-tenant", ExternalIdSchema);
-  if (tenantId === undefined) throw new CallerHeaderInvalid("x-jarvix-tenant");
+  return {
+    platformId: named ?? caller.platformId,
+    agentId: required(headers, "x-jarvix-tenant"),
+    ...readAccess(headers, "x-jarvix-tenant-access"),
+  };
+}
+
+/**
+ * `x-jarvix-tenant` changed its meaning, so the other two say which headers the call has. With any of them, all three
+ * are needed: the agent is never read as its tenant, nor the tenant as its agent. The earlier
+ * `x-jarvix-tenant-access` gives nothing here, where it would name the whole customer.
+ */
+function readAgent(headers: CallHeaders, caller: VerifiedCaller): CalledAgent
+{
+  const names = ["x-jarvix-platform", "x-jarvix-agent"];
+  if (names.every((name) => headers.get(name) === null)) return readEarlierAgent(headers, caller);
+  const platformId = required(headers, "x-jarvix-platform");
+  const earlier = readHeader(headers, "x-jarvix-application", ExternalIdSchema);
+  if (earlier !== undefined && earlier !== platformId) throw new CallerHeaderInvalid("x-jarvix-application");
+  return {
+    platformId,
+    tenantId: required(headers, "x-jarvix-tenant"),
+    agentId: required(headers, "x-jarvix-agent"),
+    ...readAccess(headers, "x-jarvix-agent-access"),
+  };
+}
+
+/**
+ * Reads for whom a call is made. Only a trusted caller names another platform; any other one is the platform of its
+ * access. Throws `CallerRefused` or `CallerHeaderInvalid`.
+ */
+export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller): ServiceCaller
+{
+  const agent = readAgent(headers, caller);
+  if (agent.platformId !== caller.platformId && !caller.trusted) throw new CallerRefused();
   const personId = readHeader(headers, "x-jarvix-person", ExternalIdSchema);
   const timeZone = readHeader(headers, "x-jarvix-time-zone", TimeZoneSchema);
   const personGroupIds = readIds(headers, "x-jarvix-person-groups", GroupIdsSchema);
@@ -120,8 +172,7 @@ export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller):
   const workId = readHeader(headers, "x-jarvix-work", WorkIdSchema);
   const messageId = readHeader(headers, "x-jarvix-message", MessageIdSchema);
   return {
-    applicationId: named ?? caller.applicationId,
-    tenantId,
+    ...agent,
     ...(personId === undefined ? {} : { personId }),
     ...(timeZone === undefined ? {} : { timeZone }),
     ...(personGroupIds === undefined ? {} : { personGroupIds }),
@@ -130,7 +181,5 @@ export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller):
     ...(run === undefined ? {} : { run }),
     ...(workId === undefined ? {} : { workId }),
     ...(messageId === undefined ? {} : { messageId }),
-    // Anything else gives no access, and is no error.
-    ...(headers.get("x-jarvix-tenant-access") === "true" ? { tenantAccess: true } : {}),
   };
 }

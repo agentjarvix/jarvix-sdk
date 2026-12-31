@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  ApplicationCapabilitySchema,
-  PutApplicationCapabilitySchema,
-  ReceivedApplicationCapabilitySchema,
+  PlatformCapabilitySchema,
+  PutPlatformCapabilitySchema,
+  ReceivedPlatformCapabilitySchema,
   RunsSchema,
 } from "../src/domain/entities/contract/index.ts";
 
-const extension = { kind: "APPLICATION", wakes: [{ on: "MESSAGE", scope: "ANY" }] };
+const extension = { kind: "PLATFORM", wakes: [{ on: "MESSAGE", scope: "ANY" }] };
 const manifest = {
   name: "household",
   version: "1.0.0",
@@ -33,11 +33,11 @@ function withExtension(change: object): object
   };
 }
 
-describe("an application's own capability", () =>
+describe("a platform's own capability", () =>
 {
   it("is a manifest and its instructions, each for the runs it names", () =>
   {
-    expect(PutApplicationCapabilitySchema.parse({ manifest, instructions })).toEqual({
+    expect(PutPlatformCapabilitySchema.parse({ manifest, instructions })).toEqual({
       manifest,
       instructions: stored,
     });
@@ -45,7 +45,7 @@ describe("an application's own capability", () =>
 
   it("never sends to the silent capture an instruction that does not name it", () =>
   {
-    const parsed = PutApplicationCapabilitySchema.parse({ manifest, instructions });
+    const parsed = PutPlatformCapabilitySchema.parse({ manifest, instructions });
     const captured = Object.entries(parsed.instructions)
       .filter(([, { runs }]) => runs.includes("CAPTURE")).map(([name]) => name);
     expect(captured).toEqual(["notes"]);
@@ -67,7 +67,7 @@ describe("an application's own capability", () =>
     ["a name with a path", { manifest: { ...manifest, name: "../household" }, instructions }],
   ])("refuses %s", (_what, sent) =>
   {
-    expect(PutApplicationCapabilitySchema.safeParse(sent).success).toBe(false);
+    expect(PutPlatformCapabilitySchema.safeParse(sent).success).toBe(false);
   });
 
   it("takes 64 KB of text in all, counted in bytes", () =>
@@ -77,22 +77,22 @@ describe("an application's own capability", () =>
       manifest,
       instructions: { first: { text: "a".repeat(half) }, second: { text: second } },
     });
-    expect(PutApplicationCapabilitySchema.safeParse(sent("a".repeat(half))).success).toBe(true);
-    expect(PutApplicationCapabilitySchema.safeParse(sent("a".repeat(half + 1))).success).toBe(false);
+    expect(PutPlatformCapabilitySchema.safeParse(sent("a".repeat(half))).success).toBe(true);
+    expect(PutPlatformCapabilitySchema.safeParse(sent("a".repeat(half + 1))).success).toBe(false);
     // As many letters, one byte more.
-    expect(PutApplicationCapabilitySchema.safeParse(sent("a".repeat(half - 1) + "é")).success).toBe(false);
+    expect(PutPlatformCapabilitySchema.safeParse(sent("a".repeat(half - 1) + "é")).success).toBe(false);
   });
 
-  it("is read by an application whose SDK is older than the Runtime", () =>
+  it("is read by a platform whose SDK is older than the Runtime", () =>
   {
     const answer = { manifest, instructions: stored, createdAt: "2026-12-24T00:00:00Z" };
-    expect(ApplicationCapabilitySchema.parse(answer)).toEqual(answer);
+    expect(PlatformCapabilitySchema.parse(answer)).toEqual(answer);
     const newer = {
       ...withExtension({ wakes: [{ on: "MESSAGE", scope: "CHANNEL" }], added: true }),
       createdAt: answer.createdAt,
       added: true,
     };
-    expect(ReceivedApplicationCapabilitySchema.parse(newer).instructions).toEqual(instructions);
+    expect(ReceivedPlatformCapabilitySchema.parse(newer).instructions).toEqual(instructions);
   });
 });
 

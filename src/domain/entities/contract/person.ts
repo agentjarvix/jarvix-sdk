@@ -14,10 +14,10 @@ export const ReceivedAddressSchema = z.object({
 });
 export type ReceivedAddress = z.infer<typeof ReceivedAddressSchema>;
 
-/** Addresses that are the same person, because the application says so. */
+/** Addresses that are the same person, because the app says so. */
 export const AddressesSchema = z.array(AddressSchema).min(1).max(10);
 
-/** A person by the application's own id, or by the Runtime's when the application has none. */
+/** A person by the app's own id, or by the Runtime's when the app has none. */
 export const PersonReferenceSchema = z.union([
   z.strictObject({ externalPersonId: ExternalIdSchema }),
   z.strictObject({ personId: z.uuidv7() }),
@@ -32,12 +32,12 @@ export type ReceivedPersonReference = z.infer<typeof ReceivedPersonReferenceSche
 
 const personFields = {
   name: NameSchema.optional(),
-  /** Without one, the tenant's applies. */
+  /** Without one, the agent's applies. */
   timeZone: TimeZoneSchema.optional(),
   addresses: AddressesSchema.optional(),
 };
 
-/** A person as the application describes them. */
+/** A person as the app describes them. */
 export const PersonSchema = z.union([
   z.strictObject({ externalPersonId: ExternalIdSchema, ...personFields }),
   z.strictObject({ personId: z.uuidv7(), ...personFields }),
@@ -59,7 +59,7 @@ export type ReceivedPerson = z.infer<typeof ReceivedPersonSchema>;
 export function hasDistinctPeople(people: readonly PersonReference[]): boolean
 {
   const identities = people.map((person) =>
-    "personId" in person ? `runtime:${person.personId}` : `application:${person.externalPersonId}`
+    "personId" in person ? `runtime:${person.personId}` : `app:${person.externalPersonId}`
   );
   return new Set(identities).size === identities.length;
 }
@@ -67,7 +67,7 @@ export function hasDistinctPeople(people: readonly PersonReference[]): boolean
 const knownPersonFields = {
   /** The Runtime's own id. */
   personId: z.uuidv7(),
-  /** Null when the application gave none, such as for someone from outside who wrote first. */
+  /** Null when the app gave none, such as for someone from outside who wrote first. */
   externalPersonId: z.string().nullable(),
   name: z.string().nullable(),
 };
@@ -82,10 +82,10 @@ export type ReceivedKnownPerson = z.infer<typeof ReceivedKnownPersonSchema>;
 const personProfileFields = {
   /** The Runtime's own id. */
   personId: z.uuidv7(),
-  /** Null when the application gave none. */
+  /** Null when the app gave none. */
   externalPersonId: z.string().nullable(),
   name: z.string().nullable(),
-  /** Null when the tenant's applies. */
+  /** Null when the agent's applies. */
   timeZone: z.string().nullable(),
   /** Absent when the Runtime did not say. */
   registered: z.boolean().optional(),

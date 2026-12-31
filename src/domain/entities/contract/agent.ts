@@ -1,0 +1,225 @@
+import { z } from "zod";
+import { agentReference } from "./agent-reference.ts";
+import {
+  AgentDataPeopleSchema,
+  AgentStatusSchema,
+  AnsweredNumbersSchema,
+  AnswersSchema,
+  ApprovalRequirementsSchema,
+  ContactHoursSchema,
+  GroupSpeaksBySelfListSchema,
+  GroupSpeaksBySelfSchema,
+  GroupWorkDecidedBySchema,
+  MaximumActiveContactsSchema,
+  MemoryExcludedSubjectsSchema,
+  NotFoundPlaceSchema,
+  PersonalitySchema,
+  RetentionDaysSchema,
+  SpendingLimitSchema,
+  TeamHoursSchema,
+} from "./agent-settings.ts";
+import { AgentCapabilitiesSchema } from "./capability-settings.ts";
+import { AddressSchema, ReceivedAddressSchema, ReceivedPersonReferenceSchema } from "./person.ts";
+import {
+  AnswerMinutesSchema,
+  CursorSchema,
+  ExternalIdSchema,
+  LocaleSchema,
+  NameSchema,
+  TimeZoneSchema,
+  UnknownValueSchema,
+  UtcInstantSchema,
+} from "./values.ts";
+
+/** An agent as the Runtime answers it: its settings, with nothing left out. */
+export const AgentSchema = z.strictObject({
+  ...agentReference,
+  name: NameSchema,
+  status: AgentStatusSchema,
+  /** Null, as the time zone and the language, only while it is in SETUP and nobody said it. */
+  contactHours: z.array(ContactHoursSchema).nullable(),
+  timeZone: TimeZoneSchema.nullable(),
+  locale: LocaleSchema.nullable(),
+  personality: PersonalitySchema,
+  /** Null keeps conversations and memories until someone asks to erase them. */
+  retentionDays: RetentionDaysSchema.nullable(),
+  approvalRequirements: ApprovalRequirementsSchema,
+  appAnswerMinutes: AnswerMinutesSchema,
+  maximumActiveContacts: MaximumActiveContactsSchema,
+  groupsEnabled: z.boolean(),
+  groupSpeaksBySelf: GroupSpeaksBySelfListSchema,
+  groupWorkDecidedBy: GroupWorkDecidedBySchema,
+  memoryExcludedSubjects: MemoryExcludedSubjectsSchema,
+  workEnabled: z.boolean(),
+  memoryEnabled: z.boolean(),
+  /** How much work is open now, of every app: what is left to finish when work is turned off. */
+  workInProgress: z.int().nonnegative(),
+  agentDataPeople: AgentDataPeopleSchema,
+  approvalEnabled: z.boolean(),
+  answersStrangers: z.boolean(),
+  answers: AnswersSchema,
+  /** Null when it never steps aside. */
+  teamHours: TeamHoursSchema.nullable(),
+  /** Null when the agent only says that it did not find the answer. */
+  notFoundPlace: NotFoundPlaceSchema.nullable(),
+  open: z.boolean(),
+  answeredNumbers: AnsweredNumbersSchema,
+  /** Whether somebody who would have had an answer wrote since the agent was last turned off. */
+  wroteWhileOff: z.boolean(),
+  /** When it was last turned on again; null when it never was. */
+  onAt: UtcInstantSchema.nullable(),
+  /** Every owner of the tenant, on the team's list or not, in the order of Tenant. */
+  owners: z.array(z.strictObject({
+    externalPersonId: ExternalIdSchema,
+    /** When they first wrote to this agent; null while they did not. Until then, it sends nothing to their number. */
+    firstWroteAt: UtcInstantSchema.nullable(),
+  })),
+  /**
+   * While the agent is not open, the last number that wrote to it and is of no owner or helper; null when there is none,
+   * and once it is open. Never what it wrote.
+   */
+  lastUnknownNumber: z.strictObject({ address: AddressSchema, wroteAt: UtcInstantSchema }).nullable(),
+  /** Null when it has no maximum of its own. The tenant's holds for all of its agents together. */
+  spendingLimitUsd: SpendingLimitSchema.nullable(),
+  /**
+   * What the models cost for this agent since its first day, in US dollars, each call at the price it had when it was
+   * made. It may be more than the maximum, and erasing a person does not lower it. The reading of photos and audios is
+   * not in it.
+   */
+  spentUsd: z.number().nonnegative(),
+  capabilities: AgentCapabilitiesSchema,
+  /** Null when it uses all those that its platform offers. */
+  services: z.array(NameSchema).nullable(),
+  createdAt: UtcInstantSchema,
+});
+export type Agent = z.infer<typeof AgentSchema>;
+
+const ReceivedContactHoursSchema = z.object({
+  weekdays: z.array(z.int()),
+  start: z.string(),
+  end: z.string(),
+});
+
+export const ReceivedAgentSchema = z.object({
+  externalTenantId: z.string(),
+  externalAgentId: z.string(),
+  name: z.string(),
+  contactHours: z.array(ReceivedContactHoursSchema).nullable(),
+  timeZone: z.string().nullable(),
+  locale: z.string().nullable(),
+  status: AgentStatusSchema.or(UnknownValueSchema),
+  personality: z.object({
+    name: z.string().optional(),
+    tone: z.string().optional(),
+    personality: z.string().optional(),
+    disclosesVirtualAssistant: z.boolean().optional(),
+    otherSubjects: z.string().optional(),
+    does: z.string().optional(),
+    doesNot: z.string().optional(),
+  }),
+  retentionDays: z.int().nullable(),
+  approvalRequirements: z.array(z.object({ action: z.string(), approver: ReceivedPersonReferenceSchema })),
+  appAnswerMinutes: z.int(),
+  maximumActiveContacts: z.int(),
+  groupsEnabled: z.boolean(),
+  groupSpeaksBySelf: z.array(GroupSpeaksBySelfSchema.or(UnknownValueSchema)),
+  groupWorkDecidedBy: GroupWorkDecidedBySchema.or(UnknownValueSchema),
+  memoryExcludedSubjects: z.array(z.string()),
+  workEnabled: z.boolean(),
+  memoryEnabled: z.boolean(),
+  workInProgress: z.int(),
+  agentDataPeople: z.array(ReceivedPersonReferenceSchema),
+  approvalEnabled: z.boolean(),
+  answersStrangers: z.boolean(),
+  answers: AnswersSchema.or(UnknownValueSchema),
+  teamHours: z.array(ReceivedContactHoursSchema).nullable(),
+  notFoundPlace: z.object({
+    kind: z.enum(["LINK", "PHONE", "TEAM"]).or(UnknownValueSchema),
+    number: z.string().optional(),
+    url: z.string().optional(),
+  }).nullable(),
+  open: z.boolean(),
+  answeredNumbers: z.array(ReceivedAddressSchema),
+  wroteWhileOff: z.boolean(),
+  onAt: UtcInstantSchema.nullable(),
+  owners: z.array(z.object({ externalPersonId: z.string(), firstWroteAt: UtcInstantSchema.nullable() })),
+  lastUnknownNumber: z.object({ address: ReceivedAddressSchema, wroteAt: UtcInstantSchema }).nullable(),
+  spendingLimitUsd: z.number().nullable(),
+  spentUsd: z.number(),
+  /** The settings come as they are, with whatever a newer capability added. */
+  capabilities: z.record(
+    z.string(),
+    z.object({
+      enabled: z.boolean(),
+      settings: z.record(z.string(), z.json()).optional(),
+      rule: z.string().nullable().optional(),
+    }),
+  ),
+  services: z.array(z.string()).nullable(),
+  createdAt: UtcInstantSchema,
+});
+export type ReceivedAgent = z.infer<typeof ReceivedAgentSchema>;
+
+/** The agents of a tenant, in pages. */
+export const ListAgentsSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  after: CursorSchema.optional(),
+});
+export type ListAgents = z.infer<typeof ListAgentsSchema>;
+
+/** The answer to ListAgents. A null cursor ends the list. */
+export const AgentPageSchema = z.strictObject({
+  agents: z.array(z.strictObject({
+    externalAgentId: ExternalIdSchema,
+    name: NameSchema,
+    status: AgentStatusSchema,
+  })),
+  next: CursorSchema.nullable(),
+});
+export type AgentPage = z.infer<typeof AgentPageSchema>;
+
+export const ReceivedAgentPageSchema = z.object({
+  agents: z.array(z.object({
+    externalAgentId: z.string(),
+    name: z.string(),
+    status: AgentStatusSchema.or(UnknownValueSchema),
+  })),
+  next: CursorSchema.nullable(),
+});
+export type ReceivedAgentPage = z.infer<typeof ReceivedAgentPageSchema>;
+
+/** Reads what several agents of one tenant are doing, in one call. */
+export const SummarizeAgentsSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  externalAgentIds: z.array(ExternalIdSchema).min(1).max(50).refine(
+    (ids) => new Set(ids).size === ids.length,
+    "An agent is listed once.",
+  ),
+});
+export type SummarizeAgents = z.infer<typeof SummarizeAgentsSchema>;
+
+const activityFields = {
+  /** How much work is open, whichever app asked for it. An inactive agent still ends the work that it had begun. */
+  workInProgress: z.int().nonnegative(),
+  /** The conversations with a message today, in the agent's time zone, whoever wrote it. */
+  activeToday: z.int().nonnegative(),
+  hasConversations: z.boolean(),
+};
+
+export const AgentSummarySchema = z.strictObject({ agent: AgentSchema, ...activityFields });
+export type AgentSummary = z.infer<typeof AgentSummarySchema>;
+
+/** The answer to SummarizeAgents, in the order asked. An agent that is not of the tenant is left out. */
+export const AgentSummariesSchema = z.strictObject({ summaries: z.array(AgentSummarySchema) });
+export type AgentSummaries = z.infer<typeof AgentSummariesSchema>;
+
+export const ReceivedAgentSummarySchema = z.object({
+  agent: ReceivedAgentSchema,
+  workInProgress: z.int(),
+  activeToday: z.int(),
+  hasConversations: z.boolean(),
+});
+export type ReceivedAgentSummary = z.infer<typeof ReceivedAgentSummarySchema>;
+
+export const ReceivedAgentSummariesSchema = z.object({ summaries: z.array(ReceivedAgentSummarySchema) });
+export type ReceivedAgentSummaries = z.infer<typeof ReceivedAgentSummariesSchema>;

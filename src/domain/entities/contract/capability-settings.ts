@@ -14,18 +14,9 @@ export const SettingsByCapabilitySchema = z.record(z.string(), CapabilitySetting
   .refine(hasSensibleNames, "Too many capabilities, or an invalid name.");
 export type SettingsByCapability = z.infer<typeof SettingsByCapabilitySchema>;
 
-export const TenantCapabilitySchema = z.strictObject({
+export const AgentCapabilitySchema = z.strictObject({
   enabled: z.boolean(),
   settings: CapabilitySettingsSchema.optional(),
-});
-export type TenantCapability = z.infer<typeof TenantCapabilitySchema>;
-
-/** What a tenant turned on or off, by the name of the capability. It has no rule: an agent's general setup does. */
-export const TenantCapabilitiesSchema = z.record(z.string(), TenantCapabilitySchema)
-  .refine(hasSensibleNames, "Too many capabilities, or an invalid name.");
-export type TenantCapabilities = z.infer<typeof TenantCapabilitiesSchema>;
-
-export const ApplicationCapabilityChoiceSchema = TenantCapabilitySchema.extend({
   /**
    * How the customer wants the agent to use the capability, in their own words. It guides the model and only narrows:
    * what the settings do not allow stays so. A change that leaves it out keeps it, whether it turns the capability on
@@ -34,26 +25,26 @@ export const ApplicationCapabilityChoiceSchema = TenantCapabilitySchema.extend({
    */
   rule: ShortTextSchema.nullable().optional(),
 });
-export type ApplicationCapabilityChoice = z.infer<typeof ApplicationCapabilityChoiceSchema>;
+export type AgentCapability = z.infer<typeof AgentCapabilitySchema>;
 
-/** What an agent's general setup turns on or off, by the name of the capability. */
-export const ApplicationCapabilityChoicesSchema = z.record(z.string(), ApplicationCapabilityChoiceSchema)
+/** What an agent has turned on or off, by the name of the capability. */
+export const AgentCapabilitiesSchema = z.record(z.string(), AgentCapabilitySchema)
   .refine(hasSensibleNames, "Too many capabilities, or an invalid name.");
-export type ApplicationCapabilityChoices = z.infer<typeof ApplicationCapabilityChoicesSchema>;
+export type AgentCapabilities = z.infer<typeof AgentCapabilitiesSchema>;
 
-/** An installed capability as it applies to a tenant. */
+/** An installed capability as it applies to an agent. */
 export const InstalledCapabilitySchema = z.strictObject({
   name: NameSchema,
-  /** Whether it takes part in work, so it does nothing new while the tenant takes on none. */
+  /** Whether it takes part in work, so it does nothing new while the agent takes on none. */
   needsWork: z.boolean(),
-  /** What the tenant chose, also while it takes on no work. */
+  /** What the agent has, also while it takes on no work. */
   enabled: z.boolean(),
-  /** The customer's rule for it, from the agent's general setup; null when there is none. */
+  /** The customer's rule for it, null when there is none. */
   rule: ShortTextSchema.nullable(),
 });
 export type InstalledCapability = z.infer<typeof InstalledCapabilitySchema>;
 
-/** The installed capabilities that the application lets its tenants use, by name. */
+/** The installed capabilities that the platform lets its agents use, by name. */
 export const InstalledCapabilityListSchema = z.strictObject({
   capabilities: z.array(InstalledCapabilitySchema),
 });

@@ -40,10 +40,10 @@ export interface CapabilityRun
   readonly ownConversation: boolean;
   /** A known person talking in a group. */
   readonly identifiedSpeaker: boolean;
-  readonly tenantId: string;
+  readonly agentId: string;
   /** Who is speaking, or for whom the work is; null for someone the Runtime did not identify. */
   readonly personId: string | null;
-  /** The id that the application gave to that person; null when it gave none, and when there is nobody. */
+  /** The id that the app gave to that person; null when it gave none, and when there is nobody. */
   readonly externalPersonId: string | null;
   /** Whose what this run creates is, such as an image it renders. */
   readonly owner: CapabilityDataOwner;
@@ -60,7 +60,7 @@ export interface CapabilityRun
   readonly timeZone: string;
   /** For whom this run may schedule a timer; null when the conversation has no one. */
   readonly timerBinding: CapabilityTimerBinding | null;
-  /** The application's, then the tenant's, then the request's settings, field by field; the capability checks them. */
+  /** The platform's, then the agent's, then the request's settings, field by field; the capability checks them. */
   readonly settings: JsonObject;
   /** Mastra's, with the selection and the work under the same keys the Runtime's base uses. */
   readonly requestContext: RequestContext;
@@ -241,7 +241,7 @@ export interface CapabilityParticipants
 export interface ReachableContact
 {
   readonly contactId: string;
-  /** The person by the application's id, or by the Runtime's when it gave none: whom TALKED_WITH says that talked. */
+  /** The person by the app's id, or by the Runtime's when it gave none: whom TALKED_WITH says that talked. */
   readonly personReference: string;
   readonly name: string;
   /** The goal of the work that they take part in; null for a member of one of the person's groups. */
@@ -279,7 +279,7 @@ export interface WorkForRecipient
 /**
  * NAME_UNKNOWN: whoever asks has to say their own name first, because the Runtime writes in their name. UNREGISTERED:
  * the number is not on the channel. INDETERMINATE: the recipient is not one reachable person. WORK_LIMIT: the person
- * has as much open work as one may have. NOT_ALLOWED: the tenant's settings do not let whoever asks have someone
+ * has as much open work as one may have. NOT_ALLOWED: the agent's settings do not let whoever asks have someone
  * written to, or not this recipient.
  */
 export interface RecipientRefused
@@ -303,7 +303,7 @@ export interface NewParticipant
   readonly contact: CardReference | ContactPhone | FoundContact;
   /** How whoever named them calls them; it never takes the place of a name that the Runtime has. */
   readonly name: string | null;
-  /** The application's own id for them, exactly as its tool gave it; null when no tool did. */
+  /** The app's own id for them, exactly as its tool gave it; null when no tool did. */
   readonly externalPersonId: string | null;
 }
 export interface CardReference
@@ -353,12 +353,12 @@ export interface CapabilityRecipients
 /** The conversation of the turn, to be passed to the tenant's team. */
 export interface ConversationHandover
 {
-  /** What the team needs to know to go on, for whoever answers and for the application. */
+  /** What the team needs to know to go on, for whoever answers and for the app. */
   readonly summary: string;
   /** Who may answer, in the order to try them. */
   readonly answerers: readonly PersonReference[];
   /**
-   * The application's rule lets the summary go out at any hour; otherwise it waits for the tenant's hours. It comes
+   * The app's rule lets the summary go out at any hour; otherwise it waits for the agent's hours. It comes
    * from the capability's settings, never from the model.
    */
   readonly validOutsideHours: boolean;
@@ -369,7 +369,7 @@ export interface ConversationPassed
   readonly status: "PASSED";
   /** Who receives the summary; null when the Runtime does not know their name. */
   readonly answererName: string | null;
-  /** When the tenant's hours open and the summary goes out, for the reply to say; null when it goes out now. */
+  /** When the agent's hours open and the summary goes out, for the reply to say; null when it goes out now. */
   readonly sendsAt: string | null;
 }
 /** NO_ANSWERER: none of them can be reached on the channel, so the conversation stays with the Runtime. */
@@ -389,7 +389,7 @@ export interface ConversationWithTeam
   readonly name: string | null;
 }
 
-/** The conversations of the tenant and its team, in a turn of a conversation. */
+/** The conversations of the agent and the team, in a turn of a conversation. */
 export interface CapabilityConversations
 {
   /**
@@ -401,11 +401,11 @@ export interface CapabilityConversations
     requestContext: RequestContext,
     signal: AbortSignal,
   ): Promise<HandoverResult>;
-  /** Every conversation of the tenant that the team has. The capability shows it only to whom the application named. */
+  /** Every conversation of the agent that the team has. The capability shows it only to whom the app named. */
   withTeam(requestContext: RequestContext): Promise<readonly ConversationWithTeam[]>;
   /**
    * The Runtime answers there again from the next message on; false when the team did not have it. The capability lets
-   * only whom the application named do it.
+   * only whom the app named do it.
    */
   giveBack(conversationId: string, requestContext: RequestContext): Promise<boolean>;
 }
@@ -513,7 +513,7 @@ export interface TavilyQuotaReservation
   readonly month: string;
 }
 
-/** The timers of this capability and tenant; any other is neither seen nor changed. */
+/** The timers of this capability and agent; any other is neither seen nor changed. */
 export interface CapabilityTimers
 {
   schedule(timer: CapabilityTimerRequest, requestContext: RequestContext): Promise<ScheduledTimer>;
@@ -578,7 +578,7 @@ export interface CapabilityDelivery
   ): Promise<TimerDelivery>;
 }
 
-/** Its own data, in the Runtime's one shared table, under the run's tenant. */
+/** Its own data, in the Runtime's one shared table, under the run's agent. */
 export interface CapabilityDataStore
 {
   read(key: string, owner: CapabilityDataOwner, requestContext: RequestContext): Promise<Json | null>;
@@ -606,12 +606,13 @@ export interface StoredMedia
 }
 
 /**
- * What the Runtime hands a capability when it builds it. The capability is built once for every tenant, so each call takes the run's `requestContext`, and `runTenant` says whom it is for.
+ * What the Runtime hands a capability when it builds it. The capability is built once for every agent, so each call takes the run's
+ * `requestContext`, and `runAgent` says whom it is for.
  */
 export interface CapabilityHost
 {
   readonly name: string;
-  /** The models of one of the aliases the manifest declares, filled by the application. */
+  /** The models of one of the aliases the manifest declares, filled by the platform. */
   models(alias: string, requestContext: RequestContext): Promise<CapabilityModels>;
   /** The model of the `decision` alias, which picks one of fixed answers; the manifest declares the alias. */
   classifier(requestContext: RequestContext): Promise<Classifier>;
@@ -655,7 +656,7 @@ export interface RuntimeCapability
   tools?(run: CapabilityRun): ToolsInput | Promise<ToolsInput>;
   inputProcessors?(run: CapabilityRun): readonly InputProcessorOrWorkflow[];
   outputProcessors?(run: CapabilityRun): readonly OutputProcessorOrWorkflow[];
-  /** Registered in Mastra at boot, whether or not any tenant has it on, so a restart resumes their runs. */
+  /** Registered in Mastra at boot, whether or not any agent has it on, so a restart resumes their runs. */
   readonly workflows?: Readonly<Record<string, AnyWorkflow>>;
   /** The due timers this capability scheduled for one person or group, decided together: one result for each. */
   deliverTimers?(
@@ -688,7 +689,7 @@ export interface RuntimeCapability
    */
   mediaReading?(run: CapabilityRun): CapabilityMediaReading;
   /**
-   * A fact the application sent, such as "João's payment is overdue", for a capability woken by APPLICATION_FACT.
+   * A fact the app sent, such as "João's payment is overdue", for a capability woken by APP_FACT.
    * START_WORK has the Runtime open work for it with the request's own people and settings.
    */
   onFact?(fact: CapabilityFact, run: CapabilityRun): Promise<FactResult>;

@@ -42,7 +42,7 @@ export type ReceivedGroupPage = z.infer<typeof ReceivedGroupPageSchema>;
 const groupMemberFields = {
   /** The Runtime's own id. */
   personId: z.uuidv7(),
-  /** Null when the application gave none. */
+  /** Null when the app gave none. */
   externalPersonId: z.string().nullable(),
   name: z.string().nullable(),
   joinedAt: UtcInstantSchema,

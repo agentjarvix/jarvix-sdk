@@ -9,14 +9,14 @@ export interface AccessConfiguration
   /** This service, as the provider names it in the accesses issued for it. */
   readonly audience: string;
   readonly jwksUri: string;
-  /** The claim that names the application; `client_id` when absent. */
-  readonly applicationClaim?: string;
+  /** The claim that names the platform; `client_id` when absent. */
+  readonly platformClaim?: string;
 }
 
-/** Returns the application's id, or throws `AccessRefused` or `AccessKeysUnavailable`. */
+/** Returns the platform's id, or throws `AccessRefused` or `AccessKeysUnavailable`. */
 export type AccessVerifier = (access: string) => Promise<string>;
 
-const defaultApplicationClaim = "client_id";
+const defaultPlatformClaim = "client_id";
 const signatureAlgorithms = ["RS256", "ES256", "PS256"];
 const clockToleranceSeconds = 5;
 
@@ -38,7 +38,7 @@ function refusalReason(error: errors.JOSEError): AccessRefusalReason
 /** The check a service makes on each access. It issues nothing. */
 export function createAccessVerifier(configuration: AccessConfiguration): AccessVerifier
 {
-  const { issuer, audience, jwksUri, applicationClaim = defaultApplicationClaim } = configuration;
+  const { issuer, audience, jwksUri, platformClaim = defaultPlatformClaim } = configuration;
   const keys = lastGoodKeys(jwksUri);
   return async (access) =>
   {
@@ -52,12 +52,12 @@ export function createAccessVerifier(configuration: AccessConfiguration): Access
         // jose checks the expiry only when the access has one.
         requiredClaims: ["exp"],
       });
-      const application = payload[applicationClaim];
-      if (typeof application !== "string" || application === "")
+      const platform = payload[platformClaim];
+      if (typeof platform !== "string" || platform === "")
       {
-        throw new AccessRefused("missing_application");
+        throw new AccessRefused("missing_platform");
       }
-      return application;
+      return platform;
     }
     catch (error)
     {

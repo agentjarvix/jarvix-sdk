@@ -47,7 +47,7 @@ function refersOnlyToItself(schema: unknown): boolean
 }
 
 /**
- * Whether no text is matched against a pattern: one written by an application could take the Runtime's process forever.
+ * Whether no text is matched against a pattern: one written by an app could take the Runtime's process forever.
  * A property may still be named `pattern` or `format`, because its value is then a schema and not a text.
  */
 function hasNoPattern(schema: unknown): boolean
@@ -73,13 +73,13 @@ export const CapabilitySettingsSchema = z.record(z.string(), z.unknown())
   .refine(fitsBytes, { error: "The settings are too large.", abort: true })
   .pipe(z.record(z.string(), z.json()));
 
-/** What the page of an application sends to one of its own routes. */
+/** What the page of an app sends to one of its own routes. */
 export const RouteBodySchema = z.record(z.string(), z.unknown())
   .refine(fitsDepth, { error: "The body is nested too deeply.", abort: true })
   .refine(fitsBytes, { error: "The body is too large.", abort: true })
   .pipe(z.record(z.string(), z.json()));
 
-/** The shape of the data an application wants back: a JSON Schema 2020-12 of an object, used only to validate. */
+/** The shape of the data an app wants back: a JSON Schema 2020-12 of an object, used only to validate. */
 export const ResultSchemaSchema = z.looseObject({ type: z.literal("object") })
   .refine(fitsDepth, { error: "The schema is nested too deeply.", abort: true })
   .refine(fitsBytes, { error: "The schema is too large.", abort: true })
