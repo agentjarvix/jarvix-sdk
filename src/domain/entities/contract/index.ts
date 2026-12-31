@@ -13,6 +13,7 @@ export * from "./calls.ts";
 export * from "./capability-settings.ts";
 export * from "./connection.ts";
 export * from "./group.ts";
+export * from "./knowledge-source.ts";
 export * from "./message.ts";
 export * from "./outbox-event.ts";
 export * from "./outcome.ts";

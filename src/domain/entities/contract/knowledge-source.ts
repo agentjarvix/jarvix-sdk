@@ -1,0 +1,56 @@
+import { z } from "zod";
+import { ExternalIdSchema, UnknownValueSchema, UtcInstantSchema } from "./values.ts";
+
+/** The language that a source is written in, which the search by words depends on. */
+export const SourceLanguageSchema = z.enum(["PORTUGUESE", "ENGLISH", "OTHER"]);
+export type SourceLanguage = z.infer<typeof SourceLanguageSchema>;
+
+/**
+ * Gives the Knowledge Base a site, with its pages, or one file by its address on the web. It is read as soon as its turn
+ * comes, and again from time to time. Adding it studies nothing: a study is started apart.
+ */
+export const AddKnowledgeSourceSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  kind: z.enum(["SITE", "FILE"]),
+  address: z.url({ protocol: /^https?$/u, hostname: z.regexes.domain }).max(2_000),
+  language: SourceLanguageSchema,
+});
+export type AddKnowledgeSource = z.infer<typeof AddKnowledgeSourceSchema>;
+
+/** The source that was added. */
+export const AddedKnowledgeSourceSchema = z.strictObject({ sourceId: z.uuid() });
+export type AddedKnowledgeSource = z.infer<typeof AddedKnowledgeSourceSchema>;
+
+export const ReceivedAddedKnowledgeSourceSchema = z.object({ sourceId: z.uuid() });
+export type ReceivedAddedKnowledgeSource = z.infer<typeof ReceivedAddedKnowledgeSourceSchema>;
+
+const sourceFields = {
+  sourceId: z.uuid(),
+  /** Where it is on the web, or the name of a file that was sent. For a note it only tells it from the others. */
+  address: z.string(),
+  /** Null until it is read for the first time. */
+  lastCheckedAt: UtcInstantSchema.nullable(),
+  /** What went wrong the last time, for whoever takes care of the source; null when nothing did. */
+  lastError: z.string().nullable(),
+};
+
+/** What a tenant's agent answers from: a site, a file or a note of the team. */
+export const KnowledgeSourceSchema = z.strictObject({
+  ...sourceFields,
+  kind: z.enum(["SITE", "FILE", "NOTE"]),
+  language: SourceLanguageSchema,
+});
+export type KnowledgeSource = z.infer<typeof KnowledgeSourceSchema>;
+
+/** Those that were not removed, the oldest first. */
+export const KnowledgeSourceListSchema = z.strictObject({ sources: z.array(KnowledgeSourceSchema) });
+export type KnowledgeSourceList = z.infer<typeof KnowledgeSourceListSchema>;
+
+export const ReceivedKnowledgeSourceListSchema = z.object({
+  sources: z.array(z.object({
+    ...sourceFields,
+    kind: z.enum(["SITE", "FILE", "NOTE"]).or(UnknownValueSchema),
+    language: SourceLanguageSchema.or(UnknownValueSchema),
+  })),
+});
+export type ReceivedKnowledgeSourceList = z.infer<typeof ReceivedKnowledgeSourceListSchema>;

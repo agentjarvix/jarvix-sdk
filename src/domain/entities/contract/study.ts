@@ -8,7 +8,7 @@ export const StudyStateSchema = z.enum([
   "READING",
   /** Everything was read. */
   "DONE",
-  /** It ended at its limit of time or cost, or could not read something: `unread` says what. */
+  /** It ended at its limit of time or cost or with its tenant turned off, or could not read something. See `unread`. */
   "PARTIAL",
   /** It ended with nothing read. */
   "FAILED",

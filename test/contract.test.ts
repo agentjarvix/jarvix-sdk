@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   type Action,
   AddGroupMemberSchema,
+  AddKnowledgeSourceSchema,
   AnswerQuestionSchema,
   ApplicationNoticesSchema,
   ApplicationSettingsSchema,
@@ -32,6 +33,7 @@ import {
   GroupPageSchema,
   IdentifyPersonSchema,
   InstalledCapabilityListSchema,
+  KnowledgeSourceListSchema,
   ListGroupsSchema,
   ListOutboxEventsSchema,
   ListWorkSchema,
@@ -49,6 +51,7 @@ import {
   ReceivedGroupDetailsSchema,
   ReceivedGroupPageSchema,
   ReceivedInstalledCapabilityListSchema,
+  ReceivedKnowledgeSourceListSchema,
   type ReceivedOutboxEvent,
   ReceivedOutboxEventPageSchema,
   ReceivedOutboxEventSchema,
@@ -1564,6 +1567,39 @@ describe("What the Runtime sends", () =>
     expect(CreatedKeySchema.parse(created)).toEqual(created);
     expect(accepts(CreatedKeySchema, withNewFields(created))).toBe(false);
     expect(ReceivedCreatedKeySchema.parse(withNewFields(created))).toEqual(created);
+  });
+
+  it("takes a site or a file of the web, and lists the sources", () =>
+  {
+    const site = { kind: "SITE", address: "https://acme.example/", language: "PORTUGUESE" };
+    const call = { ...site, externalTenantId: "acme" };
+    expect(AddKnowledgeSourceSchema.parse(call)).toEqual(call);
+    for (
+      const wrong of [
+        { kind: "NOTE" },
+        { address: "ftp://acme.example/" },
+        { address: "http://127.0.0.1/" },
+        { address: "acme.example" },
+        { language: "pt-BR" },
+        { checkedAt: null },
+      ]
+    )
+    {
+      expect(accepts(AddKnowledgeSourceSchema, { ...call, ...wrong })).toBe(false);
+    }
+    const source = {
+      ...site,
+      sourceId: "0198f1a0-0000-7000-8000-000000000001",
+      lastCheckedAt: null,
+      lastError: null,
+    };
+    const list = { sources: [source] };
+    expect(KnowledgeSourceListSchema.parse(list)).toEqual(list);
+    expect(accepts(KnowledgeSourceListSchema, { sources: [withNewFields(source)] })).toBe(false);
+    const newer = withNewFields({ sources: [withNewFields({ ...source, kind: "ADDED_LATER" })] });
+    expect(ReceivedKnowledgeSourceListSchema.parse(newer)).toEqual({
+      sources: [{ ...source, kind: "UNKNOWN" }],
+    });
   });
 
   it("answers a study with what it says and proposes, and the application ignores new fields", () =>
