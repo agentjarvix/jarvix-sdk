@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { ExternalIdSchema, LongTextSchema, UnknownValueSchema, UtcInstantSchema } from "./values.ts";
+import { ContactHoursSchema } from "./agent-settings.ts";
+import {
+  ExternalIdSchema,
+  LongTextSchema,
+  NameSchema,
+  UnknownValueSchema,
+  UtcInstantSchema,
+} from "./values.ts";
 
 /** How far a study is. */
 export const StudyStateSchema = z.enum([
@@ -42,7 +49,13 @@ export type StatementDecision = z.infer<typeof StatementDecisionSchema>;
 export const DecideStatementSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
   statementId: z.uuidv7(),
-  decision: StatementDecisionSchema,
+  /** Null takes the answer back: the statement is as if nobody had answered it. */
+  decision: StatementDecisionSchema.nullable(),
+  /** What holds instead of the statement, in the owner's words. Only with YES. */
+  correction: LongTextSchema.optional(),
+}).refine(({ correction, decision }) => correction === undefined || decision === "YES", {
+  path: ["correction"],
+  error: "A correction is what the owner says that holds.",
 });
 export type DecideStatement = z.infer<typeof DecideStatementSchema>;
 
@@ -59,12 +72,34 @@ const statementFields = {
   toConfirm: z.boolean(),
 };
 
+/** What kind of source the words are from. A NOTE is what the owner said, and its address leads nowhere. */
+export const StudySourceKindSchema = z.enum(["SITE", "FILE", "NOTE"]);
+export type StudySourceKind = z.infer<typeof StudySourceKindSchema>;
+
+const correctionFields = {
+  text: z.string(),
+  /** Whether the source changed after it and still says something else, so that the owner is asked again. */
+  sourceDisagrees: z.boolean(),
+};
+
+/** What the owner wrote in the place of a statement. It holds until the owner changes it, whatever the source says. */
+export const StatementCorrectionSchema = z.strictObject(correctionFields);
+export type StatementCorrection = z.infer<typeof StatementCorrectionSchema>;
+
 /** Something that the business's own sources say of it. It is a draft, for the owner to read. */
 export const StudyStatementSchema = z.strictObject({
   ...statementFields,
   kind: StudyStatementKindSchema,
   /** Not there until the owner answers. */
   decision: StatementDecisionSchema.optional(),
+  /** The source of the Knowledge Base that the words are from. */
+  sourceId: z.uuid().optional(),
+  sourceKind: StudySourceKindSchema.optional(),
+  /** The title of the page or file, when it has one. */
+  title: z.string().optional(),
+  /** The page of the file, from 1. */
+  page: z.int().positive().optional(),
+  correction: StatementCorrectionSchema.optional(),
 });
 export type StudyStatement = z.infer<typeof StudyStatementSchema>;
 
@@ -82,6 +117,54 @@ const proposalFields = {
 /** A text for a field of the agent's personality, made of the statements word by word. */
 export const StudyProposalSchema = z.strictObject(proposalFields);
 export type StudyProposal = z.infer<typeof StudyProposalSchema>;
+
+const statementIdsField = { statementIds: z.array(z.uuidv7()).min(1) };
+
+/** The name that the agent gives itself, as the sources write the name of the business. */
+export const StudyNameProposalSchema = z.strictObject({
+  proposed: NameSchema,
+  current: z.string().nullable(),
+  ...statementIdsField,
+});
+export type StudyNameProposal = z.infer<typeof StudyNameProposalSchema>;
+
+/** The opening hours of the sources, as the contact hours of the agent. */
+export const StudyHoursProposalSchema = z.strictObject({
+  proposed: z.array(ContactHoursSchema).min(1).max(50),
+  current: z.array(ContactHoursSchema).nullable(),
+  ...statementIdsField,
+  /** Those that say other hours for the same time of the week. */
+  leftOutIds: z.array(z.uuidv7()),
+});
+export type StudyHoursProposal = z.infer<typeof StudyHoursProposalSchema>;
+
+/** A capability that fits the business. It stays off until it is turned on as any other. */
+export const StudyCapabilityProposalSchema = z.strictObject({
+  /** Of one that the platform has installed. */
+  capabilityId: NameSchema,
+  rule: LongTextSchema.optional(),
+  /** They fit the capability's own settings. An amount of money is never one of them: it is asked. */
+  settings: z.record(z.string(), z.json()).optional(),
+  ...statementIdsField,
+});
+export type StudyCapabilityProposal = z.infer<typeof StudyCapabilityProposalSchema>;
+
+/** What the owner is asked when no source says it. The biggest discount is always asked. */
+export const StudyQuestionSchema = z.enum(["BIGGEST_DISCOUNT", "FULL_SCHEDULE", "WHO_HELPS", "NEVER_KEPT"]);
+export type StudyQuestion = z.infer<typeof StudyQuestionSchema>;
+
+/** Why an address was not read, whole or in part. */
+export const UnreadReasonSchema = z.enum([
+  /** The site did not answer, or refused. */
+  "NOT_OPENED",
+  /** It opened and had no text that can be read, as a photo that is too dark. */
+  "NOT_LEGIBLE",
+  "TOO_LARGE",
+  /** The study ended at its limit before it. */
+  "LIMIT",
+  "OTHER",
+]);
+export type UnreadReason = z.infer<typeof UnreadReasonSchema>;
 
 const studyFields = {
   studyId: z.uuidv7(),
@@ -105,11 +188,24 @@ export const StudySchema = z.strictObject({
     tone: StudyProposalSchema.optional(),
     does: StudyProposalSchema.optional(),
     doesNot: StudyProposalSchema.optional(),
+    name: StudyNameProposalSchema.optional(),
+    contactHours: StudyHoursProposalSchema.optional(),
+    capabilities: z.array(StudyCapabilityProposalSchema).optional(),
   }),
+  /** What is left to ask the owner. Not there while it reads. */
+  questions: z.array(StudyQuestionSchema).optional(),
+  /** For those of the unread whose reason is known. */
+  unreadReasons: z.array(z.strictObject({ address: z.string(), reason: UnreadReasonSchema })).optional(),
 });
 export type Study = z.infer<typeof StudySchema>;
 
 const ReceivedStudyProposalSchema = z.object(proposalFields);
+
+const ReceivedStudyHoursSchema = z.object({
+  weekdays: z.array(z.int()),
+  start: z.string(),
+  end: z.string(),
+});
 
 export const ReceivedStudySchema = z.object({
   ...studyFields,
@@ -120,12 +216,35 @@ export const ReceivedStudySchema = z.object({
       ...statementFields,
       kind: StudyStatementKindSchema.or(UnknownValueSchema),
       decision: StatementDecisionSchema.or(UnknownValueSchema).optional(),
+      sourceId: z.uuid().optional(),
+      sourceKind: StudySourceKindSchema.or(UnknownValueSchema).optional(),
+      title: z.string().optional(),
+      page: z.int().optional(),
+      correction: z.object(correctionFields).optional(),
     }),
   ),
   proposals: z.object({
     tone: ReceivedStudyProposalSchema.optional(),
     does: ReceivedStudyProposalSchema.optional(),
     doesNot: ReceivedStudyProposalSchema.optional(),
+    name: z.object({ proposed: z.string(), current: z.string().nullable(), ...statementIdsField }).optional(),
+    contactHours: z.object({
+      proposed: z.array(ReceivedStudyHoursSchema),
+      current: z.array(ReceivedStudyHoursSchema).nullable(),
+      ...statementIdsField,
+      leftOutIds: z.array(z.uuidv7()),
+    }).optional(),
+    capabilities: z.array(z.object({
+      capabilityId: z.string(),
+      rule: z.string().optional(),
+      settings: z.record(z.string(), z.json()).optional(),
+      ...statementIdsField,
+    })).optional(),
   }),
+  questions: z.array(StudyQuestionSchema.or(UnknownValueSchema)).optional(),
+  unreadReasons: z.array(z.object({
+    address: z.string(),
+    reason: UnreadReasonSchema.or(UnknownValueSchema),
+  })).optional(),
 });
 export type ReceivedStudy = z.infer<typeof ReceivedStudySchema>;

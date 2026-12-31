@@ -1766,6 +1766,86 @@ describe("What the Runtime sends", () =>
     const call = { externalTenantId: "acme", statementId: id, decision: "YES" };
     expect(DecideStatementSchema.parse(call)).toEqual(call);
     expect(accepts(DecideStatementSchema, { ...call, decision: "MAYBE" })).toBe(false);
+    const takenBack = { ...call, decision: null };
+    expect(DecideStatementSchema.parse(takenBack)).toEqual(takenBack);
+    const corrected = { ...call, correction: "Informa os preços do balcão." };
+    expect(DecideStatementSchema.parse(corrected)).toEqual(corrected);
+    for (const decision of ["NO", null])
+    {
+      expect(accepts(DecideStatementSchema, { ...corrected, decision })).toBe(false);
+    }
+  });
+
+  it("says where a statement is from, what the owner wrote in its place, and what is left to ask", () =>
+  {
+    const id = "0198f1a0-0000-7000-8000-000000000001";
+    const correction = { text: "Informa os preços do balcão.", sourceDisagrees: true };
+    const statement = {
+      id,
+      kind: "DOES",
+      text: "Informa os preços.",
+      value: null,
+      quote: "Consulte nossos preços",
+      address: "precos.pdf",
+      toConfirm: false,
+      sourceId: id,
+      sourceKind: "FILE",
+      title: "Preços",
+      page: 2,
+      correction,
+    };
+    const name = { proposed: "Acme", current: null, statementIds: [id] };
+    const hours = { weekdays: [1, 2], start: "09:00", end: "18:00" };
+    const contactHours = { proposed: [hours], current: [hours], statementIds: [id], leftOutIds: [] };
+    const capability = {
+      capabilityId: "images",
+      rule: "Peça uma foto.",
+      settings: { limit: 2 },
+      statementIds: [id],
+    };
+    const study = {
+      studyId: id,
+      state: "PARTIAL",
+      pass: null,
+      unread: ["cardapio.jpg"],
+      createdAt: "2026-12-30T12:00:00.000Z",
+      statements: [statement],
+      proposals: { name, contactHours, capabilities: [capability] },
+      questions: ["BIGGEST_DISCOUNT"],
+      unreadReasons: [{ address: "cardapio.jpg", reason: "NOT_LEGIBLE" }],
+    };
+    expect(StudySchema.parse(study)).toEqual(study);
+    const night = { ...hours, start: "18:00", end: "02:00" };
+    for (
+      const wrong of [
+        { statements: [{ ...statement, page: 0 }] },
+        { statements: [{ ...statement, correction: withNewFields(correction) }] },
+        { proposals: { contactHours: { ...contactHours, proposed: [night] } } },
+        { proposals: { capabilities: [{ ...capability, statementIds: [] }] } },
+        { questions: ["ADDED_LATER"] },
+        { unreadReasons: [{ address: "cardapio.jpg", reason: "ADDED_LATER" }] },
+      ]
+    )
+    {
+      expect(accepts(StudySchema, { ...study, ...wrong })).toBe(false);
+    }
+    const newer = withNewFields({
+      ...study,
+      statements: [{ ...statement, sourceKind: "ADDED_LATER" }],
+      questions: ["BIGGEST_DISCOUNT", "ADDED_LATER"],
+      unreadReasons: [{ address: "cardapio.jpg", reason: "ADDED_LATER" }],
+    });
+    expect(ReceivedStudySchema.parse(newer)).toEqual({
+      ...study,
+      statements: [{ ...statement, sourceKind: "UNKNOWN" }],
+      // The settings come as they are, with whatever a newer capability added.
+      proposals: {
+        ...study.proposals,
+        capabilities: [{ ...capability, settings: { limit: 2, addedLater: true } }],
+      },
+      questions: ["BIGGEST_DISCOUNT", "UNKNOWN"],
+      unreadReasons: [{ address: "cardapio.jpg", reason: "UNKNOWN" }],
+    });
   });
 
   it("lists the rules in force, and takes one in the owner's own words", () =>
