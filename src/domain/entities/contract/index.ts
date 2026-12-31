@@ -70,6 +70,7 @@ export * from "./platform-capability.ts";
 export * from "./proposed-action.ts";
 export * from "./request.ts";
 export * from "./rule.ts";
+export * from "./site.ts";
 export * from "./study.ts";
 export * from "./team.ts";
 export * from "./tenant.ts";
