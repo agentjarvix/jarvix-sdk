@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { agentReference } from "./agent-reference.ts";
-import { ExternalIdSchema, NameSchema, ShortTextSchema, UtcInstantSchema } from "./values.ts";
+import {
+  ExternalIdSchema,
+  InstantSchema,
+  NameSchema,
+  ShortTextSchema,
+  TextSchema,
+  UtcInstantSchema,
+} from "./values.ts";
 
 /** A phone in international format: a plus sign, the country code and only digits. In Brazil, with or without the 9. */
 export const TeamPhoneSchema = z.string().regex(/^\+[1-9]\d{7,14}$/u);
@@ -134,3 +141,69 @@ export const ChangeTeamSettingsSchema = z.strictObject({
   ...z.strictObject(teamSettingsFields).partial().shape,
 });
 export type ChangeTeamSettings = z.infer<typeof ChangeTeamSettingsSchema>;
+
+/** What became of a question for the team. The last two are of a question that is over. */
+export const TeamQuestionReasonSchema = z.enum([
+  /** Someone is asked, or the agent waits for one of them to be free. */
+  "ASKING",
+  /** Nobody can be asked: the list is empty, and no owner wrote to the agent. */
+  "NOBODY_ON_LIST",
+  /** Nobody can be asked: the list has people, and none who confirmed may answer. */
+  "NOBODY_CONFIRMED",
+  /** Everyone who can answer was asked, and nobody did in their time. */
+  "NOBODY_ANSWERED",
+  "ANSWERED",
+  "CLOSED_UNANSWERED",
+]);
+export type TeamQuestionReason = z.infer<typeof TeamQuestionReasonSchema>;
+
+/** What an agent did not know and asks its team. It never says who asked. */
+export const TeamQuestionSchema = z.strictObject({
+  questionId: z.uuidv7(),
+  text: z.string(),
+  reason: TeamQuestionReasonSchema,
+  /**
+   * Whom the agent asked, in the order it did. Null stands for someone who left the team since. An owner who is not on
+   * the list has an id that the list does not have.
+   */
+  askedMemberIds: z.array(z.uuid().nullable()),
+  /** When the last of them was asked; null while nobody was. */
+  askedSince: UtcInstantSchema.nullable(),
+  /** Whether the last of them is on the list, or an owner asked because nobody on it can answer. Null as above. */
+  askedVia: z.enum(["LIST", "OWNER"]).nullable(),
+  /** Whether the agent wrote to whoever asked since the question came up. */
+  customerTold: z.boolean(),
+  createdAt: UtcInstantSchema,
+  closedAt: UtcInstantSchema.nullable(),
+  /** Where it was asked: only when the call says that whoever looks may read conversations. */
+  conversationId: z.uuid().optional(),
+});
+export type TeamQuestion = z.infer<typeof TeamQuestionSchema>;
+
+/** The most recent first. */
+export const TeamQuestionsSchema = z.strictObject({ questions: z.array(TeamQuestionSchema) });
+export type TeamQuestions = z.infer<typeof TeamQuestionsSchema>;
+
+/** The questions that wait and, with `since`, also those that were over from then on. */
+export const ListTeamQuestionsSchema = z.strictObject({
+  ...agentReference,
+  since: InstantSchema.optional(),
+  /** Who looks, as the app knows them: an owner or whoever answers customers may read the conversation. */
+  role: z.enum(["OWNER", "SUPPORT", "OTHER"]).default("OTHER"),
+});
+export type ListTeamQuestions = z.infer<typeof ListTeamQuestionsSchema>;
+
+/**
+ * The answer that someone gives on a screen instead of on WhatsApp. Whoever was asked is told that it is no longer
+ * needed. Refused with `unknown_question` when no such question waits, and `already_answered` when it has an answer.
+ */
+export const AnswerTeamQuestionSchema = z.strictObject({
+  ...agentReference,
+  questionId: z.uuidv7(),
+  text: TextSchema,
+});
+export type AnswerTeamQuestion = z.infer<typeof AnswerTeamQuestionSchema>;
+
+/** The agent has the answer and goes on with it by itself. */
+export const TeamAnswerAcceptedSchema = z.strictObject({ status: z.literal("ACCEPTED") });
+export type TeamAnswerAccepted = z.infer<typeof TeamAnswerAcceptedSchema>;

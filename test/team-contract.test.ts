@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   AddTeamMemberSchema,
   AgentTeamSchema,
+  AnswerTeamQuestionSchema,
   ChangeTeamMemberSchema,
   ChangeTeamSettingsSchema,
+  ListTeamQuestionsSchema,
   OrderTeamSchema,
   TeamMemberSchema,
   TeamPhoneSchema,
+  TeamQuestionSchema,
   TeamSettingsSchema,
 } from "../src/domain/entities/contract/index.ts";
 
@@ -107,5 +110,40 @@ describe("the team that an agent asks for help", () =>
       ...agent,
       whenNoAnswer: "SAME",
     });
+  });
+});
+
+describe("the questions for the team", () =>
+{
+  const reference = { externalTenantId: "clinic", externalAgentId: "ana" };
+  const question = {
+    questionId: "01900000-0000-7000-8000-0000000000b1",
+    text: "Do you deliver on Sundays?",
+    reason: "ASKING",
+    askedMemberIds: [memberId, null],
+    askedSince: "2026-12-31T12:00:00.000Z",
+    askedVia: "LIST",
+    customerTold: true,
+    createdAt: "2026-12-31T11:00:00.000Z",
+    closedAt: null,
+  };
+
+  it("never says who asked, and names the conversation only when it is given", () =>
+  {
+    expect(TeamQuestionSchema.parse(question)).toEqual(question);
+    expect(TeamQuestionSchema.safeParse({ ...question, forWhom: { name: "Rui" } }).success).toBe(false);
+  });
+
+  it("hides the conversation from a call that does not say who looks", () =>
+  {
+    expect(ListTeamQuestionsSchema.parse(reference)).toEqual({ ...reference, role: "OTHER" });
+    expect(ListTeamQuestionsSchema.safeParse({ ...reference, role: "ADMIN" }).success).toBe(false);
+  });
+
+  it("takes an answer that says something", () =>
+  {
+    const answer = { ...reference, questionId: question.questionId };
+    expect(AnswerTeamQuestionSchema.safeParse({ ...answer, text: "Yes, until noon." }).success).toBe(true);
+    expect(AnswerTeamQuestionSchema.safeParse({ ...answer, text: "  " }).success).toBe(false);
   });
 });
