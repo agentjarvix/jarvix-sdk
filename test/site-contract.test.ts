@@ -34,8 +34,8 @@ const site = {
   address: add.address,
   guidance: add.guidance,
   usedBy: "EVERYONE",
-  externalAgentIds: null,
-  isOn: true,
+  agentScope: "ALL",
+  agents: [{ externalAgentId: "reception", uses: true }, { externalAgentId: "sales", uses: false }],
   hasSignIn: true,
   signInResult: "OK",
   signInCheckedAt: at,
@@ -52,7 +52,10 @@ const approval = {
   action: "Enviar",
   page: "Novo chamado",
   pageAddress: "https://acme.example/support/new",
-  fields: [{ name: "Assunto", value: "Nota fiscal" }],
+  fields: [
+    { name: "Assunto", value: "Nota fiscal", kind: "TEXT" },
+    { name: "Urgente", value: "true", kind: "CHECK" },
+  ],
   title: "Posso abrir este chamado?",
   explanation: "A Ana pediu a segunda via.",
   pageChanged: false,
@@ -68,9 +71,10 @@ describe("the sites that a tenant's agents learn from and use", () =>
     const whole = { ...add, externalAgentIds: ["reception"], signIn: { ...signIn, authenticatorKey: "KEY" } };
     expect(AddSiteSchema.parse(whole)).toEqual(whole);
     expect(AddSiteSchema.parse({ ...add, guidance: "" }).guidance).toBe("");
+    expect(AddSiteSchema.parse({ ...add, externalAgentIds: [] }).externalAgentIds).toEqual([]);
     for (
       const wrong of [
-        { externalAgentIds: [] },
+        { externalAgentIds: ["reception", "reception"] },
         { guidance: "x".repeat(4_001) },
         { usedBy: "NOBODY" },
         { signIn: { user: "ana" } },
@@ -89,12 +93,23 @@ describe("the sites that a tenant's agents learn from and use", () =>
 
   it("changes any field alone, and refuses a change of nothing", () =>
   {
-    for (const change of [{ guidance: "" }, { usedBy: "EVERYONE" }, { externalAgentIds: null }, { signIn }])
+    for (
+      const change of [
+        { guidance: "" },
+        { usedBy: "EVERYONE" },
+        { externalAgentIds: null },
+        { externalAgentIds: [] },
+        { signIn },
+      ]
+    )
     {
       expect(ChangeSiteSchema.parse({ ...reference, ...change })).toEqual({ ...reference, ...change });
     }
     expect(ChangeSiteSchema.safeParse(reference).success).toBe(false);
-    expect(TurnSiteSchema.parse({ ...reference, isOn: false })).toEqual({ ...reference, isOn: false });
+    const turn = { ...reference, externalAgentId: "reception", isOn: false };
+    expect(TurnSiteSchema.parse(turn)).toEqual(turn);
+    // It is always of one agent, and never of the site as a whole.
+    expect(TurnSiteSchema.safeParse({ ...reference, isOn: false }).success).toBe(false);
     expect(ReplaceSiteSignInSchema.parse({ ...reference, ...signIn })).toEqual({ ...reference, ...signIn });
   });
 
@@ -102,9 +117,12 @@ describe("the sites that a tenant's agents learn from and use", () =>
   {
     expect(SiteListSchema.parse({ sites: [site] })).toEqual({ sites: [site] });
     expect(SiteListSchema.safeParse({ sites: [{ ...site, signIn }] }).success).toBe(false);
-    const newer = { sites: [{ ...site, usedBy: "LATER", signInResult: "LATER", later: true }], later: true };
+    const newer = {
+      sites: [{ ...site, usedBy: "LATER", agentScope: "LATER", signInResult: "LATER", later: true }],
+      later: true,
+    };
     expect(ReceivedSiteListSchema.parse(newer)).toEqual({
-      sites: [{ ...site, usedBy: "UNKNOWN", signInResult: "UNKNOWN" }],
+      sites: [{ ...site, usedBy: "UNKNOWN", agentScope: "UNKNOWN", signInResult: "UNKNOWN" }],
     });
     const untried = { ...site, signInResult: null, signInCheckedAt: null };
     expect(ReceivedSiteListSchema.parse({ sites: [untried] })).toEqual({ sites: [untried] });
@@ -133,9 +151,12 @@ describe("the sites that a tenant's agents learn from and use", () =>
   {
     const approvals = [approval, { ...approval, state: "MAYBE_SENT" }];
     expect(SiteApprovalListSchema.parse({ approvals })).toEqual({ approvals });
-    expect(ReceivedSiteApprovalListSchema.parse({ approvals: [{ ...approval, state: "LATER" }] })).toEqual({
-      approvals: [{ ...approval, state: "UNKNOWN" }],
-    });
+    const field = { name: "Cor", value: "Azul" };
+    expect(
+      ReceivedSiteApprovalListSchema.parse({
+        approvals: [{ ...approval, state: "LATER", fields: [{ ...field, kind: "LATER" }] }],
+      }),
+    ).toEqual({ approvals: [{ ...approval, state: "UNKNOWN", fields: [{ ...field, kind: "UNKNOWN" }] }] });
     const decide = {
       ...reference,
       approvalId,

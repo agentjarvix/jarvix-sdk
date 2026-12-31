@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ExternalIdSchema, UnknownValueSchema, UsedByAgentsSchema, UtcInstantSchema } from "./values.ts";
+import { ExternalIdSchema, UnknownValueSchema, UtcInstantSchema } from "./values.ts";
 
 /** Who may ask for something that takes the site: only the tenant's team, or its customers too. */
 export const SiteUsersSchema = z.enum(["TEAM", "EVERYONE"]);
@@ -32,13 +32,17 @@ const SiteAddressSchema = z.string().max(2_000);
 /** What the owner wants from the site, in their own words. The agents read it each time that they use the site. */
 const SiteGuidanceSchema = z.string().trim().max(4_000);
 
-/** Registers a site for the tenant's agents to learn from and to use. It is on, and its first visit begins by itself. */
+/** The agents that use it, by their external ids. Null is all of them, also those created later. Empty is none of them. */
+const SiteAgentsSchema = z.array(ExternalIdSchema)
+  .refine((ids) => new Set(ids).size === ids.length, "An agent is listed once.").nullable();
+
+/** Registers a site for the tenant's agents to learn from and to use. Its first visit begins by itself. */
 export const AddSiteSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
   address: SiteAddressSchema,
   guidance: SiteGuidanceSchema,
   usedBy: SiteUsersSchema,
-  externalAgentIds: UsedByAgentsSchema.default(null),
+  externalAgentIds: SiteAgentsSchema.default(null),
   signIn: SiteSignInSchema.optional(),
 });
 export type AddSite = z.infer<typeof AddSiteSchema>;
@@ -52,13 +56,20 @@ export const ChangeSiteSchema = z.strictObject({
   address: SiteAddressSchema.optional(),
   guidance: SiteGuidanceSchema.optional(),
   usedBy: SiteUsersSchema.optional(),
-  externalAgentIds: UsedByAgentsSchema.optional(),
+  externalAgentIds: SiteAgentsSchema.optional(),
   signIn: SiteSignInSchema.optional(),
 }).refine((change) => Object.keys(change).length > 2, "A change says what changes.");
 export type ChangeSite = z.infer<typeof ChangeSiteSchema>;
 
-/** While a site is off, no agent goes there nor answers with what it learned there, and nothing is erased. */
-export const TurnSiteSchema = z.strictObject({ ...siteReference, isOn: z.boolean() });
+/**
+ * Says whether one agent uses the site, and changes nothing for the others. An agent that does not neither goes there nor
+ * answers with what was learned there, and nothing is erased.
+ */
+export const TurnSiteSchema = z.strictObject({
+  ...siteReference,
+  externalAgentId: ExternalIdSchema,
+  isOn: z.boolean(),
+});
 export type TurnSite = z.infer<typeof TurnSiteSchema>;
 
 /** Puts a sign-in in the place of the one that is kept. */
@@ -66,7 +77,7 @@ export const ReplaceSiteSignInSchema = z.strictObject({ ...siteReference, ...Sit
 export type ReplaceSiteSignIn = z.infer<typeof ReplaceSiteSignInSchema>;
 
 const turnedSiteFields = {
-  /** The sends that will not be made any more, because the site was turned off. */
+  /** The sends that will not be made any more, because no agent uses the site now. */
   canceledSends: z.int().nonnegative(),
 };
 
@@ -90,13 +101,16 @@ const freeActionFields = {
 export const SiteFreeActionSchema = z.strictObject(freeActionFields);
 export type SiteFreeAction = z.infer<typeof SiteFreeActionSchema>;
 
+const siteAgentFields = { externalAgentId: z.string(), uses: z.boolean() };
+
+/** Whether an agent uses the site while nobody said it of that one: yes with ALL, and no with LISTED. */
+export const SiteAgentScopeSchema = z.enum(["ALL", "LISTED"]);
+export type SiteAgentScope = z.infer<typeof SiteAgentScopeSchema>;
+
 const siteFields = {
   siteId: z.uuid(),
   address: z.string(),
   guidance: z.string(),
-  /** The agents that use it. Null is all of them. */
-  externalAgentIds: z.array(z.string()).nullable(),
-  isOn: z.boolean(),
   hasSignIn: z.boolean(),
   /** Null until somebody signs in with the sign-in of now. */
   signInCheckedAt: UtcInstantSchema.nullable(),
@@ -109,6 +123,9 @@ const siteFields = {
 export const SiteSchema = z.strictObject({
   ...siteFields,
   usedBy: SiteUsersSchema,
+  agentScope: SiteAgentScopeSchema,
+  /** Each agent of the tenant, and whether it uses the site now. */
+  agents: z.array(z.strictObject(siteAgentFields)),
   signInResult: SiteSignInResultSchema.nullable(),
   freeActions: z.array(SiteFreeActionSchema),
 });
@@ -117,6 +134,8 @@ export type Site = z.infer<typeof SiteSchema>;
 export const ReceivedSiteSchema = z.object({
   ...siteFields,
   usedBy: SiteUsersSchema.or(UnknownValueSchema),
+  agentScope: SiteAgentScopeSchema.or(UnknownValueSchema),
+  agents: z.array(z.object(siteAgentFields)),
   signInResult: SiteSignInResultSchema.or(UnknownValueSchema).nullable(),
   freeActions: z.array(z.object(freeActionFields)),
 });
@@ -200,10 +219,14 @@ const siteApprovalFields = {
 };
 const siteApprovalValue = { name: z.string(), value: z.string() };
 
+/** With CHECK and RADIO the value is `true` or `false`, and with the others it is the text that a person reads. */
+export const SiteFieldKindSchema = z.enum(["TEXT", "CHOICE", "CHECK", "RADIO"]);
+export type SiteFieldKind = z.infer<typeof SiteFieldKindSchema>;
+
 /** Something that an agent will send in a site only with the OK of someone, exactly as it is here. */
 export const SiteApprovalSchema = z.strictObject({
   ...siteApprovalFields,
-  fields: z.array(z.strictObject(siteApprovalValue)),
+  fields: z.array(z.strictObject({ ...siteApprovalValue, kind: SiteFieldKindSchema })),
   state: SiteApprovalStateSchema,
 });
 export type SiteApproval = z.infer<typeof SiteApprovalSchema>;
@@ -215,7 +238,7 @@ export type SiteApprovalList = z.infer<typeof SiteApprovalListSchema>;
 export const ReceivedSiteApprovalListSchema = z.object({
   approvals: z.array(z.object({
     ...siteApprovalFields,
-    fields: z.array(z.object(siteApprovalValue)),
+    fields: z.array(z.object({ ...siteApprovalValue, kind: SiteFieldKindSchema.or(UnknownValueSchema) })),
     state: SiteApprovalStateSchema.or(UnknownValueSchema),
   })),
 });
