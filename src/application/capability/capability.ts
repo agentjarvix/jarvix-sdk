@@ -548,6 +548,77 @@ export type ReadDrawnPage = (
   signal?: AbortSignal,
 ) => Promise<DrawnPage | DrawnPageMissing>;
 
+/** The most that a work of the specialist may take, and how many a person may ask for: the capability's own settings. */
+export interface SpecialistLimits
+{
+  /** How many a person may have given in the last 24 hours. One that ended because the account was busy does not count. */
+  readonly perPersonInDay: number;
+  /** How many of a person's works may end because the account was busy, in these minutes, before the next one waits. */
+  readonly busyInWindow: number;
+  readonly busyWindowMinutes: number;
+  /** How many works of the whole tenant may run at the same time. The others wait in the line. */
+  readonly atOnceInTenant: number;
+  readonly timeLimitSeconds: number;
+}
+
+/** A file that a search of the run found: the search and the number that the file had there. */
+export interface FoundFile
+{
+  readonly searchId: string;
+  readonly number: number;
+}
+
+/** What the work of the run asks the specialist for: everything that it has to know, as it sees nothing else. */
+export interface SpecialistTask
+{
+  readonly task: string;
+  readonly files: readonly FoundFile[];
+}
+
+/** The work now waits for the specialist, whose result wakes it. The same work given again is the same one. */
+export interface SpecialistTaskGiven
+{
+  readonly status: "GIVEN";
+  /** Whether others are ahead of it, so that it takes longer. */
+  readonly inLine: boolean;
+}
+
+/**
+ * DAY_LIMIT: the person had as many as a day allows. ACCOUNT_BUSY: too many of theirs just ended because the account was
+ * busy. NO_PERSON: nobody asked for this work. ALREADY_ANSWERED: this work had its result, and a change is another work.
+ * FILE: a file cannot be used. UNAVAILABLE: the specialist cannot take work now.
+ */
+export interface SpecialistRefusal
+{
+  readonly status: "REFUSED";
+  readonly reason: "DAY_LIMIT" | "ACCOUNT_BUSY" | "NO_PERSON" | "ALREADY_ANSWERED" | "FILE" | "UNAVAILABLE";
+  /** When the person may ask again, when that is known. */
+  readonly until: string | null;
+  /** What the model reads, to know what to do or to tell. */
+  readonly detail: string;
+}
+
+/** Who asks, and why they could not have a work given now; null when they could. */
+export interface SpecialistStanding
+{
+  readonly asker: "OWNER" | "TEAM" | "ANYONE";
+  readonly refusal: SpecialistRefusal | null;
+}
+
+/** The computer that writes and runs code for a work, one for each. The Runtime counts, limits and gives the work. */
+export interface CapabilitySpecialist
+{
+  /** In a turn, before any work is opened, or in a run of a work. It changes nothing. */
+  standing(limits: SpecialistLimits, requestContext: RequestContext): Promise<SpecialistStanding>;
+  /** Only in a run of a work, which then ends. */
+  give(
+    task: SpecialistTask,
+    limits: SpecialistLimits,
+    requestContext: RequestContext,
+    signal: AbortSignal,
+  ): Promise<SpecialistTaskGiven | SpecialistRefusal>;
+}
+
 /** The timers of this capability and agent; any other is neither seen nor changed. */
 export interface CapabilityTimers
 {
@@ -657,6 +728,11 @@ export interface CapabilityHost
   readonly tavilyQuota: TavilyQuota;
   /** Missing or null for a COMMUNITY capability, as a page takes time of the server's browsers, or when it has none. */
   readonly readDrawnPage?: ReadDrawnPage | null;
+  /**
+   * Missing or null for a COMMUNITY capability, as it spends the platform's account and machines, or when the server has
+   * no specialist.
+   */
+  readonly specialist?: CapabilitySpecialist | null;
   readonly timers: CapabilityTimers;
   readonly participants: CapabilityParticipants;
   readonly recipients: CapabilityRecipients;
