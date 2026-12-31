@@ -3,6 +3,12 @@ export {
   EventEnvelopeSchema,
   webhookHeaders,
 } from "../../domain/entities/webhook/event-envelope.ts";
+export {
+  type ReceivedTeamUnansweredNotice,
+  ReceivedTeamUnansweredNoticeSchema,
+  type TeamUnansweredNotice,
+  TeamUnansweredNoticeSchema,
+} from "../../domain/entities/webhook/team-unanswered-notice.ts";
 export { WebhookRefused } from "../../domain/exceptions/webhook/webhook-refused.ts";
 export { WebhookSecretInvalid } from "../../domain/exceptions/webhook/webhook-secret-invalid.ts";
 export {

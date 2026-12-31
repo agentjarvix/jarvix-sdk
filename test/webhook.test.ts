@@ -1,12 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { outboxEventHeaders } from "../src/domain/entities/contract/index.ts";
+import { outboxEventHeaders, OutboxEventNameSchema } from "../src/domain/entities/contract/index.ts";
 import {
   EventEnvelopeSchema,
   nextWebhookAttempt,
   readWebhookSecrets,
+  ReceivedTeamUnansweredNoticeSchema,
   signWebhook,
+  TeamUnansweredNoticeSchema,
   verifyWebhook,
   webhookHeaders,
   WebhookRefused,
@@ -62,6 +64,37 @@ describe("The envelope of a notice", () =>
     expect(EventEnvelopeSchema.safeParse({ ...event, sequence: 3 }).success).toBe(true);
     expect(EventEnvelopeSchema.safeParse({ ...event, createdAt: "2026-12-24T09:00:00-03:00" }).success)
       .toBe(false);
+  });
+});
+
+describe("The notice of questions that wait for the team", () =>
+{
+  const notice = {
+    id,
+    event: "TEAM_UNANSWERED",
+    externalTenantId: "pata-limpa",
+    externalAgentId: "bia",
+    sequence: null,
+    createdAt: "2026-12-31T12:00:00Z",
+    payload: { nobodyToAsk: 1, nobodyAnswered: 2, canAskSomeone: true },
+  };
+  const withText = {
+    ...notice,
+    payload: { ...notice.payload, question: "Does the bath include the nails?" },
+  };
+
+  it("has only how many wait, and no app is told that it exists", () =>
+  {
+    expect(TeamUnansweredNoticeSchema.parse(notice)).toEqual(notice);
+    expect(TeamUnansweredNoticeSchema.safeParse(withText).success).toBe(false);
+    expect(TeamUnansweredNoticeSchema.safeParse({ ...notice, sequence: 1 }).success).toBe(false);
+    expect(OutboxEventNameSchema.options).not.toContain(notice.event);
+  });
+
+  it("is read without what a newer Runtime adds to it", () =>
+  {
+    expect(ReceivedTeamUnansweredNoticeSchema.parse({ ...withText, more: 1 })).toEqual(notice);
+    expect(ReceivedTeamUnansweredNoticeSchema.safeParse({ ...notice, payload: {} }).success).toBe(false);
   });
 });
 
