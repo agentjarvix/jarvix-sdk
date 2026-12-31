@@ -54,6 +54,10 @@ const sourceFields = {
   lastCheckedAt: UtcInstantSchema.nullable(),
   /** What went wrong the last time, for whoever takes care of the source; null when nothing did. */
   lastError: z.string().nullable(),
+  /** Whether a file that was sent is still to be read. Absent when the Knowledge Base does not say. */
+  waits: z.boolean().optional(),
+  /** Whether agents answer from it now, which a file still does while the one in its place is read. */
+  hasText: z.boolean().optional(),
 };
 
 /** What a tenant's agents answer from: a site, a file or a note of the team. */

@@ -1724,6 +1724,9 @@ describe("What the Runtime sends", () =>
     };
     const list = { sources: [source] };
     expect(KnowledgeSourceListSchema.parse(list)).toEqual(list);
+    const replacing = { sources: [{ ...source, waits: true, hasText: true }] };
+    expect(KnowledgeSourceListSchema.parse(replacing)).toEqual(replacing);
+    expect(ReceivedKnowledgeSourceListSchema.parse(replacing)).toEqual(replacing);
     expect(accepts(KnowledgeSourceListSchema, { sources: [withNewFields(source)] })).toBe(false);
     const newer = withNewFields({ sources: [withNewFields({ ...source, kind: "ADDED_LATER" })] });
     expect(ReceivedKnowledgeSourceListSchema.parse(newer)).toEqual({
