@@ -513,6 +513,41 @@ export interface TavilyQuotaReservation
   readonly month: string;
 }
 
+/** A page to read, and what whoever asks already has of it. */
+export interface DrawnPageRequest
+{
+  readonly address: string;
+  /** How many characters the simple reading gave, so that the log says whether the browser gave more. */
+  readonly charactersBefore: number;
+}
+
+/** The words of a public page as a real browser drew it. */
+export interface DrawnPage
+{
+  readonly status: "DRAWN";
+  readonly text: string;
+}
+
+/**
+ * Why no page came: no browser was free, its time passed, the service is down, or the browser or the site refused the
+ * page.
+ */
+export interface DrawnPageMissing
+{
+  readonly status: "BUSY" | "TIMEOUT" | "DOWN" | "REFUSED";
+}
+
+/**
+ * Reads a public page with a real browser, for a page whose content only a script draws. It takes some seconds, within
+ * the time that a page of a conversation has. A missing page is an answer and not an error: the capability goes on with
+ * what it has. It rejects only when the signal is aborted.
+ */
+export type ReadDrawnPage = (
+  page: DrawnPageRequest,
+  requestContext: RequestContext,
+  signal?: AbortSignal,
+) => Promise<DrawnPage | DrawnPageMissing>;
+
 /** The timers of this capability and agent; any other is neither seen nor changed. */
 export interface CapabilityTimers
 {
@@ -620,6 +655,8 @@ export interface CapabilityHost
   readonly workersAi: WorkersAi;
   /** Only for a CORE capability: a COMMUNITY one never spends the server's count. */
   readonly tavilyQuota: TavilyQuota;
+  /** Missing or null for a COMMUNITY capability, as a page takes time of the server's browsers, or when it has none. */
+  readonly readDrawnPage?: ReadDrawnPage | null;
   readonly timers: CapabilityTimers;
   readonly participants: CapabilityParticipants;
   readonly recipients: CapabilityRecipients;
