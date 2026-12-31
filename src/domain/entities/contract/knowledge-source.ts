@@ -44,6 +44,21 @@ export type AddedKnowledgeSource = z.infer<typeof AddedKnowledgeSourceSchema>;
 export const ReceivedAddedKnowledgeSourceSchema = z.object({ sourceId: z.uuid() });
 export type ReceivedAddedKnowledgeSource = z.infer<typeof ReceivedAddedKnowledgeSourceSchema>;
 
+/** How far the study of what a file says now is. */
+export const FileStudyStateSchema = z.enum([
+  /** The file is still to be read, or its study to begin. It begins by itself. */
+  "WAITING",
+  "READING",
+  "DONE",
+  /** It ended without all of the file. It is tried again only when it is asked for. */
+  "FAILED",
+  /** Nothing studied the file, because the tenant is at its maximum. */
+  "SPENDING_LIMIT",
+  /** Nothing studied the file, and nothing will until it is asked for. */
+  "NOT_STUDIED",
+]);
+export type FileStudyState = z.infer<typeof FileStudyStateSchema>;
+
 const sourceFields = {
   sourceId: z.uuid(),
   /** Where it is on the web, or the name of a file that was sent. For a note it only tells it from the others. */
@@ -58,6 +73,8 @@ const sourceFields = {
   waits: z.boolean().optional(),
   /** Whether agents answer from it now, which a file still does while the one in its place is read. */
   hasText: z.boolean().optional(),
+  /** Whether some of its current text came from a scanned page, a photo or an audio. Absent when it is not known. */
+  scanned: z.boolean().optional(),
 };
 
 /** What a tenant's agents answer from: a site, a file or a note of the team. */
@@ -65,6 +82,8 @@ export const KnowledgeSourceSchema = z.strictObject({
   ...sourceFields,
   kind: z.enum(["SITE", "FILE", "NOTE"]),
   language: SourceLanguageSchema,
+  /** Of a file that was sent, once the tenant had a study of everything. Absent when the file could not be read. */
+  study: FileStudyStateSchema.optional(),
 });
 export type KnowledgeSource = z.infer<typeof KnowledgeSourceSchema>;
 
@@ -77,6 +96,7 @@ export const ReceivedKnowledgeSourceListSchema = z.object({
     ...sourceFields,
     kind: z.enum(["SITE", "FILE", "NOTE"]).or(UnknownValueSchema),
     language: SourceLanguageSchema.or(UnknownValueSchema),
+    study: FileStudyStateSchema.or(UnknownValueSchema).optional(),
   })),
 });
 export type ReceivedKnowledgeSourceList = z.infer<typeof ReceivedKnowledgeSourceListSchema>;

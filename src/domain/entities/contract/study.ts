@@ -25,6 +25,16 @@ export const StudyStateSchema = z.enum([
 ]);
 export type StudyState = z.infer<typeof StudyStateSchema>;
 
+/**
+ * Starts a study of all that the tenant gave, or of one file that was sent. A file that is sent once the tenant had a
+ * study of everything is studied by itself without this: it is for trying again.
+ */
+export const StartStudySchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  sourceId: z.uuid().optional(),
+});
+export type StartStudy = z.infer<typeof StartStudySchema>;
+
 /** What a statement is about. A limit of value, such as the biggest discount, is never one: it is asked. */
 export const StudyStatementKindSchema = z.enum([
   "FACT",

@@ -78,6 +78,7 @@ import {
   RequestSchema,
   ReturnConversationSchema,
   RuleListSchema,
+  StartStudySchema,
   StudySchema,
   SummarizeAgentsSchema,
   TenantPageSchema,
@@ -1728,6 +1729,12 @@ describe("What the Runtime sends", () =>
     const replacing = { sources: [{ ...source, waits: true, hasText: true }] };
     expect(KnowledgeSourceListSchema.parse(replacing)).toEqual(replacing);
     expect(ReceivedKnowledgeSourceListSchema.parse(replacing)).toEqual(replacing);
+    const studied = { sources: [{ ...source, scanned: true, study: "NOT_STUDIED" }] };
+    expect(KnowledgeSourceListSchema.parse(studied)).toEqual(studied);
+    expect(ReceivedKnowledgeSourceListSchema.parse({ sources: [{ ...source, study: "ADDED_LATER" }] }))
+      .toEqual({
+        sources: [{ ...source, study: "UNKNOWN" }],
+      });
     expect(accepts(KnowledgeSourceListSchema, { sources: [withNewFields(source)] })).toBe(false);
     const newer = withNewFields({ sources: [withNewFields({ ...source, kind: "ADDED_LATER" })] });
     expect(ReceivedKnowledgeSourceListSchema.parse(newer)).toEqual({
@@ -1758,6 +1765,9 @@ describe("What the Runtime sends", () =>
       proposals: { does },
     };
     expect(StudySchema.parse(study)).toEqual(study);
+    const start = { externalTenantId: "acme", sourceId: "0198f1a0-0000-7000-8000-000000000002" };
+    expect(StartStudySchema.parse(start)).toEqual(start);
+    expect(accepts(StartStudySchema, { ...start, sourceId: "cardapio.pdf" })).toBe(false);
     expect(accepts(StudySchema, withNewFields(study))).toBe(false);
     expect(accepts(StudySchema, { ...study, statements: [{ ...statement, kind: "LIMIT" }] })).toBe(false);
     expect(accepts(StudySchema, { ...study, proposals: { does: { ...does, statementIds: [] } } })).toBe(
