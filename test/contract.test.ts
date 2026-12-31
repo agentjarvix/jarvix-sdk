@@ -26,6 +26,7 @@ import {
   ConfirmObjectiveSchema,
   ConnectedNumberSchema,
   CreateAgentSchema,
+  CreateAppSchema,
   CreatedKeySchema,
   CreateGroupSchema,
   CreateTenantSchema,
@@ -1821,6 +1822,33 @@ describe("What the Runtime sends", () =>
       expect(ReceivedConnectedNumberSchema.parse(withNewFields(changed))).toEqual(changed);
     }
     expect(accepts(AgentNumberSchema, { ...waiting, oldDevice: null })).toBe(false);
+  });
+
+  it("connects an app with the agents that it may call, up to 50", () =>
+  {
+    const app = { externalTenantId: "acme", name: "Shop" };
+    const grants = Array.from({ length: 51 }, (_, index) => ({
+      externalAgentId: `agent-${String(index)}`,
+      receivesUnrequested: index === 0,
+      changesAgent: false,
+    }));
+    for (const accepted of [app, { ...app, grants: [] }, { ...app, grants: grants.slice(0, 50) }])
+    {
+      expect(CreateAppSchema.parse(accepted)).toEqual(accepted);
+    }
+    expect(accepts(CreateAppSchema, { ...app, grants })).toBe(false);
+  });
+
+  it.each([
+    ["the same agent twice", [
+      { externalAgentId: "reception", receivesUnrequested: false, changesAgent: true },
+      { externalAgentId: "reception", receivesUnrequested: true, changesAgent: true },
+    ]],
+    ["an agent without what the app may do there", [{ externalAgentId: "reception" }]],
+    ["no list", null],
+  ])("refuses to connect an app with %s", (_name, grants) =>
+  {
+    expect(accepts(CreateAppSchema, { externalTenantId: "acme", name: "Shop", grants })).toBe(false);
   });
 
   it.each([

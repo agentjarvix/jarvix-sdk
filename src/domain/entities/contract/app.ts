@@ -89,7 +89,16 @@ const externalTenantId = ExternalIdSchema;
 const appReference = { externalTenantId, appId };
 
 /** Connects an app, with its first key. Its name is its own among the apps of the tenant, whatever the letter case. */
-export const CreateAppSchema = z.strictObject({ externalTenantId, name: NameSchema });
+export const CreateAppSchema = z.strictObject({
+  externalTenantId,
+  name: NameSchema,
+  /** The agents that it may call from the start. Without them it reaches none, until PutAppGrant. */
+  grants: z.array(AppGrantSchema).max(50)
+    .refine(
+      (grants) => new Set(grants.map((grant) => grant.externalAgentId)).size === grants.length,
+      "An agent is listed once.",
+    ).optional(),
+});
 export type CreateApp = z.infer<typeof CreateAppSchema>;
 
 /** Only what changes. A null address makes the app fetch its notices. */
