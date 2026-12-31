@@ -53,12 +53,14 @@ import {
   ReceivedOutboxEventPageSchema,
   ReceivedOutboxEventSchema,
   ReceivedPersonProfileSchema,
+  ReceivedStudySchema,
   ReceivedTenantNumberSchema,
   ReceivedTenantSchema,
   RemoveGroupMemberSchema,
   RenameGroupSchema,
   RequestSchema,
   ReturnConversationSchema,
+  StudySchema,
   SummarizeApplicationsSchema,
   TenantNumberSchema,
   TenantOwnSettingsSchema,
@@ -1562,6 +1564,47 @@ describe("What the Runtime sends", () =>
     expect(CreatedKeySchema.parse(created)).toEqual(created);
     expect(accepts(CreatedKeySchema, withNewFields(created))).toBe(false);
     expect(ReceivedCreatedKeySchema.parse(withNewFields(created))).toEqual(created);
+  });
+
+  it("answers a study with what it says and proposes, and the application ignores new fields", () =>
+  {
+    const id = "0198f1a0-0000-7000-8000-000000000001";
+    const statement = {
+      id,
+      kind: "DOES",
+      text: "Informa os preços.",
+      value: null,
+      quote: "Consulte nossos preços",
+      address: "https://acme.example/precos",
+      toConfirm: false,
+    };
+    const does = { proposed: statement.text, current: null, statementIds: [id], leftOutIds: [] };
+    const study = {
+      studyId: id,
+      state: "READING",
+      pass: "REST",
+      unread: [],
+      createdAt: "2026-12-30T12:00:00.000Z",
+      statements: [statement],
+      proposals: { does },
+    };
+    expect(StudySchema.parse(study)).toEqual(study);
+    expect(accepts(StudySchema, withNewFields(study))).toBe(false);
+    expect(accepts(StudySchema, { ...study, statements: [{ ...statement, kind: "LIMIT" }] })).toBe(false);
+    expect(accepts(StudySchema, { ...study, proposals: { does: { ...does, statementIds: [] } } })).toBe(
+      false,
+    );
+    const newer = withNewFields({
+      ...study,
+      state: "ADDED_LATER",
+      statements: [withNewFields({ ...statement, kind: "ADDED_LATER" })],
+      proposals: { does: withNewFields(does), addedLater: does },
+    });
+    expect(ReceivedStudySchema.parse(newer)).toEqual({
+      ...study,
+      state: "UNKNOWN",
+      statements: [{ ...statement, kind: "UNKNOWN" }],
+    });
   });
 
   it("answers the number of a tenant with its codes, and the application ignores new fields", () =>
