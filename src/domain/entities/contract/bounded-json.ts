@@ -79,6 +79,15 @@ export const RouteBodySchema = z.record(z.string(), z.unknown())
   .refine(fitsBytes, { error: "The body is too large.", abort: true })
   .pipe(z.record(z.string(), z.json()));
 
+/** The app's own id of what a person has open on a page. */
+export const WebContextIdSchema = z.string().min(1).max(64);
+
+/** What a person has open on a page. Everything but its id is the app's own. */
+export const WebMessageContextSchema = z.record(z.string(), z.unknown())
+  .refine(fitsDepth, { error: "The context is nested too deeply.", abort: true })
+  .refine(fitsBytes, { error: "The context is larger than 16 KB.", abort: true })
+  .pipe(z.looseObject({ id: WebContextIdSchema }).catchall(z.json()));
+
 /** The shape of the data an app wants back: a JSON Schema 2020-12 of an object, used only to validate. */
 export const ResultSchemaSchema = z.looseObject({ type: z.literal("object") })
   .refine(fitsDepth, { error: "The schema is nested too deeply.", abort: true })

@@ -141,6 +141,13 @@ for await (const event of conversation.events())
 drops, it goes on from there, with nothing lost or repeated. The Runtime only answers the sites that your app
 listed.
 
+A message may bring what the person has open on the page, as `send(message, { context })`: an object with an `id` and up
+to 16 KB of your own, such as the page and its fields. The agent uses it for the answer to that message only, as
+information and never as an order. Never put a password, a key or the data of a card in it.
+
+An agent may take only so many messages of one person in 24 hours. Past that, `send` throws `WebDailyLimitReached`, whose
+`resetsAt` says when they may write again.
+
 A text is plain, never HTML, so show it as text and keep its line breaks. The agent marks its own as a chat does, and
 your page shows the marks: `*emphasis*`, with one asterisk, and lists whose lines begin with `- ` or `1. `.
 

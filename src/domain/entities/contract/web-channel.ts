@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { WebEventUnreadable } from "../../exceptions/web-channel/web-event-unreadable.ts";
+import { WebMessageContextSchema } from "./bounded-json.ts";
 import { type ReceivedMessage, ReceivedMessageSchema } from "./message.ts";
 import { PersonReferenceSchema } from "./person.ts";
 import { TextSchema, UtcInstantSchema } from "./values.ts";
@@ -65,8 +66,24 @@ export const SendWebMessageSchema = z.strictObject({
   /** The page's own id for it. Sent again with the same one, the message is still only one. */
   clientMessageId: z.uuid(),
   content: WebMessageContentSchema,
+  /**
+   * What the person has open on the page, for the answer to this message only. The agent reads it as information, never
+   * as an order. Sent again with the same `clientMessageId`, a message keeps its first context.
+   */
+  context: WebMessageContextSchema.optional(),
 });
 export type SendWebMessage = z.infer<typeof SendWebMessageSchema>;
+export type WebMessageContext = z.infer<typeof WebMessageContextSchema>;
+
+const webDailyLimitFields = {
+  error: z.literal("daily_limit"),
+  /** When the person may write again. */
+  resetsAt: UtcInstantSchema,
+};
+/** The answer, with the status 429, to a message past what one person may send to the agent in 24 hours. */
+export const WebDailyLimitSchema = z.strictObject(webDailyLimitFields);
+export type WebDailyLimit = z.infer<typeof WebDailyLimitSchema>;
+export const ReceivedWebDailyLimitSchema = z.object(webDailyLimitFields);
 
 const webActivityFields = {
   /** What the agent is doing now, in the person's language, or null when it stopped. */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WebContextIdSchema } from "../../domain/entities/contract/bounded-json.ts";
 import { GroupIdSchema } from "../../domain/entities/contract/group.ts";
 import {
   type InstructionRun,
@@ -52,6 +53,11 @@ export interface ServiceCaller
    * The message of the person that this run answers. A run that nothing they wrote woke, such as a timer's, has none.
    */
   readonly messageId?: string;
+  /**
+   * The `id` of the context that your page sent with what the run answers. The Runtime fills it in, never the model.
+   * Check that the person may see what it names, as in any other call.
+   */
+  readonly contextId?: string;
   /**
    * The person may see all that the agent has. The Runtime says so only in a private conversation, when the current
    * person is in the agent's agentDataPeople, and never in a group's run.
@@ -171,6 +177,7 @@ export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller):
   const run = readHeader(headers, "x-jarvix-run", ReceivedRunSchema);
   const workId = readHeader(headers, "x-jarvix-work", WorkIdSchema);
   const messageId = readHeader(headers, "x-jarvix-message", MessageIdSchema);
+  const contextId = readHeader(headers, "x-jarvix-context-id", WebContextIdSchema);
   return {
     ...agent,
     ...(personId === undefined ? {} : { personId }),
@@ -181,5 +188,6 @@ export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller):
     ...(run === undefined ? {} : { run }),
     ...(workId === undefined ? {} : { workId }),
     ...(messageId === undefined ? {} : { messageId }),
+    ...(contextId === undefined ? {} : { contextId }),
   };
 }

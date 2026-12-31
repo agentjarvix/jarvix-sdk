@@ -20,6 +20,7 @@ import {
   type ReceivedWebEvent,
   WebChannelRefused,
   type WebConversation,
+  WebDailyLimitReached,
   WebEventUnreadable,
 } from "../src/infrastructure/web-channel/index.ts";
 
@@ -176,6 +177,31 @@ describe("the messages of a conversation", () =>
       .toEqual(eventWith(text, whatsApp));
     expect(PublishedOutboxEventSchema.parse(eventWith(text, base.person?.address)))
       .toEqual(eventWith(text, { ...base.person?.address, channel: "UNKNOWN" }));
+  });
+
+  it("takes the context of a page with an id, of up to 16 KB", () =>
+  {
+    const accepts = (context: unknown) =>
+      SendWebMessageSchema.safeParse({
+        clientMessageId: crypto.randomUUID(),
+        content: { contentKind: "TEXT", text: "Hi" },
+        context,
+      }).success;
+    expect(accepts(undefined)).toBe(true);
+    expect(accepts({ id: "1", anything: [{ of: "the app" }] })).toBe(true);
+    // Measured in bytes, and not in characters.
+    expect(accepts({ id: "1", text: "é".repeat(8_000) })).toBe(true);
+    for (
+      const wrong of [
+        {},
+        { id: "" },
+        { id: "a".repeat(65) },
+        { id: 1 },
+        [],
+        "1",
+        { id: "1", text: "é".repeat(8_200) },
+      ]
+    ) expect(accepts(wrong)).toBe(false);
   });
 
   it("takes only the origins of sites, each once", () =>
@@ -403,6 +429,36 @@ describe("a conversation on a page", () =>
     await conversation.send({ text: "Hello" });
     expect(sent).toHaveLength(3);
     expect(new Set(sent.map((message) => SendWebMessageSchema.parse(message).clientMessageId)).size).toBe(1);
+  });
+
+  it("sends with a message what is open on the page, and nothing when the page does not say", async () =>
+  {
+    const sent: unknown[] = [];
+    const { conversation } = await open([async (request, response) =>
+    {
+      sent.push(SendWebMessageSchema.parse(await json(request)).context);
+      response.writeHead(202).end();
+    }]);
+    const context = { id: "1", page: "/agents/1", fields: [{ name: "name", value: "Ana", required: true }] };
+    await conversation.send({ text: "Fill it in" }, { context });
+    await conversation.send({ text: "Thanks" });
+    expect(sent).toEqual([context, undefined]);
+  });
+
+  it("says when the person may write again after the messages of a day, without insisting", async () =>
+  {
+    const resetsAt = "2026-12-31T15:00:00Z";
+    const { conversation, requests } = await open([(_request, response) =>
+    {
+      response.writeHead(429, { "Retry-After": "3600" }).end(
+        JSON.stringify({ error: "daily_limit", resetsAt }),
+      );
+    }]);
+    const refusal = await conversation.send({ text: "One more" }).catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(WebDailyLimitReached);
+    expect(refusal).toBeInstanceOf(WebChannelRefused);
+    expect(refusal).toMatchObject({ status: 429, code: "daily_limit", resetsAt });
+    expect(requests).toHaveLength(1);
   });
 
   it("sends each kind of message as the contract has it, and hands files over", async () =>

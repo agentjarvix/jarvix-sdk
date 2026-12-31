@@ -138,6 +138,17 @@ describe("For whom a call to a service is made", () =>
     );
   });
 
+  it("reads the id of what the person has open on the page, and refuses what cannot be one", () =>
+  {
+    const sent = (id: string) => read({ ...names, "x-jarvix-context-id": id });
+    expect(sent("página 1").contextId).toBe("página 1");
+    expect(read(names)).not.toHaveProperty("contextId");
+    for (const invalid of ["", "a".repeat(65)])
+    {
+      expect(() => sent(invalid)).toThrow(new CallerHeaderInvalid("x-jarvix-context-id"));
+    }
+  });
+
   it("reads the access to all that the agent has only from the exact word, and anything else is no access", () =>
   {
     expect(read({ ...names, "x-jarvix-agent-access": "true" }).agentAccess).toBe(true);

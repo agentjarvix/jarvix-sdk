@@ -2,11 +2,14 @@ import { z } from "zod";
 import { type ReceivedStoredFile, ReceivedStoredFileSchema } from "../../domain/entities/contract/message.ts";
 import {
   readWebEvent,
+  ReceivedWebDailyLimitSchema,
   type ReceivedWebEvent,
   type SendWebMessage,
   type WebMessageContent,
+  type WebMessageContext,
 } from "../../domain/entities/contract/web-channel.ts";
 import { WebChannelRefused } from "../../domain/exceptions/web-channel/web-channel-refused.ts";
+import { WebDailyLimitReached } from "../../domain/exceptions/web-channel/web-daily-limit-reached.ts";
 import { WebEventUnreadable } from "../../domain/exceptions/web-channel/web-event-unreadable.ts";
 import { readEventStream } from "./event-stream-reader.ts";
 
@@ -49,6 +52,11 @@ export interface WebFileToSend
   readonly file: Pick<ReceivedStoredFile, "fileId">;
   readonly caption?: string;
 }
+export interface WebSendOptions
+{
+  /** What the person has open on the page, for the answer to this message only: an `id` and up to 16 KB of your own. */
+  readonly context?: WebMessageContext;
+}
 export type WebMessageToSend = WebTextToSend | WebChoiceToSend | WebReactionToSend | WebFileToSend;
 
 /** The conversation of one person with the agent, on a page of an app. */
@@ -60,8 +68,11 @@ export interface WebConversation
    * Runtime refuses the page, or sends an event that cannot be read.
    */
   events(): AsyncGenerator<ReceivedWebEvent, void, undefined>;
-  /** Sends what the person wrote, picked or reacted with, and tries again by itself without sending it twice. */
-  send(message: WebMessageToSend): Promise<void>;
+  /**
+   * Sends what the person wrote, picked or reacted with, and tries again by itself without sending it twice. Throws
+   * `WebDailyLimitReached`, which says when they may write again, once they sent as many as the agent takes in a day.
+   */
+  send(message: WebMessageToSend, options?: WebSendOptions): Promise<void>;
   /** Hands over a file, for a message to carry. */
   upload(file: Blob, fileName?: string): Promise<ReceivedStoredFile>;
   download(fileId: string): Promise<Blob>;
@@ -88,6 +99,8 @@ function isWorthTryingAgain(status: number): boolean
 async function refusalOf(response: Response): Promise<WebChannelRefused>
 {
   const body: unknown = await response.json().catch(() => null);
+  const limit = ReceivedWebDailyLimitSchema.safeParse(body);
+  if (limit.success) return new WebDailyLimitReached(response.status, limit.data.error, limit.data.resetsAt);
   const refusal = RefusalSchema.safeParse(body);
   return new WebChannelRefused(response.status, refusal.success ? refusal.data.error : null);
 }
@@ -174,10 +187,14 @@ class FetchedWebConversation implements WebConversation
     }
   }
 
-  async send(message: WebMessageToSend): Promise<void>
+  async send(message: WebMessageToSend, { context }: WebSendOptions = {}): Promise<void>
   {
     // Every attempt carries the same id, so the Runtime keeps only one message.
-    const sent: SendWebMessage = { clientMessageId: crypto.randomUUID(), content: contentOf(message) };
+    const sent: SendWebMessage = {
+      clientMessageId: crypto.randomUUID(),
+      content: contentOf(message),
+      ...(context === undefined ? {} : { context }),
+    };
     const init = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -191,7 +208,12 @@ class FetchedWebConversation implements WebConversation
       {
         const response = await this.request("/web/v1/messages", init);
         if (response.ok) return;
-        if (last || !isWorthTryingAgain(response.status)) throw await refusalOf(response);
+        const refusal = await refusalOf(response);
+        // Hours away, unlike what a busy moment refuses with the same status.
+        if (last || refusal instanceof WebDailyLimitReached || !isWorthTryingAgain(response.status))
+        {
+          throw refusal;
+        }
       }
       catch (error)
       {
