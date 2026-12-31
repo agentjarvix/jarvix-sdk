@@ -16,7 +16,9 @@ import {
   ParticipantSchema,
   ReceivedApprovalSchema,
   ReceivedParticipantSchema,
+  ReceivedWorkRequesterSchema,
   ReceivedWorkSchema,
+  WorkRequesterSchema,
   WorkSchema,
 } from "./work.ts";
 
@@ -76,6 +78,31 @@ const ReceivedPersonOrGroupSchema = z.union([
 /** The person or the group that a piece of work is for; null when it is the application's own. */
 const ForWhomSchema = PersonOrGroupSchema.nullable();
 const ReceivedForWhomSchema = ReceivedPersonOrGroupSchema.nullable();
+
+/** Where the updates of a piece of work go: to a group, or to a person in private, by the Runtime's own id. */
+export const UpdatesGoToSchema = z.union([
+  z.strictObject({ groupId: GroupIdSchema }),
+  z.strictObject({ personId: z.uuidv7() }),
+]);
+export type UpdatesGoTo = z.infer<typeof UpdatesGoToSchema>;
+const ReceivedUpdatesGoToSchema = z.union([
+  z.object({ groupId: z.string() }),
+  z.object({ personId: z.uuidv7() }),
+]);
+
+/** What someone wrote about work that had already ended, and whom to tell. */
+const MessageAfterCloseSchema = z.strictObject({
+  message: MessageSchema,
+  /** Whom the work was done for; null when it was for nobody, and absent when the Runtime did not say. */
+  requester: WorkRequesterSchema.nullable().optional(),
+  /** Where an update of the work would go when they wrote. Null when it has nowhere to go; absent when not said. */
+  updatesGoTo: UpdatesGoToSchema.nullable().optional(),
+});
+const ReceivedMessageAfterCloseSchema = z.object({
+  message: ReceivedMessageSchema,
+  requester: ReceivedWorkRequesterSchema.nullable().optional(),
+  updatesGoTo: ReceivedUpdatesGoToSchema.nullable().optional(),
+});
 
 /** Who talked, and with whom: the person, or the group where it was said. Never what was said. */
 const TalkedWithSchema = z.strictObject({
@@ -237,7 +264,7 @@ export const OutboxEventSchema = z.discriminatedUnion("event", [
   z.strictObject({
     ...workEventFields,
     event: z.literal("MESSAGE_AFTER_CLOSE"),
-    payload: z.strictObject({ message: MessageSchema }),
+    payload: MessageAfterCloseSchema,
   }),
   z.strictObject({
     ...tenantEventFields,
@@ -396,7 +423,7 @@ export const ReceivedOutboxEventSchema = z.union([
     z.object({
       ...workEventFields,
       event: z.literal("MESSAGE_AFTER_CLOSE"),
-      payload: z.object({ message: ReceivedMessageSchema }),
+      payload: ReceivedMessageAfterCloseSchema,
     }),
     z.object({
       ...tenantEventFields,

@@ -1350,6 +1350,26 @@ describe("What the Runtime sends", () =>
     },
   );
 
+  it("tells of a late reply whom the work was for and where its updates go, when the Runtime says so", () =>
+  {
+    const event = eventNamed("MESSAGE_AFTER_CLOSE");
+    const telling = (fields: object): unknown => ({ ...event, payload: { ...event.payload, ...fields } });
+    const personId = "0199a000-0000-7000-8000-000000000002";
+    const requester = { personId, externalPersonId: null, name: "Rui" };
+    for (const updatesGoTo of [{ groupId: "group-on-duty" }, { personId }, null])
+    {
+      const told = telling({ requester, updatesGoTo });
+      expect(OutboxEventSchema.parse(told)).toEqual(told);
+      expect(ReceivedOutboxEventSchema.parse(told)).toEqual(told);
+    }
+    const forNobody = telling({ requester: null, updatesGoTo: null });
+    expect(OutboxEventSchema.parse(forNobody)).toEqual(forNobody);
+    expect(accepts(OutboxEventSchema, telling({ updatesGoTo: {} }))).toBe(false);
+    expect(accepts(OutboxEventSchema, telling({ updatesGoTo: { personId, groupId: "group-on-duty" } }))).toBe(
+      false,
+    );
+  });
+
   it("tells what a person answered to a notice and when one held for the next day goes out", () =>
   {
     const { participant, forWhom } = participantChanged.payload;
