@@ -5,17 +5,28 @@ import { ExternalIdSchema, UnknownValueSchema, UsedByAgentsSchema, UtcInstantSch
 export const SourceLanguageSchema = z.enum(["PORTUGUESE", "ENGLISH", "OTHER"]);
 export type SourceLanguage = z.infer<typeof SourceLanguageSchema>;
 
-/**
- * Gives the Knowledge Base a site, with its pages, or one file by its address on the web. It is read as soon as its turn
- * comes, and again from time to time. Adding it studies nothing: a study is started apart.
- */
-export const AddKnowledgeSourceSchema = z.strictObject({
+const WebSourceSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
   kind: z.enum(["SITE", "FILE"]),
   address: z.url({ protocol: /^https?$/u, hostname: z.regexes.domain }).max(2_000),
   language: SourceLanguageSchema,
   externalAgentIds: UsedByAgentsSchema.default(null),
 });
+
+const NoteSourceSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  kind: z.literal("NOTE"),
+  text: z.string().trim().min(1).max(8_000),
+  language: SourceLanguageSchema,
+  externalAgentIds: UsedByAgentsSchema.default(null),
+});
+
+/**
+ * Gives the Knowledge Base a site, with its pages, one file by its address on the web, or a note with what the team said.
+ * A site and a file are read as soon as their turn comes, and again from time to time. A note is there at once. Adding a
+ * source studies nothing: a study is started apart.
+ */
+export const AddKnowledgeSourceSchema = z.discriminatedUnion("kind", [WebSourceSchema, NoteSourceSchema]);
 export type AddKnowledgeSource = z.infer<typeof AddKnowledgeSourceSchema>;
 
 /** Changes the agents that use a source. An agent that is left out no longer finds anything of it. */

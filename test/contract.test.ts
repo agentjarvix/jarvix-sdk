@@ -1678,7 +1678,7 @@ describe("What the Runtime sends", () =>
     expect(ReceivedCreatedKeySchema.parse(withNewFields(created))).toEqual(created);
   });
 
-  it("takes a site or a file of the web, and lists the sources", () =>
+  it("takes a site or a file of the web, or a note, and lists the sources", () =>
   {
     const site = { kind: "SITE", address: "https://acme.example/", language: "PORTUGUESE" };
     const call = { ...site, externalTenantId: "acme" };
@@ -1693,6 +1693,7 @@ describe("What the Runtime sends", () =>
     for (
       const wrong of [
         { kind: "NOTE" },
+        { text: "Aberto aos sábados." },
         { address: "ftp://acme.example/" },
         { address: "http://127.0.0.1/" },
         { address: "acme.example" },
@@ -1702,6 +1703,17 @@ describe("What the Runtime sends", () =>
     )
     {
       expect(accepts(AddKnowledgeSourceSchema, { ...call, ...wrong })).toBe(false);
+    }
+    const note = {
+      externalTenantId: "acme",
+      kind: "NOTE",
+      text: "Aberto aos sábados.",
+      language: "PORTUGUESE",
+    };
+    expect(AddKnowledgeSourceSchema.parse(note)).toEqual({ ...note, externalAgentIds: null });
+    for (const text of [" ", "t".repeat(8_001)])
+    {
+      expect(accepts(AddKnowledgeSourceSchema, { ...note, text })).toBe(false);
     }
     const source = {
       ...site,
