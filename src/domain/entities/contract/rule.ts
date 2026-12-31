@@ -22,6 +22,8 @@ const ruleFields = {
   externalAgentIds: z.array(z.string()).nullable(),
   /** When the owner confirmed it, or wrote it. */
   confirmedAt: UtcInstantSchema,
+  /** Whether the owner's words took the place of what the study wrote, so that the source may say something else. */
+  corrected: z.boolean().optional(),
 };
 
 /** A rule of the business that the owner confirmed. Its agents always have it, with nothing to search. */

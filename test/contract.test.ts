@@ -1876,7 +1876,10 @@ describe("What the Runtime sends", () =>
       confirmedAt: "2026-12-31T12:00:00.000Z",
     };
     const list = {
-      rules: [rule, { ...rule, origin: "STUDY", quote: "sem cartão", address: "https://acme.example/" }],
+      rules: [
+        rule,
+        { ...rule, origin: "STUDY", quote: "sem cartão", address: "https://acme.example/", corrected: true },
+      ],
     };
     expect(RuleListSchema.parse(list)).toEqual(list);
     expect(accepts(RuleListSchema, { rules: [withNewFields(rule)] })).toBe(false);
