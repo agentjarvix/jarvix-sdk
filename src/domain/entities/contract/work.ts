@@ -86,7 +86,8 @@ export type ReceivedApproval = z.infer<typeof ReceivedApprovalSchema>;
 /** A fact is not a kind of work: the work it starts is an objective or a conversation. */
 export const WorkKindSchema = z.enum(["OBJECTIVE", "CONVERSATION"]);
 export const WorkStatusSchema = z.enum(["OPEN", "CLOSED"]);
-export const WaitingForSchema = z.enum(["REQUESTER", "EXTERNAL", "INTERVENTION"]);
+/** TEAM: a question of a conversation waits for the people of the tenant who help. */
+export const WaitingForSchema = z.enum(["REQUESTER", "EXTERNAL", "INTERVENTION", "TEAM"]);
 
 const workFields = {
   workId: z.uuidv7(),
