@@ -515,16 +515,25 @@ export interface WorkersAiModel
 
 export type WorkersAi = (alias: string, requestContext: RequestContext) => Promise<WorkersAiModel>;
 
-/** The searches of the month, one count for the whole server. The receipt binds a refusal to its month. */
+/**
+ * The searches of the month. The server has a cap for everybody, and each customer has a maximum of its own within it, so
+ * each call says whose run is searching.
+ */
 export interface TavilyQuota
 {
-  reserve(cap: number): Promise<TavilyQuotaReservation | null>;
-  /** Tavily said that the month's credit ended: nothing else is reserved in it. */
+  /** One search of the run's customer, or null when none is left for it in this month. */
+  reserve(cap: number, requestContext: RequestContext): Promise<TavilyQuotaReservation | null>;
+  /** Tavily said that the month's credit ended: nothing else is reserved in it, for anybody. */
   exhaust(reservation: TavilyQuotaReservation): Promise<void>;
 }
+
+/** The receipt of one search. */
 export interface TavilyQuotaReservation
 {
+  /** The month that it counts in, which a refusal of Tavily ends. */
   readonly month: string;
+  /** Whether the search is past the free ones, and so has a cost. */
+  readonly paid: boolean;
 }
 
 /** A page to read, and what whoever asks already has of it. */
