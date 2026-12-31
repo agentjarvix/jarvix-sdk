@@ -54,6 +54,13 @@ export const MaximumActiveContactsSchema = z.int().positive();
 export const GroupWorkDecidedBySchema = z.enum(["REQUESTER", "ANY_MEMBER"]);
 
 /**
+ * On whose behalf the agent writes to someone else when a person asks it to: the business, which is the tenant, or
+ * whoever asked.
+ */
+export const SpeaksForSchema = z.enum(["BUSINESS", "REQUESTER"]);
+export type SpeaksFor = z.infer<typeof SpeaksForSchema>;
+
+/**
  * When the Runtime speaks in a group without being called: about the work in progress there, or whenever it is certain
  * that it helps.
  */
@@ -162,6 +169,11 @@ export const CreateAgentSchema = z.strictObject({
   groupSpeaksBySelf: GroupSpeaksBySelfListSchema.default(["WORK_IN_PROGRESS"]),
   /** Whose word changes the objective or gives an OK there. */
   groupWorkDecidedBy: GroupWorkDecidedBySchema.default("REQUESTER"),
+  /**
+   * BUSINESS never gives the other person the telephone or the full name of whoever asked. A change holds from the next
+   * person that the agent writes to.
+   */
+  speaksFor: SpeaksForSchema.default("BUSINESS"),
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema.default([]),
   /**
    * Whether the agent takes on work. While it is off, work in progress is finished, a request for new work is refused
@@ -247,6 +259,7 @@ export const ChangeAgentSchema = z.strictObject({
   groupsEnabled: z.boolean().nullable().optional(),
   groupSpeaksBySelf: GroupSpeaksBySelfListSchema.nullable().optional(),
   groupWorkDecidedBy: GroupWorkDecidedBySchema.nullable().optional(),
+  speaksFor: SpeaksForSchema.nullable().optional(),
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema.nullable().optional(),
   workEnabled: z.boolean().nullable().optional(),
   memoryEnabled: z.boolean().nullable().optional(),

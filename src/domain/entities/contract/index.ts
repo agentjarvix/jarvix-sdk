@@ -29,6 +29,8 @@ export {
   NotFoundPlaceSchema,
   type Personality,
   PersonalitySchema,
+  type SpeaksFor,
+  SpeaksForSchema,
 } from "./agent-settings.ts";
 export * from "./agent.ts";
 export * from "./app.ts";

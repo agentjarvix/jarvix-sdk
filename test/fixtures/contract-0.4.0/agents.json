@@ -70,6 +70,7 @@
       "WORK_IN_PROGRESS"
     ],
     "groupWorkDecidedBy": "REQUESTER",
+    "speaksFor": "BUSINESS",
     "memoryExcludedSubjects": [
       "anything clinical"
     ],
@@ -145,6 +146,7 @@
       "WORK_IN_PROGRESS"
     ],
     "groupWorkDecidedBy": "REQUESTER",
+    "speaksFor": "BUSINESS",
     "memoryExcludedSubjects": [],
     "workEnabled": true,
     "memoryEnabled": true,

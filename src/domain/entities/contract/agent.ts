@@ -15,6 +15,7 @@ import {
   NotFoundPlaceSchema,
   PersonalitySchema,
   RetentionDaysSchema,
+  SpeaksForSchema,
   SpendingLimitSchema,
   TeamHoursSchema,
   WebDailyMessageLimitSchema,
@@ -50,6 +51,8 @@ export const AgentSchema = z.strictObject({
   groupsEnabled: z.boolean(),
   groupSpeaksBySelf: GroupSpeaksBySelfListSchema,
   groupWorkDecidedBy: GroupWorkDecidedBySchema,
+  /** On whose behalf it writes to someone else when a person asks it to. */
+  speaksFor: SpeaksForSchema,
   memoryExcludedSubjects: MemoryExcludedSubjectsSchema,
   workEnabled: z.boolean(),
   memoryEnabled: z.boolean(),
@@ -129,6 +132,8 @@ export const ReceivedAgentSchema = z.object({
   groupsEnabled: z.boolean(),
   groupSpeaksBySelf: z.array(GroupSpeaksBySelfSchema.or(UnknownValueSchema)),
   groupWorkDecidedBy: GroupWorkDecidedBySchema.or(UnknownValueSchema),
+  /** Undefined from a Runtime of 0.4.0, which does not say it. */
+  speaksFor: SpeaksForSchema.or(UnknownValueSchema).optional(),
   memoryExcludedSubjects: z.array(z.string()),
   workEnabled: z.boolean(),
   memoryEnabled: z.boolean(),

@@ -578,6 +578,7 @@ describe("What an app sends", () =>
     ["appAnswerMinutes", true],
     ["maximumActiveContacts", true],
     ["groupWorkDecidedBy", true],
+    ["speaksFor", true],
     ["memoryExcludedSubjects", true],
     ["workEnabled", true],
     ["memoryEnabled", true],
@@ -924,6 +925,26 @@ describe("What an app sends", () =>
     expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
     expect(ReceivedAgentSchema.parse({ ...agent, groupWorkDecidedBy: "ADDED_LATER" }).groupWorkDecidedBy)
       .toBe("UNKNOWN");
+  });
+
+  it("speaks for the business, unless the app says that it speaks for whoever asked", () =>
+  {
+    expect(CreateAgentSchema.parse(inputs.createAgent).speaksFor).toBe("BUSINESS");
+    const change = { externalTenantId: "hospital-1", externalAgentId: "reception" };
+    for (const speaksFor of ["BUSINESS", "REQUESTER"])
+    {
+      expect(CreateAgentSchema.parse({ ...inputs.createAgent, speaksFor }).speaksFor).toBe(speaksFor);
+      expect(ChangeAgentSchema.parse({ ...change, speaksFor })).toEqual({ ...change, speaksFor });
+      const agent = { ...agents.agent, speaksFor };
+      expect(AgentSchema.parse(agent)).toEqual(agent);
+      expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
+    }
+    expect(accepts(CreateAgentSchema, { ...inputs.createAgent, speaksFor: "TENANT" })).toBe(false);
+    expect(accepts(ChangeAgentSchema, { ...change, speaksFor: "TENANT" })).toBe(false);
+    // An app reads the agents of a Runtime that does not say it yet, and of one that says more.
+    const { speaksFor: _unsaid, ...earlier } = agents.agent;
+    expect(ReceivedAgentSchema.parse(earlier)).toEqual(earlier);
+    expect(ReceivedAgentSchema.parse({ ...earlier, speaksFor: "ADDED_LATER" }).speaksFor).toBe("UNKNOWN");
   });
 
   it("talks to 3 people at a time for one work, unless the app gives another number", () =>
