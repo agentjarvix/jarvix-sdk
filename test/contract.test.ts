@@ -2,8 +2,10 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import {
   type Action,
+  AddedRuleSchema,
   AddGroupMemberSchema,
   AddKnowledgeSourceSchema,
+  AddRuleSchema,
   AnswerQuestionSchema,
   ApplicationNoticesSchema,
   ApplicationSettingsSchema,
@@ -16,6 +18,7 @@ import {
   ChangeGroupParticipationSchema,
   ChangePersonProfileSchema,
   ChangeRequestSchema,
+  ChangeRuleSchema,
   ChangeTenantOwnSettingsSchema,
   ChangeTenantSettingsSchema,
   ConfirmObjectiveSchema,
@@ -23,6 +26,7 @@ import {
   CreateApplicationSchema,
   CreatedKeySchema,
   CreateGroupSchema,
+  DecideStatementSchema,
   DeleteGroupSchema,
   ErasePersonSchema,
   FindPersonSchema,
@@ -56,6 +60,7 @@ import {
   ReceivedOutboxEventPageSchema,
   ReceivedOutboxEventSchema,
   ReceivedPersonProfileSchema,
+  ReceivedRuleListSchema,
   ReceivedStudySchema,
   ReceivedTenantNumberSchema,
   ReceivedTenantSchema,
@@ -63,6 +68,7 @@ import {
   RenameGroupSchema,
   RequestSchema,
   ReturnConversationSchema,
+  RuleListSchema,
   StudySchema,
   SummarizeApplicationsSchema,
   TenantNumberSchema,
@@ -1641,6 +1647,43 @@ describe("What the Runtime sends", () =>
       state: "UNKNOWN",
       statements: [{ ...statement, kind: "UNKNOWN" }],
     });
+    const decided = { ...study, statements: [{ ...statement, decision: "NO" }] };
+    expect(StudySchema.parse(decided)).toEqual(decided);
+    expect(ReceivedStudySchema.parse(decided)).toEqual(decided);
+    const later = { ...study, statements: [{ ...statement, decision: "ADDED_LATER" }] };
+    expect(ReceivedStudySchema.parse(later).statements).toEqual([{ ...statement, decision: "UNKNOWN" }]);
+    const call = { externalTenantId: "acme", statementId: id, decision: "YES" };
+    expect(DecideStatementSchema.parse(call)).toEqual(call);
+    expect(accepts(DecideStatementSchema, { ...call, decision: "MAYBE" })).toBe(false);
+  });
+
+  it("lists the rules in force, and takes one in the owner's own words", () =>
+  {
+    const ruleId = "0198f1a0-0000-7000-8000-000000000001";
+    const rule = {
+      ruleId,
+      text: "Aos sábados, não aceitamos cartão.",
+      origin: "OWNER",
+      quote: null,
+      address: null,
+      confirmedAt: "2026-12-31T12:00:00.000Z",
+    };
+    const list = {
+      rules: [rule, { ...rule, origin: "STUDY", quote: "sem cartão", address: "https://acme.example/" }],
+    };
+    expect(RuleListSchema.parse(list)).toEqual(list);
+    expect(accepts(RuleListSchema, { rules: [withNewFields(rule)] })).toBe(false);
+    const newer = withNewFields({ rules: [withNewFields({ ...rule, origin: "ADDED_LATER" })] });
+    expect(ReceivedRuleListSchema.parse(newer)).toEqual({ rules: [{ ...rule, origin: "UNKNOWN" }] });
+    expect(AddedRuleSchema.parse({ ruleId })).toEqual({ ruleId });
+    const call = { externalTenantId: "acme", text: rule.text };
+    expect(AddRuleSchema.parse(call)).toEqual(call);
+    expect(ChangeRuleSchema.parse({ ...call, ruleId })).toEqual({ ...call, ruleId });
+    for (const text of ["", "   ", "x".repeat(1_001)])
+    {
+      expect(accepts(AddRuleSchema, { ...call, text })).toBe(false);
+      expect(accepts(ChangeRuleSchema, { ...call, ruleId, text })).toBe(false);
+    }
   });
 
   it("answers the number of a tenant with its codes, and the application ignores new fields", () =>

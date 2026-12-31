@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LongTextSchema, UnknownValueSchema, UtcInstantSchema } from "./values.ts";
+import { ExternalIdSchema, LongTextSchema, UnknownValueSchema, UtcInstantSchema } from "./values.ts";
 
 /** How far a study is. */
 export const StudyStateSchema = z.enum([
@@ -27,6 +27,22 @@ export const StudyStatementKindSchema = z.enum([
 ]);
 export type StudyStatementKind = z.infer<typeof StudyStatementKindSchema>;
 
+/** What the owner said of a statement: that it holds, or that it does not. */
+export const StatementDecisionSchema = z.enum(["YES", "NO"]);
+export type StatementDecision = z.infer<typeof StatementDecisionSchema>;
+
+/**
+ * Answers a statement of a study, or changes the answer. A RULE that gets YES is in force at once, and one that gets NO
+ * is not. A later study keeps the answer while the words of the source are the same. A RULE or a PRICE also has to say
+ * the same itself, so that nothing holds that the owner did not read.
+ */
+export const DecideStatementSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  statementId: z.uuidv7(),
+  decision: StatementDecisionSchema,
+});
+export type DecideStatement = z.infer<typeof DecideStatementSchema>;
+
 const statementFields = {
   id: z.uuidv7(),
   text: z.string(),
@@ -41,7 +57,12 @@ const statementFields = {
 };
 
 /** Something that the business's own sources say of it. It is a draft, for the owner to read. */
-export const StudyStatementSchema = z.strictObject({ ...statementFields, kind: StudyStatementKindSchema });
+export const StudyStatementSchema = z.strictObject({
+  ...statementFields,
+  kind: StudyStatementKindSchema,
+  /** Not there until the owner answers. */
+  decision: StatementDecisionSchema.optional(),
+});
 export type StudyStatement = z.infer<typeof StudyStatementSchema>;
 
 const proposalFields = {
@@ -92,7 +113,11 @@ export const ReceivedStudySchema = z.object({
   state: StudyStateSchema.or(UnknownValueSchema),
   pass: z.enum(["FIRST", "REST"]).or(UnknownValueSchema).nullable(),
   statements: z.array(
-    z.object({ ...statementFields, kind: StudyStatementKindSchema.or(UnknownValueSchema) }),
+    z.object({
+      ...statementFields,
+      kind: StudyStatementKindSchema.or(UnknownValueSchema),
+      decision: StatementDecisionSchema.or(UnknownValueSchema).optional(),
+    }),
   ),
   proposals: z.object({
     tone: ReceivedStudyProposalSchema.optional(),
