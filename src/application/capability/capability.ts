@@ -573,6 +573,11 @@ export interface SpecialistTask
 {
   readonly task: string;
   readonly files: readonly FoundFile[];
+  /**
+   * Documents of the Knowledge Base whose files it needs, such as an empty form, each by the key of the document or of
+   * one of its passages. Only those that the agent may read.
+   */
+  readonly documents?: readonly string[];
 }
 
 /** The work now waits for the specialist, whose result wakes it. The same work given again is the same one. */
