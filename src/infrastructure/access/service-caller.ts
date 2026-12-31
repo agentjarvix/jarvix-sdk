@@ -65,6 +65,12 @@ export interface ServiceCaller
   readonly agentAccess?: true;
 }
 
+/** For whom the platform's own code calls a service: a customer as a whole or, with `agentId`, one of its agents. */
+export interface PlatformCaller extends Omit<ServiceCaller, "agentId">
+{
+  readonly agentId?: string;
+}
+
 const maximumIds = 256;
 const ReceivedRunSchema = InstructionRunSchema.or(UnknownValueSchema);
 const WorkIdSchema = z.uuidv7();
@@ -112,6 +118,7 @@ function readIds(
 }
 
 type CalledAgent = Pick<ServiceCaller, "platformId" | "tenantId" | "agentId" | "agentAccess">;
+type CalledTenant = Pick<PlatformCaller, "platformId" | "tenantId" | "agentId" | "agentAccess">;
 
 /** Only the exact word gives access. Anything else gives none, and is no error. */
 function readAccess(headers: CallHeaders, name: string): Pick<ServiceCaller, "agentAccess">
@@ -142,33 +149,40 @@ function readEarlierAgent(headers: CallHeaders, caller: VerifiedCaller): CalledA
 }
 
 /**
- * `x-jarvix-tenant` changed its meaning, so the other two say which headers the call has. With any of them, all three
- * are needed: the agent is never read as its tenant, nor the tenant as its agent. The earlier
+ * `x-jarvix-tenant` changed its meaning, so the other two say which headers the call has. With any of them, the platform
+ * and the tenant are needed: the agent is never read as its tenant, nor the tenant as its agent. The earlier
  * `x-jarvix-tenant-access` gives nothing here, where it would name the whole customer.
  */
-function readAgent(headers: CallHeaders, caller: VerifiedCaller): CalledAgent
+function readTenant(headers: CallHeaders, caller: VerifiedCaller): CalledTenant
 {
   const names = ["x-jarvix-platform", "x-jarvix-agent"];
   if (names.every((name) => headers.get(name) === null)) return readEarlierAgent(headers, caller);
   const platformId = required(headers, "x-jarvix-platform");
   const earlier = readHeader(headers, "x-jarvix-application", ExternalIdSchema);
   if (earlier !== undefined && earlier !== platformId) throw new CallerHeaderInvalid("x-jarvix-application");
+  const agentId = readHeader(headers, "x-jarvix-agent", ExternalIdSchema);
   return {
     platformId,
     tenantId: required(headers, "x-jarvix-tenant"),
-    agentId: required(headers, "x-jarvix-agent"),
+    ...(agentId === undefined ? {} : { agentId }),
     ...readAccess(headers, "x-jarvix-agent-access"),
   };
 }
 
-/**
- * Reads for whom a call is made. Only a trusted caller names another platform; any other one is the platform of its
- * access. Throws `CallerRefused` or `CallerHeaderInvalid`.
- */
-export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller): ServiceCaller
+function readAgent(headers: CallHeaders, caller: VerifiedCaller): CalledAgent
 {
-  const agent = readAgent(headers, caller);
-  if (agent.platformId !== caller.platformId && !caller.trusted) throw new CallerRefused();
+  const { agentId, ...called } = readTenant(headers, caller);
+  if (agentId === undefined) throw new CallerHeaderInvalid("x-jarvix-agent");
+  return { ...called, agentId };
+}
+
+function readCall<Called extends CalledTenant>(
+  headers: CallHeaders,
+  caller: VerifiedCaller,
+  called: Called,
+): Called & Omit<PlatformCaller, keyof CalledTenant>
+{
+  if (called.platformId !== caller.platformId && !caller.trusted) throw new CallerRefused();
   const personId = readHeader(headers, "x-jarvix-person", ExternalIdSchema);
   const timeZone = readHeader(headers, "x-jarvix-time-zone", TimeZoneSchema);
   const personGroupIds = readIds(headers, "x-jarvix-person-groups", GroupIdsSchema);
@@ -179,7 +193,7 @@ export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller):
   const messageId = readHeader(headers, "x-jarvix-message", MessageIdSchema);
   const contextId = readHeader(headers, "x-jarvix-context-id", WebContextIdSchema);
   return {
-    ...agent,
+    ...called,
     ...(personId === undefined ? {} : { personId }),
     ...(timeZone === undefined ? {} : { timeZone }),
     ...(personGroupIds === undefined ? {} : { personGroupIds }),
@@ -190,4 +204,22 @@ export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller):
     ...(messageId === undefined ? {} : { messageId }),
     ...(contextId === undefined ? {} : { contextId }),
   };
+}
+
+/**
+ * Reads for whom a call is made. Only a trusted caller names another platform; any other one is the platform of its
+ * access. Throws `CallerRefused` or `CallerHeaderInvalid`.
+ */
+export function readServiceCaller(headers: CallHeaders, caller: VerifiedCaller): ServiceCaller
+{
+  return readCall(headers, caller, readAgent(headers, caller));
+}
+
+/**
+ * As `readServiceCaller`, for the address of a service that only the platform's own code calls. There the agent may be
+ * missing, which says that the call is for the whole customer. Where a model's calls arrive, use `readServiceCaller`.
+ */
+export function readPlatformCaller(headers: CallHeaders, caller: VerifiedCaller): PlatformCaller
+{
+  return readCall(headers, caller, readTenant(headers, caller));
 }

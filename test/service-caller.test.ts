@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CallerHeaderInvalid,
   CallerRefused,
+  readPlatformCaller,
   readServiceCaller,
   type ServiceCaller,
   type VerifiedCaller,
@@ -199,5 +200,37 @@ describe("For whom a call to a service is made", () =>
     {
       expect(() => readList(invalid)).toThrow(new CallerHeaderInvalid(name));
     }
+  });
+});
+
+describe("For whom the platform's own code calls a service", () =>
+{
+  const customer = { "x-jarvix-platform": "app-hospital", "x-jarvix-tenant": "home" };
+
+  it("is a whole customer when no agent was sent, which a call of an agent never is", () =>
+  {
+    const headers = new Headers(customer);
+    expect(readPlatformCaller(headers, runtime)).toEqual({ platformId: "app-hospital", tenantId: "home" });
+    expect(() => readServiceCaller(headers, runtime)).toThrow(new CallerHeaderInvalid("x-jarvix-agent"));
+  });
+
+  it("reads the rest as in any other call", () =>
+  {
+    const encoded = new Headers(
+      Object.entries(names).map(([name, value]): [string, string] => [name, encodeURIComponent(value)]),
+    );
+    expect(readPlatformCaller(encoded, runtime)).toEqual(read(names));
+    expect(readPlatformCaller(new Headers(earlier), runtime)).toEqual(read(earlier));
+  });
+
+  it("still needs the customer, a valid agent when there is one, and the right to name the platform", () =>
+  {
+    const refused = (sent: Readonly<Record<string, string>>, caller = runtime) => () =>
+      readPlatformCaller(new Headers(sent), caller);
+    expect(refused({ "x-jarvix-platform": "app-hospital" })).toThrow(
+      new CallerHeaderInvalid("x-jarvix-tenant"),
+    );
+    expect(refused({ ...customer, "x-jarvix-agent": "" })).toThrow(new CallerHeaderInvalid("x-jarvix-agent"));
+    expect(refused({ ...agentOnly, "x-jarvix-platform": "app-school" }, hospital)).toThrow(CallerRefused);
   });
 });

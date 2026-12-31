@@ -198,6 +198,9 @@ Only a caller that you trust, such as the Runtime, may call in the name of anoth
 The caller says the platform, the tenant and the agent. A call from a Runtime older than 0.4.0 says no tenant: a service
 that keeps anything by tenant answers it with 400.
 
+At an address that only the platform's own code calls, such as `/mcp/platform`, use `readPlatformCaller`. A call without
+an agent is there for the whole customer.
+
 ## Versions
 
 While the version starts with 0, a new minor version may change what already exists. Install an exact version.
