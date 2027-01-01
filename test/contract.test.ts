@@ -119,8 +119,8 @@ const agent060 = withAnsweredPeople(agents.agent);
 const agentInSetup060 = withAnsweredPeople(agents.agentInSetup);
 
 /**
- * Every kind of input of the version 0.4.0. Once it is published they are never edited, and the version 0.5.0, which
- * only adds the sites, still accepts all of them.
+ * Every kind of input of the version 0.4.0. Once it is published they are never edited, and the version 0.6.0 still
+ * accepts all of them: none of them has the agent's numbers or a phone of the team, which it changed.
  */
 const acceptedInputs: readonly [string, z.ZodType, unknown][] = [
   ["agent", CreateAgentSchema, inputs.createAgent],

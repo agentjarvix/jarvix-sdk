@@ -205,6 +205,13 @@ an agent is there for the whole customer.
 
 While the version starts with 0, a new minor version may change what already exists. Install an exact version.
 
+0.6.0 changes what an app sends and reads about whom an agent answers and whom it asks:
+
+- An agent's `answeredNumbers` becomes `answeredPeople`. Send people by their ids, or addresses such as a telephone;
+  read each person with all of their addresses.
+- The `phone` of a member of the team, of a tenant's owner and of `ownerFallback` becomes `addresses`, and a member's
+  `wrongNumberAt` is on each address.
+
 ## Development
 
 ```sh
