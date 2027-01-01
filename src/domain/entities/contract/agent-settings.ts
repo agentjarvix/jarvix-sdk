@@ -208,6 +208,11 @@ export const CreateAgentSchema = z.strictObject({
    */
   keptDocuments: z.boolean().default(false),
   keptDocumentsLimit: KeptDocumentsLimitSchema.default(50),
+  /**
+   * Whether a person may ask the agent to use a site that they name, with a sign-in of their own when it needs one. Only
+   * they use it. While it is off, the agent neither offers nor does it, and what they gave before stays kept.
+   */
+  sitesByConversation: z.boolean().default(false),
   /** The Runtime tells a service so with `x-jarvix-agent-access`, only in a private conversation with one of them. */
   agentDataPeople: AgentDataPeopleSchema.default([]),
   /**
@@ -286,6 +291,7 @@ export const ChangeAgentSchema = z.strictObject({
   keptDocuments: z.boolean().nullable().optional(),
   /** A lower one erases nothing: whoever has more keeps it, and keeps nothing new. */
   keptDocumentsLimit: KeptDocumentsLimitSchema.nullable().optional(),
+  sitesByConversation: z.boolean().nullable().optional(),
   agentDataPeople: AgentDataPeopleSchema.nullable().optional(),
   approvalEnabled: z.boolean().nullable().optional(),
   answersStrangers: z.boolean().nullable().optional(),

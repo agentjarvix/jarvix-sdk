@@ -115,7 +115,7 @@ function withAnsweredPeople<T extends PublishedAgent>({ answeredNumbers, ...agen
     name: null,
     addresses: [address],
   }));
-  return { ...agent, answeredPeople, ...keptDocuments };
+  return { ...agent, answeredPeople, ...keptDocuments, sitesByConversation: false };
 }
 
 /** What an agent says of its spending besides, as from the version after 0.6.0 (#280). */
@@ -619,6 +619,7 @@ describe("What an app sends", () =>
     ["personalAccountsEnabled", true],
     ["keptDocuments", true],
     ["keptDocumentsLimit", true],
+    ["sitesByConversation", true],
     ["agentDataPeople", true],
     ["groupsEnabled", true],
     ["groupSpeaksBySelf", true],
@@ -1007,6 +1008,20 @@ describe("What an app sends", () =>
     const { keptDocuments: _keptDocuments, keptDocumentsLimit: _keptDocumentsLimit, ...before } =
       currentAgent;
     expect(ReceivedAgentSchema.parse(before)).not.toHaveProperty("keptDocuments");
+  });
+
+  it("uses nobody's own sites unless the app turns that on, and reads an agent of a Runtime that does not say it", () =>
+  {
+    expect(CreateAgentSchema.parse(inputs.createAgent).sitesByConversation).toBe(false);
+    const change = {
+      externalTenantId: "hospital-1",
+      externalAgentId: "reception",
+      sitesByConversation: true,
+    };
+    expect(ChangeAgentSchema.parse(change)).toEqual(change);
+    expect(accepts(ChangeAgentSchema, { ...change, sitesByConversation: "yes" })).toBe(false);
+    const { sitesByConversation: _sitesByConversation, ...before } = currentAgent;
+    expect(ReceivedAgentSchema.parse(before)).not.toHaveProperty("sitesByConversation");
     expect(accepts(AgentSchema, before)).toBe(false);
   });
 

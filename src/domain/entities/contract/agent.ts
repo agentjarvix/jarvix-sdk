@@ -81,6 +81,8 @@ export const AgentSchema = z.strictObject({
   /** Whether a person, or a group, may ask it to keep a document or a link; only a link while `mediaStorage` is its own. */
   keptDocuments: z.boolean(),
   keptDocumentsLimit: KeptDocumentsLimitSchema,
+  /** Whether a person may ask it to use a site that they name. */
+  sitesByConversation: z.boolean(),
   /** How much work is open now, of every app: what is left to finish when work is turned off. */
   workInProgress: z.int().nonnegative(),
   agentDataPeople: AgentDataPeopleSchema,
@@ -167,6 +169,8 @@ export const ReceivedAgentSchema = z.object({
   /** Both are undefined from a Runtime before 0.7.0, which does not say them. */
   keptDocuments: z.boolean().optional(),
   keptDocumentsLimit: z.int().optional(),
+  /** Undefined from a Runtime before 0.8.0, which does not say it. */
+  sitesByConversation: z.boolean().optional(),
   workInProgress: z.int(),
   agentDataPeople: z.array(ReceivedPersonReferenceSchema),
   approvalEnabled: z.boolean(),
