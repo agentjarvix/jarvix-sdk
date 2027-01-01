@@ -1,8 +1,14 @@
 import { z } from "zod";
-import { SpendingLimitSchema } from "./agent-settings.ts";
+import { SpendingLimitPeriodSchema, SpendingLimitSchema } from "./agent-settings.ts";
 import { AddressSchema, ReceivedAddressSchema } from "./person.ts";
 import { TeamAddressesSchema } from "./team.ts";
-import { CursorSchema, ExternalIdSchema, NameSchema, UtcInstantSchema } from "./values.ts";
+import {
+  CursorSchema,
+  ExternalIdSchema,
+  NameSchema,
+  UnknownValueSchema,
+  UtcInstantSchema,
+} from "./values.ts";
 
 /** An owner of the business. The agent that they wrote to first knows them already, and introduces itself to none. */
 export const TenantOwnerSchema = z.strictObject({
@@ -27,11 +33,12 @@ export const CreateTenantSchema = z.strictObject({
   name: NameSchema,
   owners: OwnersSchema.optional(),
   /**
-   * Once the models cost this much for all of its agents together, nothing new starts: a message is kept without an
+   * Once the models and the machines cost this much for all of its agents together, nothing new starts: a message is kept without an
    * answer, and a request for new work is refused with 409 `spending_limit_reached`. Work in progress is finished, so
    * the cost may go beyond it. Only the platform says it: an app of the tenant gets 403 `only_platform`.
    */
   spendingLimitUsd: SpendingLimitSchema.optional(),
+  spendingLimitPeriod: SpendingLimitPeriodSchema.optional(),
 });
 export type CreateTenant = z.infer<typeof CreateTenantSchema>;
 
@@ -47,6 +54,8 @@ export const ChangeTenantSchema = z.strictObject({
   owners: OwnersSchema.nullable().optional(),
   /** As in CreateTenant. */
   spendingLimitUsd: SpendingLimitSchema.nullable().optional(),
+  /** Without it, a maximum that is sent is TOTAL. */
+  spendingLimitPeriod: SpendingLimitPeriodSchema.optional(),
 }).refine((change) => Object.keys(change).length > 1, "A change says what changes.");
 export type ChangeTenant = z.infer<typeof ChangeTenantSchema>;
 
@@ -58,12 +67,14 @@ export const TenantSchema = z.strictObject({
   owners: z.array(TenantOwnerSchema.extend({ addresses: z.array(AddressSchema).max(10) })),
   /** Null when it has no maximum. */
   spendingLimitUsd: SpendingLimitSchema.nullable(),
+  spendingLimitPeriod: SpendingLimitPeriodSchema,
   /**
-   * What the models cost for all of its agents since its first day, in US dollars, each call at the price it had when it
-   * was made. It may be more than the maximum, and erasing a person or an agent does not lower it. The reading of photos
-   * and audios is not in it.
+   * What the models and the machines cost for all of its agents since its first day, in US dollars, each use at the price
+   * it had when it was made. It may be more than the maximum, and erasing a person or an agent does not lower it.
    */
   spentUsd: z.number().nonnegative(),
+  /** The part of it since the month began, in UTC. */
+  spentThisMonthUsd: z.number().nonnegative(),
   createdAt: UtcInstantSchema,
 });
 export type Tenant = z.infer<typeof TenantSchema>;
@@ -79,7 +90,10 @@ export const ReceivedTenantSchema = z.object({
     }),
   ),
   spendingLimitUsd: z.number().nullable(),
+  /** This and what was spent in the month are undefined from a Runtime of 0.6.0, which does not say them. */
+  spendingLimitPeriod: SpendingLimitPeriodSchema.or(UnknownValueSchema).optional(),
   spentUsd: z.number(),
+  spentThisMonthUsd: z.number().optional(),
   createdAt: UtcInstantSchema,
 });
 export type ReceivedTenant = z.infer<typeof ReceivedTenantSchema>;
@@ -95,7 +109,9 @@ export const TenantPageSchema = z.strictObject({
     name: NameSchema,
     /** As in Tenant. */
     spendingLimitUsd: SpendingLimitSchema.nullable(),
+    spendingLimitPeriod: SpendingLimitPeriodSchema,
     spentUsd: z.number().nonnegative(),
+    spentThisMonthUsd: z.number().nonnegative(),
   })),
   next: CursorSchema.nullable(),
 });
@@ -105,9 +121,11 @@ export const ReceivedTenantPageSchema = z.object({
   tenants: z.array(z.object({
     externalTenantId: z.string(),
     name: z.string(),
-    /** Both are undefined from a Runtime of 0.6.0, which does not say them here. */
+    /** These are undefined from a Runtime of 0.6.0, which does not say them here. */
     spendingLimitUsd: z.number().nullable().optional(),
+    spendingLimitPeriod: SpendingLimitPeriodSchema.or(UnknownValueSchema).optional(),
     spentUsd: z.number().optional(),
+    spentThisMonthUsd: z.number().optional(),
   })),
   next: CursorSchema.nullable(),
 });

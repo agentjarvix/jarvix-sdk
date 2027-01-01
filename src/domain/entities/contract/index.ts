@@ -32,6 +32,8 @@ export {
   PersonalitySchema,
   type SpeaksFor,
   SpeaksForSchema,
+  type SpendingLimitPeriod,
+  SpendingLimitPeriodSchema,
 } from "./agent-settings.ts";
 export * from "./agent.ts";
 export * from "./app.ts";

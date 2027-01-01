@@ -33,6 +33,8 @@ describe("what an operator sends and reads", () =>
       const [change, accepted] of [
         [{ name: "Bakery" }, true],
         [{ spendingLimitUsd: 5 }, true],
+        [{ spendingLimitUsd: 5, spendingLimitPeriod: "MONTH" }, true],
+        [{ spendingLimitUsd: 5, spendingLimitPeriod: "WEEK" }, false],
         [{ spendingLimitUsd: null }, true],
         [{}, false],
         [{ owners: [] }, false],

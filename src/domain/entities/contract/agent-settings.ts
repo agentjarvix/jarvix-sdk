@@ -113,8 +113,15 @@ export type NotFoundPlace = z.infer<typeof NotFoundPlaceSchema>;
  */
 export const AnsweredPeopleSchema = z.array(z.union([PersonReferenceSchema, AddressSchema]));
 
-/** The most that the models may cost, in US dollars, from the first day and with no period. Null is no maximum. */
+/** The most that the models and the machines may cost, in US dollars. Null is no maximum. */
 export const SpendingLimitSchema = z.number().nonnegative().max(1_000_000);
+
+/**
+ * What a maximum counts: TOTAL, all that was spent since the first day, or MONTH, what was spent since the month began,
+ * in UTC. One that is sent without it is TOTAL. Once a maximum of MONTH is reached, work starts again with the next month.
+ */
+export const SpendingLimitPeriodSchema = z.enum(["TOTAL", "MONTH"]);
+export type SpendingLimitPeriod = z.infer<typeof SpendingLimitPeriodSchema>;
 
 /**
  * How many messages one person may send to the agent on the web channel in 24 hours. One more is refused with 429, which
@@ -210,6 +217,7 @@ export const CreateAgentSchema = z.strictObject({
   answeredPeople: AnsweredPeopleSchema.optional(),
   /** The most of the tenant's own maximum that this agent may cost. Reaching it does here what the tenant's does. */
   spendingLimitUsd: SpendingLimitSchema.optional(),
+  spendingLimitPeriod: SpendingLimitPeriodSchema.optional(),
   /** Without it, there is no limit. A reaction that the agent does not answer does not count. Other channels have none. */
   webDailyMessageLimit: WebDailyMessageLimitSchema.optional(),
   capabilities: AgentCapabilitiesSchema.optional(),
@@ -278,6 +286,8 @@ export const ChangeAgentSchema = z.strictObject({
    */
   answeredPeople: AnsweredPeopleSchema.nullable().optional(),
   spendingLimitUsd: SpendingLimitSchema.nullable().optional(),
+  /** Without it, a maximum that is sent is TOTAL. */
+  spendingLimitPeriod: SpendingLimitPeriodSchema.optional(),
   webDailyMessageLimit: WebDailyMessageLimitSchema.nullable().optional(),
   /** Turning one off is explicit, with enabled false. */
   capabilities: AgentCapabilitiesSchema.optional(),

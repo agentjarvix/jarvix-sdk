@@ -115,8 +115,10 @@ function withAnsweredPeople<T extends PublishedAgent>({ answeredNumbers, ...agen
   return { ...agent, answeredPeople };
 }
 
-const agent060 = withAnsweredPeople(agents.agent);
-const agentInSetup060 = withAnsweredPeople(agents.agentInSetup);
+/** What an agent says of its spending besides, as from the version after 0.6.0 (#280). */
+const spending = { spendingLimitPeriod: "TOTAL", spentThisMonthUsd: 0 } as const;
+const currentAgent = { ...withAnsweredPeople(agents.agent), ...spending };
+const agentInSetup = { ...withAnsweredPeople(agents.agentInSetup), ...spending };
 
 /**
  * Every kind of input of the version 0.4.0. Once it is published they are never edited, and the version 0.6.0 still
@@ -806,14 +808,14 @@ describe("What an app sends", () =>
 
   it("reads what a newer Runtime added to the summary of an agent", () =>
   {
-    const summary = { agent: agent060, workInProgress: 0, activeToday: 0, hasConversations: false };
+    const summary = { agent: currentAgent, workInProgress: 0, activeToday: 0, hasConversations: false };
     expect(AgentSummariesSchema.parse({ summaries: [summary] })).toEqual({ summaries: [summary] });
     const newer = {
-      summaries: [{ ...summary, agent: { ...agent060, status: "ENDING" }, waiting: [] }],
+      summaries: [{ ...summary, agent: { ...currentAgent, status: "ENDING" }, waiting: [] }],
     };
     expect(accepts(AgentSummariesSchema, newer)).toBe(false);
     expect(ReceivedAgentSummariesSchema.parse(newer)).toEqual({
-      summaries: [{ ...summary, agent: { ...agent060, status: "UNKNOWN" } }],
+      summaries: [{ ...summary, agent: { ...currentAgent, status: "UNKNOWN" } }],
     });
   });
 
@@ -831,6 +833,7 @@ describe("What an app sends", () =>
       "lastUnknownNumber",
       "workInProgress",
       "spentUsd",
+      "spentThisMonthUsd",
     ];
     expect(Object.keys(AgentSchema.shape).sort()).toEqual([...settings, ...told].sort());
     expect(Object.keys(ReceivedAgentSchema.shape).sort()).toEqual([...settings, ...told].sort());
@@ -856,6 +859,18 @@ describe("What an app sends", () =>
       }
       expect(accepts(creates, { ...named, spendingLimitUsd: null })).toBe(false);
       expect(accepts(changes, { ...named, spendingLimitUsd: null })).toBe(true);
+      for (
+        const [spendingLimitPeriod, accepted] of [
+          ["TOTAL", true],
+          ["MONTH", true],
+          ["WEEK", false],
+          [null, false],
+        ]
+      )
+      {
+        expect(accepts(creates, { ...named, spendingLimitUsd: 5, spendingLimitPeriod })).toBe(accepted);
+        expect(accepts(changes, { ...named, spendingLimitUsd: 5, spendingLimitPeriod })).toBe(accepted);
+      }
     }
   });
 
@@ -870,12 +885,16 @@ describe("What an app sends", () =>
       name: "Bakery",
       owners: [ana, rui],
       spendingLimitUsd: null,
+      spendingLimitPeriod: "TOTAL",
       spentUsd: 1.5,
+      spentThisMonthUsd: 0.5,
       createdAt: "2026-12-29T12:00:00Z",
     };
     expect(TenantSchema.parse(tenant)).toEqual(tenant);
     expect(accepts(TenantSchema, withNewFields(tenant))).toBe(false);
     expect(ReceivedTenantSchema.parse(withNewFields(tenant))).toEqual(tenant);
+    const { spendingLimitPeriod: _period, spentThisMonthUsd: _month, ...before } = tenant;
+    expect(ReceivedTenantSchema.parse(before)).toEqual(before);
     const withoutAddresses = { ...tenant, owners: [{ ...ana, addresses: [] }] };
     expect(TenantSchema.parse(withoutAddresses)).toEqual(withoutAddresses);
     expect(ReceivedTenantSchema.parse(withoutAddresses)).toEqual(withoutAddresses);
@@ -904,7 +923,13 @@ describe("What an app sends", () =>
   {
     const before = { tenants: [{ externalTenantId: "bakery", name: "Bakery" }], next: null };
     const tenants = {
-      tenants: [{ ...before.tenants[0], spendingLimitUsd: null, spentUsd: 1.5 }],
+      tenants: [{
+        ...before.tenants[0],
+        spendingLimitUsd: 5,
+        spendingLimitPeriod: "MONTH",
+        spentUsd: 1.5,
+        spentThisMonthUsd: 0.5,
+      }],
       next: null,
     };
     expect(TenantPageSchema.parse(tenants)).toEqual(tenants);
@@ -959,7 +984,7 @@ describe("What an app sends", () =>
     };
     expect(ChangeAgentSchema.parse(change)).toEqual(change);
     expect(accepts(ChangeAgentSchema, { ...change, personalAccountsEnabled: "yes" })).toBe(false);
-    const { personalAccountsEnabled: _personalAccountsEnabled, ...before } = agent060;
+    const { personalAccountsEnabled: _personalAccountsEnabled, ...before } = currentAgent;
     expect(ReceivedAgentSchema.parse(before)).not.toHaveProperty("personalAccountsEnabled");
     expect(accepts(AgentSchema, before)).toBe(false);
   });
@@ -990,7 +1015,7 @@ describe("What an app sends", () =>
       expect(accepts(CreateAgentSchema, { ...inputs.createAgent, ...wrong })).toBe(false);
       expect(accepts(ChangeAgentSchema, { ...change, ...wrong })).toBe(false);
     }
-    const agent = { ...agent060, ...said };
+    const agent = { ...currentAgent, ...said };
     expect(AgentSchema.parse(agent)).toEqual(agent);
     expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
     expect(ReceivedAgentSchema.parse({ ...agent, groupWorkDecidedBy: "ADDED_LATER" }).groupWorkDecidedBy)
@@ -1005,14 +1030,14 @@ describe("What an app sends", () =>
     {
       expect(CreateAgentSchema.parse({ ...inputs.createAgent, speaksFor }).speaksFor).toBe(speaksFor);
       expect(ChangeAgentSchema.parse({ ...change, speaksFor })).toEqual({ ...change, speaksFor });
-      const agent = { ...agent060, speaksFor };
+      const agent = { ...currentAgent, speaksFor };
       expect(AgentSchema.parse(agent)).toEqual(agent);
       expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
     }
     expect(accepts(CreateAgentSchema, { ...inputs.createAgent, speaksFor: "TENANT" })).toBe(false);
     expect(accepts(ChangeAgentSchema, { ...change, speaksFor: "TENANT" })).toBe(false);
     // An app reads the agents of a Runtime that does not say it yet, and of one that says more.
-    const { speaksFor: _unsaid, ...earlier } = agent060;
+    const { speaksFor: _unsaid, ...earlier } = currentAgent;
     expect(ReceivedAgentSchema.parse(earlier)).toEqual(earlier);
     expect(ReceivedAgentSchema.parse({ ...earlier, speaksFor: "ADDED_LATER" }).speaksFor).toBe("UNKNOWN");
   });
@@ -1029,7 +1054,7 @@ describe("What an app sends", () =>
       expect(accepts(CreateAgentSchema, { ...inputs.createAgent, maximumActiveContacts })).toBe(false);
       expect(accepts(ChangeAgentSchema, { ...change, maximumActiveContacts })).toBe(false);
     }
-    const agent = { ...agent060, ...said };
+    const agent = { ...currentAgent, ...said };
     expect(AgentSchema.parse(agent)).toEqual(agent);
     expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
   });
@@ -1050,7 +1075,7 @@ describe("What an app sends", () =>
     }
     for (const webDailyMessageLimit of [200, null])
     {
-      const agent = { ...agent060, webDailyMessageLimit };
+      const agent = { ...currentAgent, webDailyMessageLimit };
       expect(AgentSchema.parse(agent)).toEqual(agent);
       expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
     }
@@ -1071,7 +1096,7 @@ describe("What an app sends", () =>
     )
     {
       const change = { externalTenantId: "hospital-1", externalAgentId: "reception", agentDataPeople };
-      const agent = { ...agent060, agentDataPeople };
+      const agent = { ...currentAgent, agentDataPeople };
       expect(CreateAgentSchema.parse({ ...inputs.createAgent, agentDataPeople }).agentDataPeople)
         .toEqual(agentDataPeople);
       expect(ChangeAgentSchema.parse(change)).toEqual(change);
@@ -1114,7 +1139,7 @@ describe("What an app sends", () =>
     for (const said of [onlyCalled, everyReason])
     {
       const change = { externalTenantId: "hospital-1", externalAgentId: "reception", ...said };
-      const agent = { ...agent060, ...said };
+      const agent = { ...currentAgent, ...said };
       expect(CreateAgentSchema.parse({ ...inputs.createAgent, ...said })).toMatchObject(said);
       expect(ChangeAgentSchema.parse(change)).toEqual(change);
       expect(AgentSchema.parse(agent)).toEqual(agent);
@@ -1132,7 +1157,7 @@ describe("What an app sends", () =>
       )
         .toBe(false);
     }
-    const later = { ...agent060, groupSpeaksBySelf: ["ADDED_LATER"] };
+    const later = { ...currentAgent, groupSpeaksBySelf: ["ADDED_LATER"] };
     expect(ReceivedAgentSchema.parse(later).groupSpeaksBySelf).toEqual(["UNKNOWN"]);
   });
 
@@ -1723,12 +1748,14 @@ describe("What the Runtime sends", () =>
     expect(ReceivedGroupPageSchema.parse(withNewFields(page))).toEqual(page);
   });
 
-  it.each([["with every setting", agent060], ["in its setup", agentInSetup060]])(
+  it.each([["with every setting", currentAgent], ["in its setup", agentInSetup]])(
     "answers an agent %s, and the app ignores new fields",
     (_name, agent) =>
     {
       expect(AgentSchema.parse(agent)).toEqual(agent);
       expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
+      const { spendingLimitPeriod: _period, spentThisMonthUsd: _month, ...of060 } = agent;
+      expect(ReceivedAgentSchema.parse(of060)).toEqual(of060);
       const { capabilities, ...others } = agent;
       // A new name among the capabilities is one more capability, not a new field.
       const newer = { ...AnyObjectSchema.parse(withNewFields(others)), capabilities };
@@ -1740,9 +1767,9 @@ describe("What the Runtime sends", () =>
   it("reads what a newer Runtime added to an agent", () =>
   {
     const added = { enabled: true, settings: { addedLater: [1] }, addedLater: true };
-    const newer = { ...agent060, status: "ADDED_LATER", capabilities: { "follow-up": added } };
+    const newer = { ...currentAgent, status: "ADDED_LATER", capabilities: { "follow-up": added } };
     expect(ReceivedAgentSchema.parse(newer)).toEqual({
-      ...agent060,
+      ...currentAgent,
       status: "UNKNOWN",
       capabilities: { "follow-up": { enabled: true, settings: { addedLater: [1] } } },
     });
@@ -1750,7 +1777,7 @@ describe("What the Runtime sends", () =>
 
   it("leaves nothing out of an agent", () =>
   {
-    const { retentionDays: _retentionDays, ...incomplete } = agent060;
+    const { retentionDays: _retentionDays, ...incomplete } = currentAgent;
     expect(accepts(AgentSchema, incomplete)).toBe(false);
   });
 

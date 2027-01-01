@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AgentStatusSchema, SpendingLimitSchema } from "./agent-settings.ts";
+import { AgentStatusSchema, SpendingLimitPeriodSchema, SpendingLimitSchema } from "./agent-settings.ts";
 import { ExternalIdSchema, NameSchema } from "./values.ts";
 
 /**
@@ -26,6 +26,8 @@ export const OperatorChangeTenantSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
   name: NameSchema.optional(),
   spendingLimitUsd: SpendingLimitSchema.nullable().optional(),
+  /** Without it, a maximum that is sent is TOTAL. */
+  spendingLimitPeriod: SpendingLimitPeriodSchema.optional(),
 }).refine((change) => Object.keys(change).length > 1, "A change says what changes.");
 export type OperatorChangeTenant = z.infer<typeof OperatorChangeTenantSchema>;
 

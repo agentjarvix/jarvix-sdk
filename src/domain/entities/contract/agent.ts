@@ -15,6 +15,7 @@ import {
   PersonalitySchema,
   RetentionDaysSchema,
   SpeaksForSchema,
+  SpendingLimitPeriodSchema,
   SpendingLimitSchema,
   TeamHoursSchema,
   WebDailyMessageLimitSchema,
@@ -105,14 +106,16 @@ export const AgentSchema = z.strictObject({
   lastUnknownNumber: z.strictObject({ address: AddressSchema, wroteAt: UtcInstantSchema }).nullable(),
   /** Null when it has no maximum of its own. The tenant's holds for all of its agents together. */
   spendingLimitUsd: SpendingLimitSchema.nullable(),
+  spendingLimitPeriod: SpendingLimitPeriodSchema,
   /** Null when a person may send any number of messages on the web channel. */
   webDailyMessageLimit: WebDailyMessageLimitSchema.nullable(),
   /**
-   * What the models cost for this agent since its first day, in US dollars, each call at the price it had when it was
-   * made. It may be more than the maximum, and erasing a person does not lower it. The reading of photos and audios is
-   * not in it.
+   * What the models and the machines cost for this agent since its first day, in US dollars, each use at the price it had
+   * when it was made. It may be more than the maximum, and erasing a person does not lower it.
    */
   spentUsd: z.number().nonnegative(),
+  /** The part of it since the month began, in UTC. */
+  spentThisMonthUsd: z.number().nonnegative(),
   capabilities: AgentCapabilitiesSchema,
   /** Null when it uses all those that its platform offers. */
   services: z.array(NameSchema).nullable(),
@@ -175,8 +178,11 @@ export const ReceivedAgentSchema = z.object({
   owners: z.array(z.object({ externalPersonId: z.string(), firstWroteAt: UtcInstantSchema.nullable() })),
   lastUnknownNumber: z.object({ address: ReceivedAddressSchema, wroteAt: UtcInstantSchema }).nullable(),
   spendingLimitUsd: z.number().nullable(),
+  /** This and what was spent in the month are undefined from a Runtime of 0.6.0, which does not say them. */
+  spendingLimitPeriod: SpendingLimitPeriodSchema.or(UnknownValueSchema).optional(),
   webDailyMessageLimit: z.int().nullable(),
   spentUsd: z.number(),
+  spentThisMonthUsd: z.number().optional(),
   /** The settings come as they are, with whatever a newer capability added. */
   capabilities: z.record(
     z.string(),
