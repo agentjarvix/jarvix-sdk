@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SpendingLimitSchema } from "./agent-settings.ts";
-import { ReceivedAddressSchema } from "./person.ts";
+import { AddressSchema, ReceivedAddressSchema } from "./person.ts";
 import { TeamAddressesSchema } from "./team.ts";
 import { CursorSchema, ExternalIdSchema, NameSchema, UtcInstantSchema } from "./values.ts";
 
@@ -54,8 +54,8 @@ export type ChangeTenant = z.infer<typeof ChangeTenantSchema>;
 export const TenantSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
   name: NameSchema,
-  /** Whoever confirmed first comes first. */
-  owners: z.array(TenantOwnerSchema),
+  /** Whoever confirmed first comes first. An operator reads no address of theirs: the list of each one is empty. */
+  owners: z.array(TenantOwnerSchema.extend({ addresses: z.array(AddressSchema).max(10) })),
   /** Null when it has no maximum. */
   spendingLimitUsd: SpendingLimitSchema.nullable(),
   /**
@@ -90,13 +90,25 @@ export type ListTenants = z.infer<typeof ListTenantsSchema>;
 
 /** The answer to ListTenants. A null cursor ends the list. */
 export const TenantPageSchema = z.strictObject({
-  tenants: z.array(z.strictObject({ externalTenantId: ExternalIdSchema, name: NameSchema })),
+  tenants: z.array(z.strictObject({
+    externalTenantId: ExternalIdSchema,
+    name: NameSchema,
+    /** As in Tenant. */
+    spendingLimitUsd: SpendingLimitSchema.nullable(),
+    spentUsd: z.number().nonnegative(),
+  })),
   next: CursorSchema.nullable(),
 });
 export type TenantPage = z.infer<typeof TenantPageSchema>;
 
 export const ReceivedTenantPageSchema = z.object({
-  tenants: z.array(z.object({ externalTenantId: z.string(), name: z.string() })),
+  tenants: z.array(z.object({
+    externalTenantId: z.string(),
+    name: z.string(),
+    /** Both are undefined from a Runtime of 0.6.0, which does not say them here. */
+    spendingLimitUsd: z.number().nullable().optional(),
+    spentUsd: z.number().optional(),
+  })),
   next: CursorSchema.nullable(),
 });
 export type ReceivedTenantPage = z.infer<typeof ReceivedTenantPageSchema>;

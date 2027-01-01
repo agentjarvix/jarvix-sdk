@@ -198,23 +198,30 @@ export const ListAgentsSchema = z.strictObject({
 });
 export type ListAgents = z.infer<typeof ListAgentsSchema>;
 
+/** An agent in a list. It is also all that an operator reads of one, in the answer to OperatorChangeAgent. */
+export const ListedAgentSchema = z.strictObject({
+  externalAgentId: ExternalIdSchema,
+  name: NameSchema,
+  status: AgentStatusSchema,
+});
+export type ListedAgent = z.infer<typeof ListedAgentSchema>;
+
+export const ReceivedListedAgentSchema = z.object({
+  externalAgentId: z.string(),
+  name: z.string(),
+  status: AgentStatusSchema.or(UnknownValueSchema),
+});
+export type ReceivedListedAgent = z.infer<typeof ReceivedListedAgentSchema>;
+
 /** The answer to ListAgents. A null cursor ends the list. */
 export const AgentPageSchema = z.strictObject({
-  agents: z.array(z.strictObject({
-    externalAgentId: ExternalIdSchema,
-    name: NameSchema,
-    status: AgentStatusSchema,
-  })),
+  agents: z.array(ListedAgentSchema),
   next: CursorSchema.nullable(),
 });
 export type AgentPage = z.infer<typeof AgentPageSchema>;
 
 export const ReceivedAgentPageSchema = z.object({
-  agents: z.array(z.object({
-    externalAgentId: z.string(),
-    name: z.string(),
-    status: AgentStatusSchema.or(UnknownValueSchema),
-  })),
+  agents: z.array(ReceivedListedAgentSchema),
   next: CursorSchema.nullable(),
 });
 export type ReceivedAgentPage = z.infer<typeof ReceivedAgentPageSchema>;

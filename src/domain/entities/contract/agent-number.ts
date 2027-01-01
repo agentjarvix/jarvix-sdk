@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { NameSchema, UnknownValueSchema, UtcInstantSchema } from "./values.ts";
+import {
+  CursorSchema,
+  ExternalIdSchema,
+  NameSchema,
+  UnknownValueSchema,
+  UtcInstantSchema,
+} from "./values.ts";
 
 /** How the WhatsApp number of an agent is now. */
 export const NumberStateSchema = z.enum([
@@ -98,3 +104,42 @@ export const ReceivedConnectedNumberSchema = z.object({
   oldDevice: z.object({ name: z.string().nullable() }).nullable(),
 });
 export type ReceivedConnectedNumber = z.infer<typeof ReceivedConnectedNumberSchema>;
+
+/** The numbers of the platform that stopped, of every tenant, in pages. */
+export const ListStoppedNumbersSchema = z.strictObject({ after: CursorSchema.optional() });
+export type ListStoppedNumbers = z.infer<typeof ListStoppedNumbersSchema>;
+
+/** A number that had connected and is not connected now, of an agent that is not turned off. It does not say the phone. */
+export const StoppedNumberSchema = z.strictObject({
+  externalTenantId: ExternalIdSchema,
+  tenantName: NameSchema,
+  externalAgentId: ExternalIdSchema,
+  agentName: NameSchema,
+  state: NumberStateSchema,
+  /** When it stopped being connected; null when that is not known. */
+  since: UtcInstantSchema.nullable(),
+});
+export type StoppedNumber = z.infer<typeof StoppedNumberSchema>;
+
+/**
+ * The answer to ListStoppedNumbers. A page is of some agents, whether their numbers stopped or not, so one without
+ * numbers may have others after it. Only a null cursor ends the list.
+ */
+export const StoppedNumberPageSchema = z.strictObject({
+  numbers: z.array(StoppedNumberSchema),
+  next: CursorSchema.nullable(),
+});
+export type StoppedNumberPage = z.infer<typeof StoppedNumberPageSchema>;
+
+export const ReceivedStoppedNumberPageSchema = z.object({
+  numbers: z.array(z.object({
+    externalTenantId: z.string(),
+    tenantName: z.string(),
+    externalAgentId: z.string(),
+    agentName: z.string(),
+    state: NumberStateSchema.or(UnknownValueSchema),
+    since: UtcInstantSchema.nullable(),
+  })),
+  next: CursorSchema.nullable(),
+});
+export type ReceivedStoppedNumberPage = z.infer<typeof ReceivedStoppedNumberPageSchema>;

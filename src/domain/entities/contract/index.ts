@@ -68,6 +68,7 @@ export {
 } from "./person.ts";
 export * from "./platform-action.ts";
 export * from "./platform-capability.ts";
+export * from "./platform.ts";
 export * from "./proposed-action.ts";
 export * from "./request.ts";
 export * from "./rule.ts";

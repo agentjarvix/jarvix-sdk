@@ -876,6 +876,9 @@ describe("What an app sends", () =>
     expect(TenantSchema.parse(tenant)).toEqual(tenant);
     expect(accepts(TenantSchema, withNewFields(tenant))).toBe(false);
     expect(ReceivedTenantSchema.parse(withNewFields(tenant))).toEqual(tenant);
+    const withoutAddresses = { ...tenant, owners: [{ ...ana, addresses: [] }] };
+    expect(TenantSchema.parse(withoutAddresses)).toEqual(withoutAddresses);
+    expect(ReceivedTenantSchema.parse(withoutAddresses)).toEqual(withoutAddresses);
     for (
       const [owners, accepted] of [
         [[ana, rui], true],
@@ -899,9 +902,14 @@ describe("What an app sends", () =>
 
   it("reads the tenants of a platform and the agents of a tenant, in pages", () =>
   {
-    const tenants = { tenants: [{ externalTenantId: "bakery", name: "Bakery" }], next: null };
+    const before = { tenants: [{ externalTenantId: "bakery", name: "Bakery" }], next: null };
+    const tenants = {
+      tenants: [{ ...before.tenants[0], spendingLimitUsd: null, spentUsd: 1.5 }],
+      next: null,
+    };
     expect(TenantPageSchema.parse(tenants)).toEqual(tenants);
     expect(ReceivedTenantPageSchema.parse(withNewFields(tenants))).toEqual(tenants);
+    expect(ReceivedTenantPageSchema.parse(before)).toEqual(before);
     const reception = { externalAgentId: "reception", name: "Reception", status: "SETUP" };
     const page = { agents: [reception], next: "next-page" };
     expect(AgentPageSchema.parse(page)).toEqual(page);
