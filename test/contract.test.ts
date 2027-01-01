@@ -100,7 +100,7 @@ interface PublishedAgent
   readonly answeredNumbers: readonly PublishedAddress[];
 }
 
-/** What an agent of after 0.6.0 says besides, of the documents and links that people ask it to keep (#271). */
+/** What an agent of 0.7.0 says besides, of the documents and links that people ask it to keep (#271). */
 const keptDocuments = { keptDocuments: false, keptDocumentsLimit: 50 };
 
 /**
@@ -118,14 +118,14 @@ function withAnsweredPeople<T extends PublishedAgent>({ answeredNumbers, ...agen
   return { ...agent, answeredPeople, ...keptDocuments, sitesByConversation: false };
 }
 
-/** What an agent says of its spending besides, as from the version after 0.6.0 (#280). */
+/** What an agent says of its spending besides, as from the version 0.7.0 (#280). */
 const spending = { spendingLimitPeriod: "TOTAL", spentThisMonthUsd: 0 } as const;
 const currentAgent = { ...withAnsweredPeople(agents.agent), ...spending };
 const agentInSetup = { ...withAnsweredPeople(agents.agentInSetup), ...spending };
 
 /**
- * Every kind of input of the version 0.4.0. Once it is published they are never edited, and the version 0.6.0 still
- * accepts all of them: none of them has the agent's numbers or a phone of the team, which it changed.
+ * Every kind of input of the version 0.4.0. Once it is published they are never edited, and the version 0.7.0 still
+ * accepts all of them: none of them has the agent's numbers or a phone of the team, which 0.6.0 changed.
  */
 const acceptedInputs: readonly [string, z.ZodType, unknown][] = [
   ["agent", CreateAgentSchema, inputs.createAgent],

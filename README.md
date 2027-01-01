@@ -205,6 +205,16 @@ an agent is there for the whole customer.
 
 While the version starts with 0, a new minor version may change what already exists. Install an exact version.
 
+0.7.0 adds the following, and everything that an app sent with 0.6.0 is still accepted:
+
+- An operator, which whoever runs the Runtime lets act on every platform, names the platform in `x-jarvix-platform`. It
+  reads the platforms and the numbers that stopped, renames a tenant, sets its maximum, and turns an agent on or off.
+- `spendingLimitPeriod` says whether the maximum of a tenant or of an agent counts everything since the first day, or
+  the month. Without it, it counts everything, as before. `spentThisMonthUsd` is what was spent in the month.
+- With `keptDocuments` on, a person or a group may ask an agent to keep documents and links and answer from them later.
+  `keptDocumentsLimit` is how many. It starts off, and is not available yet: the field is there for when it is.
+- With `sitesByConversation` on, a person may ask an agent to use a site that they name. It starts off.
+
 0.6.0 changes what an app sends and reads about whom an agent answers and whom it asks:
 
 - An agent's `answeredNumbers` becomes `answeredPeople`. Send people by their ids, or addresses such as a telephone;

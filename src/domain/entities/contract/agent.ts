@@ -169,7 +169,7 @@ export const ReceivedAgentSchema = z.object({
   /** Both are undefined from a Runtime before 0.7.0, which does not say them. */
   keptDocuments: z.boolean().optional(),
   keptDocumentsLimit: z.int().optional(),
-  /** Undefined from a Runtime before 0.8.0, which does not say it. */
+  /** Undefined from a Runtime before 0.7.0, which does not say it. */
   sitesByConversation: z.boolean().optional(),
   workInProgress: z.int(),
   agentDataPeople: z.array(ReceivedPersonReferenceSchema),
