@@ -9,6 +9,7 @@ import {
   GroupSpeaksBySelfListSchema,
   GroupSpeaksBySelfSchema,
   GroupWorkDecidedBySchema,
+  KeptDocumentsLimitSchema,
   MaximumActiveContactsSchema,
   MemoryExcludedSubjectsSchema,
   NotFoundPlaceSchema,
@@ -77,6 +78,9 @@ export const AgentSchema = z.strictObject({
   memoryEnabled: z.boolean(),
   /** Whether a person may connect their own WhatsApp number. */
   personalAccountsEnabled: z.boolean(),
+  /** Whether a person, or a group, may ask it to keep a document or a link. */
+  keptDocuments: z.boolean(),
+  keptDocumentsLimit: KeptDocumentsLimitSchema,
   /** How much work is open now, of every app: what is left to finish when work is turned off. */
   workInProgress: z.int().nonnegative(),
   agentDataPeople: AgentDataPeopleSchema,
@@ -160,6 +164,9 @@ export const ReceivedAgentSchema = z.object({
   memoryEnabled: z.boolean(),
   /** Undefined from a Runtime of 0.4.0, which does not say it. */
   personalAccountsEnabled: z.boolean().optional(),
+  /** Both are undefined from a Runtime before 0.7.0, which does not say them. */
+  keptDocuments: z.boolean().optional(),
+  keptDocumentsLimit: z.int().optional(),
   workInProgress: z.int(),
   agentDataPeople: z.array(ReceivedPersonReferenceSchema),
   approvalEnabled: z.boolean(),

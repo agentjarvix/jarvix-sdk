@@ -60,6 +60,48 @@ describe("For whom a call to a service is made", () =>
     expect(read(agentOnly)).toEqual({ platformId: "app-hospital", tenantId: "home", agentId: "reception" });
   });
 
+  it("gives the Runtime's own ids of a trusted caller only, and a private conversation with no groups as an empty list", () =>
+  {
+    const person = "0199a000-0000-7000-8000-000000000001";
+    const group = "0199a000-0000-7000-8000-000000000002";
+    const other = "0199a000-0000-7000-8000-000000000003";
+    const inPrivate = new Headers({
+      ...agentOnly,
+      "x-jarvix-runtime-person": person,
+      "x-jarvix-runtime-person-groups": `${group},${other}`,
+    });
+    const read = { runtimePersonId: person, runtimePersonGroupIds: [group, other] };
+    expect(readServiceCaller(inPrivate, runtime)).toMatchObject(read);
+    expect(readPlatformCaller(inPrivate, runtime)).toMatchObject(read);
+    const named = { platformId: "app-hospital", tenantId: "home", agentId: "reception" };
+    expect(readServiceCaller(inPrivate, hospital)).toEqual(named);
+    const alone = new Headers({
+      ...agentOnly,
+      "x-jarvix-runtime-person": person,
+      "x-jarvix-runtime-person-groups": "",
+    });
+    expect(readServiceCaller(alone, runtime).runtimePersonGroupIds).toEqual([]);
+    const inGroup = new Headers({
+      ...agentOnly,
+      "x-jarvix-runtime-person": person,
+      "x-jarvix-runtime-group": group,
+    });
+    expect(readServiceCaller(inGroup, runtime)).toEqual({
+      ...named,
+      runtimePersonId: person,
+      runtimeGroupId: group,
+    });
+  });
+
+  it.each(["x-jarvix-runtime-person", "x-jarvix-runtime-person-groups", "x-jarvix-runtime-group"])(
+    "refuses %s when it is not an id of the Runtime",
+    (name) =>
+    {
+      expect(() => readServiceCaller(new Headers({ ...agentOnly, [name]: "ana" }), runtime))
+        .toThrow(new CallerHeaderInvalid(name));
+    },
+  );
+
   it("reads a kind of run that a newer Runtime added as UNKNOWN", () =>
   {
     expect(read({ ...names, "x-jarvix-run": "ADDED_LATER" }).run).toBe("UNKNOWN");

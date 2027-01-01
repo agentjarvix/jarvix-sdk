@@ -100,6 +100,9 @@ interface PublishedAgent
   readonly answeredNumbers: readonly PublishedAddress[];
 }
 
+/** What an agent of after 0.6.0 says besides, of the documents and links that people ask it to keep (#271). */
+const keptDocuments = { keptDocuments: false, keptDocumentsLimit: 50 };
+
 /**
  * An agent of the 0.4.0 fixtures as the version 0.6.0 answers it: with the people whom it answers, each with their
  * number, instead of the numbers alone (#255). The fixtures stay as they were published.
@@ -112,7 +115,7 @@ function withAnsweredPeople<T extends PublishedAgent>({ answeredNumbers, ...agen
     name: null,
     addresses: [address],
   }));
-  return { ...agent, answeredPeople };
+  return { ...agent, answeredPeople, ...keptDocuments };
 }
 
 /** What an agent says of its spending besides, as from the version after 0.6.0 (#280). */
@@ -614,6 +617,8 @@ describe("What an app sends", () =>
     ["workEnabled", true],
     ["memoryEnabled", true],
     ["personalAccountsEnabled", true],
+    ["keptDocuments", true],
+    ["keptDocumentsLimit", true],
     ["agentDataPeople", true],
     ["groupsEnabled", true],
     ["groupSpeaksBySelf", true],
@@ -986,6 +991,22 @@ describe("What an app sends", () =>
     expect(accepts(ChangeAgentSchema, { ...change, personalAccountsEnabled: "yes" })).toBe(false);
     const { personalAccountsEnabled: _personalAccountsEnabled, ...before } = currentAgent;
     expect(ReceivedAgentSchema.parse(before)).not.toHaveProperty("personalAccountsEnabled");
+    expect(accepts(AgentSchema, before)).toBe(false);
+  });
+
+  it("keeps nobody's documents unless the app turns that on, and reads an agent of a Runtime that does not say it", () =>
+  {
+    expect(CreateAgentSchema.parse(inputs.createAgent)).toMatchObject(keptDocuments);
+    const change = { externalTenantId: "hospital-1", externalAgentId: "reception" };
+    const turnedOn = { ...change, keptDocuments: true, keptDocumentsLimit: 10 };
+    expect(ChangeAgentSchema.parse(turnedOn)).toEqual(turnedOn);
+    for (const limit of [0, -1, 1.5, 10_001])
+    {
+      expect(accepts(ChangeAgentSchema, { ...change, keptDocumentsLimit: limit }), String(limit)).toBe(false);
+    }
+    const { keptDocuments: _keptDocuments, keptDocumentsLimit: _keptDocumentsLimit, ...before } =
+      currentAgent;
+    expect(ReceivedAgentSchema.parse(before)).not.toHaveProperty("keptDocuments");
     expect(accepts(AgentSchema, before)).toBe(false);
   });
 

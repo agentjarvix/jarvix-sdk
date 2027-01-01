@@ -43,6 +43,15 @@ export interface ServiceCaller
   readonly personGroupIds?: readonly string[];
   /** Only in a group's conversation. */
   readonly groupId?: string;
+  /**
+   * The Runtime's own ids of the person, of their groups and of the group, which are never an id of the platform's. Only
+   * a trusted caller gives them: a service that keeps something for one of them alone goes by these. In a group's
+   * conversation, what is kept for the person must not be shown, and there is no `runtimePersonGroupIds`.
+   */
+  readonly runtimePersonId?: string;
+  /** In a private conversation, which an empty list is one of. Without it, where the person is was not told. */
+  readonly runtimePersonGroupIds?: readonly string[];
+  readonly runtimeGroupId?: string;
   /** The people of that group, in a group's call, each by the same id as `personId`. */
   readonly groupMemberIds?: readonly string[];
   /** The kind of the Runtime's run that calls; UNKNOWN for one that this version does not know. */
@@ -75,6 +84,8 @@ const maximumIds = 256;
 const ReceivedRunSchema = InstructionRunSchema.or(UnknownValueSchema);
 const WorkIdSchema = z.uuidv7();
 const MessageIdSchema = z.uuidv7();
+const RuntimeIdSchema = z.uuid();
+const RuntimeIdsSchema = z.array(RuntimeIdSchema).max(maximumIds);
 const GroupIdsSchema = z.array(GroupIdSchema).max(maximumIds);
 const PersonIdsSchema = z.array(ExternalIdSchema).max(maximumIds);
 
@@ -176,6 +187,20 @@ function readAgent(headers: CallHeaders, caller: VerifiedCaller): CalledAgent
   return { ...called, agentId };
 }
 
+type RuntimeIds = Pick<ServiceCaller, "runtimePersonId" | "runtimePersonGroupIds" | "runtimeGroupId">;
+
+function readRuntimeIds(headers: CallHeaders): RuntimeIds
+{
+  const runtimePersonId = readHeader(headers, "x-jarvix-runtime-person", RuntimeIdSchema);
+  const runtimePersonGroupIds = readIds(headers, "x-jarvix-runtime-person-groups", RuntimeIdsSchema);
+  const runtimeGroupId = readHeader(headers, "x-jarvix-runtime-group", RuntimeIdSchema);
+  return {
+    ...(runtimePersonId === undefined ? {} : { runtimePersonId }),
+    ...(runtimePersonGroupIds === undefined ? {} : { runtimePersonGroupIds }),
+    ...(runtimeGroupId === undefined ? {} : { runtimeGroupId }),
+  };
+}
+
 function readCall<Called extends CalledTenant>(
   headers: CallHeaders,
   caller: VerifiedCaller,
@@ -194,6 +219,7 @@ function readCall<Called extends CalledTenant>(
   const contextId = readHeader(headers, "x-jarvix-context-id", WebContextIdSchema);
   return {
     ...called,
+    ...(caller.trusted ? readRuntimeIds(headers) : {}),
     ...(personId === undefined ? {} : { personId }),
     ...(timeZone === undefined ? {} : { timeZone }),
     ...(personGroupIds === undefined ? {} : { personGroupIds }),

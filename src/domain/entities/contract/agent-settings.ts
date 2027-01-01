@@ -50,6 +50,9 @@ export const RetentionDaysSchema = z.int().positive();
 /** How many people the Runtime talks to at the same time for one work. */
 export const MaximumActiveContactsSchema = z.int().positive();
 
+/** How many documents and links each person, or each group, keeps with the agent at a time. */
+export const KeptDocumentsLimitSchema = z.int().min(1).max(10_000);
+
 /** Who decides in work opened in a group, when nobody is named: only the member who asked, or any member. */
 export const GroupWorkDecidedBySchema = z.enum(["REQUESTER", "ANY_MEMBER"]);
 
@@ -198,6 +201,12 @@ export const CreateAgentSchema = z.strictObject({
    * neither offers nor does it, and a number that is already connected stays connected.
    */
   personalAccountsEnabled: z.boolean().default(false),
+  /**
+   * Whether a person, or a group, may ask the agent to keep a document or a link and answer from it later, in their own
+   * conversations only. While it is off, the agent neither keeps anything nor lists or forgets what it kept.
+   */
+  keptDocuments: z.boolean().default(false),
+  keptDocumentsLimit: KeptDocumentsLimitSchema.default(50),
   /** The Runtime tells a service so with `x-jarvix-agent-access`, only in a private conversation with one of them. */
   agentDataPeople: AgentDataPeopleSchema.default([]),
   /**
@@ -273,6 +282,9 @@ export const ChangeAgentSchema = z.strictObject({
   workEnabled: z.boolean().nullable().optional(),
   memoryEnabled: z.boolean().nullable().optional(),
   personalAccountsEnabled: z.boolean().nullable().optional(),
+  keptDocuments: z.boolean().nullable().optional(),
+  /** A lower one erases nothing: whoever has more keeps it, and keeps nothing new. */
+  keptDocumentsLimit: KeptDocumentsLimitSchema.nullable().optional(),
   agentDataPeople: AgentDataPeopleSchema.nullable().optional(),
   approvalEnabled: z.boolean().nullable().optional(),
   answersStrangers: z.boolean().nullable().optional(),
