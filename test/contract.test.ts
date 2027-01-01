@@ -90,8 +90,8 @@ import events from "./fixtures/contract-0.4.0/events.json" with { type: "json" }
 import inputs from "./fixtures/contract-0.4.0/inputs.json" with { type: "json" };
 
 /**
- * Every kind of input of the version 0.4.0. Once it is published they are never edited, and every version until 0.5.0
- * must still accept all of them.
+ * Every kind of input of the version 0.4.0. Once it is published they are never edited, and the version 0.5.0, which
+ * only adds the sites, still accepts all of them.
  */
 const acceptedInputs: readonly [string, z.ZodType, unknown][] = [
   ["agent", CreateAgentSchema, inputs.createAgent],
