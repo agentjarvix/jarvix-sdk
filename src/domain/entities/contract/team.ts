@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { agentReference } from "./agent-reference.ts";
+import { AddressSchema } from "./person.ts";
 import {
   ExternalIdSchema,
   InstantSchema,
@@ -11,6 +12,17 @@ import {
 
 /** A phone in international format: a plus sign, the country code and only digits. In Brazil, with or without the 9. */
 export const TeamPhoneSchema = z.string().regex(/^\+[1-9]\d{7,14}$/u);
+
+/** Where the tenant's agents reach someone of the team or an owner: a WhatsApp number in international format. */
+export const TeamAddressesSchema = z.array(AddressSchema).min(1).max(10);
+
+/** An address of someone on the team, as the Runtime answers it. */
+export const TeamMemberAddressSchema = z.strictObject({
+  ...AddressSchema.shape,
+  /** When whoever answered an introduction on it said that it is not their number; null when nobody did. */
+  wrongNumberAt: UtcInstantSchema.nullable(),
+});
+export type TeamMemberAddress = z.infer<typeof TeamMemberAddressSchema>;
 
 /**
  * Whether an agent can ask the person now, which each agent of the tenant has on its own. Nothing but the introduction
@@ -31,7 +43,7 @@ export type TeamMemberState = z.infer<typeof TeamMemberStateSchema>;
 export const TeamMemberSchema = z.strictObject({
   memberId: z.uuid(),
   name: NameSchema,
-  phone: TeamPhoneSchema,
+  addresses: z.array(TeamMemberAddressSchema).min(1),
   /** What they take care of, such as "preços e pagamentos". Null when nothing in particular. */
   subject: ShortTextSchema.nullable(),
   /** May answer questions that the agent does not know. */
@@ -41,8 +53,6 @@ export const TeamMemberSchema = z.strictObject({
   /** May take over a conversation. */
   mayTake: z.boolean(),
   isOwner: z.boolean(),
-  /** When whoever answered an introduction said that it is not their number; null when nobody did. */
-  wrongNumberAt: UtcInstantSchema.nullable(),
   /** From 1, in the order the agents ask. */
   position: z.int().positive(),
 });
@@ -70,7 +80,8 @@ export type AgentTeam = z.infer<typeof AgentTeamSchema>;
 
 const teamMemberFields = {
   name: NameSchema,
-  phone: z.string().max(40),
+  /** A change takes the place of all the earlier ones. */
+  addresses: TeamAddressesSchema,
   subject: ShortTextSchema.nullable(),
   mayAnswer: z.boolean(),
   mayApprove: z.boolean(),
@@ -83,9 +94,9 @@ const memberReferenceFields = { externalTenantId: ExternalIdSchema, memberId: z.
  * Puts someone at the end of the list. They start `INVITED` with each agent, which introduces itself within the
  * hours it may write first. An owner is confirmed already with the agents that they wrote to, and gets no introduction.
  *
- * Refused with `invalid_phone` when the phone is not in international format, `phone_taken` when someone on the list
- * has the same phone, also written with or without the ninth digit in Brazil, and `own_number` when it is the
- * number of one of the tenant's agents.
+ * Refused with `invalid_phone` when an address is not a WhatsApp number in international format, `phone_taken` when
+ * someone on the list has the same phone, also written with or without the ninth digit in Brazil, and `own_number`
+ * when it is the number of one of the tenant's agents.
  */
 export const AddTeamMemberSchema = z.strictObject({
   externalTenantId: ExternalIdSchema,
@@ -94,7 +105,9 @@ export const AddTeamMemberSchema = z.strictObject({
 });
 export type AddTeamMember = z.infer<typeof AddTeamMemberSchema>;
 
-/** Changes any of the fields. A new phone makes the person `INVITED` again, and the agents introduce themselves again. */
+/**
+ * Changes any of the fields. A new phone makes the person `INVITED` again, and the agents introduce themselves again.
+ */
 export const ChangeTeamMemberSchema = z.strictObject({
   ...memberReferenceFields,
   ...z.strictObject(teamMemberFields).partial().shape,
@@ -131,7 +144,10 @@ export const TeamSettingsSchema = z.strictObject({
    * nobody who may answer. The owner who confirmed first, unless they are on the list and may not answer. Null when
    * someone on the list can answer, or no owner is confirmed.
    */
-  ownerFallback: z.strictObject({ externalPersonId: ExternalIdSchema.nullable(), phone: TeamPhoneSchema })
+  ownerFallback: z.strictObject({
+    externalPersonId: ExternalIdSchema.nullable(),
+    addresses: z.array(AddressSchema),
+  })
     .nullable(),
 });
 export type TeamSettings = z.infer<typeof TeamSettingsSchema>;

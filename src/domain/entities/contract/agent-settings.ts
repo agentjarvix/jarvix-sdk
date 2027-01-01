@@ -105,12 +105,13 @@ export const NotFoundPlaceSchema = z.discriminatedUnion("kind", [
 ]);
 export type NotFoundPlace = z.infer<typeof NotFoundPlaceSchema>;
 
-/** Numbers that the agent answers, besides the people that were named. */
-export const AnsweredNumbersSchema = z.array(AddressSchema)
-  .refine(
-    (numbers) => new Set(numbers.map(({ address }) => address)).size === numbers.length,
-    "A number is listed once.",
-  );
+/**
+ * The people whom the agent answers, besides the people that were named: each by the app's id or the Runtime's, or by
+ * an address, such as a telephone that somebody pasted. An address that nobody has yet becomes a new person. Whoever is
+ * on the list is answered on every channel where the agent recognizes them. Two entries of the same person, such as a
+ * phone written with and without the ninth digit in Brazil, are one person.
+ */
+export const AnsweredPeopleSchema = z.array(z.union([PersonReferenceSchema, AddressSchema]));
 
 /** The most that the models may cost, in US dollars, from the first day and with no period. Null is no maximum. */
 export const SpendingLimitSchema = z.number().nonnegative().max(1_000_000);
@@ -206,7 +207,7 @@ export const CreateAgentSchema = z.strictObject({
   notFoundPlace: NotFoundPlaceSchema.optional(),
   /** Until it is open, it answers only its team and whoever is part of open work, and takes part in no group. */
   open: z.boolean().optional(),
-  answeredNumbers: AnsweredNumbersSchema.optional(),
+  answeredPeople: AnsweredPeopleSchema.optional(),
   /** The most of the tenant's own maximum that this agent may cost. Reaching it does here what the tenant's does. */
   spendingLimitUsd: SpendingLimitSchema.optional(),
   /** Without it, there is no limit. A reaction that the agent does not answer does not count. Other channels have none. */
@@ -271,7 +272,11 @@ export const ChangeAgentSchema = z.strictObject({
   teamHours: TeamHoursSchema.nullable().optional(),
   notFoundPlace: NotFoundPlaceSchema.nullable().optional(),
   open: z.boolean().nullable().optional(),
-  answeredNumbers: AnsweredNumbersSchema.nullable().optional(),
+  /**
+   * The people that are sent take the place of the earlier ones, and null leaves none. Whoever leaves the list and never
+   * wrote to the agent is erased, with their name and addresses.
+   */
+  answeredPeople: AnsweredPeopleSchema.nullable().optional(),
   spendingLimitUsd: SpendingLimitSchema.nullable().optional(),
   webDailyMessageLimit: WebDailyMessageLimitSchema.nullable().optional(),
   /** Turning one off is explicit, with enabled false. */

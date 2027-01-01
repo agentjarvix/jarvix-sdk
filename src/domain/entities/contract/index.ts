@@ -10,6 +10,7 @@ export {
   AgentDataPeopleSchema,
   type AgentStatus,
   AgentStatusSchema,
+  AnsweredPeopleSchema,
   type Answers,
   AnswersSchema,
   type ApprovalRequirement,

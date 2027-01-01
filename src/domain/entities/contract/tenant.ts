@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SpendingLimitSchema } from "./agent-settings.ts";
-import { TeamPhoneSchema } from "./team.ts";
+import { ReceivedAddressSchema } from "./person.ts";
+import { TeamAddressesSchema } from "./team.ts";
 import { CursorSchema, ExternalIdSchema, NameSchema, UtcInstantSchema } from "./values.ts";
 
 /** An owner of the business. The agent that they wrote to first knows them already, and introduces itself to none. */
@@ -8,7 +9,7 @@ export const TenantOwnerSchema = z.strictObject({
   /** The platform's own id for the person, the same with each agent of the tenant. */
   externalPersonId: ExternalIdSchema,
   name: NameSchema.optional(),
-  phone: TeamPhoneSchema,
+  addresses: TeamAddressesSchema,
 });
 export type TenantOwner = z.infer<typeof TenantOwnerSchema>;
 
@@ -37,7 +38,7 @@ export type CreateTenant = z.infer<typeof CreateTenantSchema>;
 /**
  * Only what changes in a tenant. The owners that are sent take the place of the earlier ones, and whoever leaves them
  * stays in the team's list if they were on it. No agent of the tenant recognizes the number of whoever left, nor the
- * earlier number of whoever changed it. A phone that is already of someone in the team makes them an owner. Null removes
+ * earlier number of whoever changed it. An address that is already of someone in the team makes them an owner. Null removes
  * a field.
  */
 export const ChangeTenantSchema = z.strictObject({
@@ -70,7 +71,13 @@ export type Tenant = z.infer<typeof TenantSchema>;
 export const ReceivedTenantSchema = z.object({
   externalTenantId: z.string(),
   name: z.string(),
-  owners: z.array(z.object({ externalPersonId: z.string(), name: z.string().optional(), phone: z.string() })),
+  owners: z.array(
+    z.object({
+      externalPersonId: z.string(),
+      name: z.string().optional(),
+      addresses: z.array(ReceivedAddressSchema),
+    }),
+  ),
   spendingLimitUsd: z.number().nullable(),
   spentUsd: z.number(),
   createdAt: UtcInstantSchema,

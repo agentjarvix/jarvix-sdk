@@ -3,7 +3,6 @@ import { agentReference } from "./agent-reference.ts";
 import {
   AgentDataPeopleSchema,
   AgentStatusSchema,
-  AnsweredNumbersSchema,
   AnswersSchema,
   ApprovalRequirementsSchema,
   ContactHoursSchema,
@@ -32,6 +31,25 @@ import {
   UnknownValueSchema,
   UtcInstantSchema,
 } from "./values.ts";
+
+/** Someone on the agent's list of people whom it answers, with every address of theirs that it knows. */
+export const AnsweredPersonSchema = z.strictObject({
+  personId: z.uuidv7(),
+  /** Null when the app gave none, such as for someone whose telephone was pasted. */
+  externalPersonId: z.string().nullable(),
+  name: z.string().nullable(),
+  /** A WhatsApp number comes in international format. Empty when none is known yet. */
+  addresses: z.array(AddressSchema),
+});
+export type AnsweredPerson = z.infer<typeof AnsweredPersonSchema>;
+
+export const ReceivedAnsweredPersonSchema = z.object({
+  personId: z.uuidv7(),
+  externalPersonId: z.string().nullable(),
+  name: z.string().nullable(),
+  addresses: z.array(ReceivedAddressSchema),
+});
+export type ReceivedAnsweredPerson = z.infer<typeof ReceivedAnsweredPersonSchema>;
 
 /** An agent as the Runtime answers it: its settings, with nothing left out. */
 export const AgentSchema = z.strictObject({
@@ -69,7 +87,7 @@ export const AgentSchema = z.strictObject({
   /** Null when the agent only says that it did not find the answer. */
   notFoundPlace: NotFoundPlaceSchema.nullable(),
   open: z.boolean(),
-  answeredNumbers: AnsweredNumbersSchema,
+  answeredPeople: z.array(AnsweredPersonSchema),
   /** Whether somebody who would have had an answer wrote since the agent was last turned off. */
   wroteWhileOff: z.boolean(),
   /** When it was last turned on again; null when it never was. */
@@ -151,7 +169,7 @@ export const ReceivedAgentSchema = z.object({
     url: z.string().optional(),
   }).nullable(),
   open: z.boolean(),
-  answeredNumbers: z.array(ReceivedAddressSchema),
+  answeredPeople: z.array(ReceivedAnsweredPersonSchema),
   wroteWhileOff: z.boolean(),
   onAt: UtcInstantSchema.nullable(),
   owners: z.array(z.object({ externalPersonId: z.string(), firstWroteAt: UtcInstantSchema.nullable() })),

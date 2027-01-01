@@ -15,10 +15,11 @@ import {
 
 const memberId = "01900000-0000-7000-8000-0000000000a1";
 const agent = { externalTenantId: "clinic", externalAgentId: "reception" };
+const phone = { channel: "WHATSAPP", address: "+5520080000001" };
 const add = {
   externalTenantId: "clinic",
   name: "Ana",
-  phone: "+5520080000001",
+  addresses: [phone],
   mayAnswer: true,
   mayApprove: false,
   mayTake: true,
@@ -47,6 +48,23 @@ describe("the team that an agent asks for help", () =>
     expect(AddTeamMemberSchema.safeParse({ ...add, position: 1 }).success).toBe(false);
   });
 
+  it("reaches someone at 1 to 10 addresses, and no longer takes a phone alone", () =>
+  {
+    const other = { channel: "WHATSAPP", address: "+5520080000002" };
+    expect(AddTeamMemberSchema.parse({ ...add, addresses: [phone, other] })).toMatchObject({
+      addresses: [phone, other],
+    });
+    expect(AddTeamMemberSchema.safeParse({ ...add, addresses: [] }).success).toBe(false);
+    expect(
+      AddTeamMemberSchema.safeParse({ ...add, addresses: Array.from({ length: 11 }, () => phone) }).success,
+    )
+      .toBe(false);
+    const { addresses: _addresses, ...withoutAddresses } = add;
+    expect(AddTeamMemberSchema.safeParse({ ...withoutAddresses, phone: phone.address }).success).toBe(false);
+    expect(ChangeTeamMemberSchema.parse({ externalTenantId: "clinic", memberId, addresses: [other] }))
+      .toMatchObject({ addresses: [other] });
+  });
+
   it("changes any field alone, and keeps a subject that is not blank", () =>
   {
     expect(ChangeTeamMemberSchema.parse({ externalTenantId: "clinic", memberId, subject: "preços" }))
@@ -71,16 +89,19 @@ describe("the team that an agent asks for help", () =>
     const member = {
       memberId,
       name: "Ana",
-      phone: "+5520080000001",
+      addresses: [
+        { ...phone, wrongNumberAt: null },
+        { channel: "WHATSAPP", address: "+5520080000002", wrongNumberAt: "2026-12-30T18:00:00Z" },
+      ],
       subject: null,
       mayAnswer: true,
       mayApprove: true,
       mayTake: false,
       isOwner: false,
-      wrongNumberAt: null,
       position: 1,
     };
     expect(TeamMemberSchema.parse(member)).toEqual(member);
+    expect(TeamMemberSchema.safeParse({ ...member, addresses: [phone] }).success).toBe(false);
     const invited = { memberId, state: "INVITED", stateSince: "2026-12-30T18:00:00Z", firstWroteAt: null };
     expect(AgentTeamSchema.parse({ members: [invited] })).toEqual({ members: [invited] });
     const settings = {
@@ -94,9 +115,9 @@ describe("the team that an agent asks for help", () =>
     expect(
       TeamSettingsSchema.parse({
         ...settings,
-        ownerFallback: { externalPersonId: null, phone: "+5520080000002" },
+        ownerFallback: { externalPersonId: null, addresses: [phone] },
       }),
-    ).toMatchObject({ ownerFallback: { phone: "+5520080000002" } });
+    ).toMatchObject({ ownerFallback: { addresses: [phone] } });
   });
 
   it("keeps the wait between 5 minutes and a day", () =>

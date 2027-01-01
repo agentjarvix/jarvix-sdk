@@ -89,6 +89,35 @@ import agents from "./fixtures/contract-0.4.0/agents.json" with { type: "json" }
 import events from "./fixtures/contract-0.4.0/events.json" with { type: "json" };
 import inputs from "./fixtures/contract-0.4.0/inputs.json" with { type: "json" };
 
+interface PublishedAddress
+{
+  readonly channel: string;
+  readonly address: string;
+}
+
+interface PublishedAgent
+{
+  readonly answeredNumbers: readonly PublishedAddress[];
+}
+
+/**
+ * An agent of the 0.4.0 fixtures as the version 0.6.0 answers it: with the people whom it answers, each with their
+ * number, instead of the numbers alone (#255). The fixtures stay as they were published.
+ */
+function withAnsweredPeople<T extends PublishedAgent>({ answeredNumbers, ...agent }: T)
+{
+  const answeredPeople = answeredNumbers.map((address, index) => ({
+    personId: `0199a000-0000-7000-8000-${String(index + 1).padStart(12, "0")}`,
+    externalPersonId: null,
+    name: null,
+    addresses: [address],
+  }));
+  return { ...agent, answeredPeople };
+}
+
+const agent060 = withAnsweredPeople(agents.agent);
+const agentInSetup060 = withAnsweredPeople(agents.agentInSetup);
+
 /**
  * Every kind of input of the version 0.4.0. Once it is published they are never edited, and the version 0.5.0, which
  * only adds the sites, still accepts all of them.
@@ -592,7 +621,7 @@ describe("What an app sends", () =>
     ["teamHours", true],
     ["notFoundPlace", true],
     ["open", true],
-    ["answeredNumbers", true],
+    ["answeredPeople", true],
     ["spendingLimitUsd", true],
     ["webDailyMessageLimit", true],
     ["services", true],
@@ -606,6 +635,35 @@ describe("What an app sends", () =>
   {
     const change = { externalTenantId: "hospital-1", externalAgentId: "reception", [field]: null };
     expect(accepts(ChangeAgentSchema, change)).toBe(accepted);
+  });
+
+  it("lists the people whom the agent answers by their ids or an address, and no longer by numbers", () =>
+  {
+    const reference = { externalTenantId: "hospital-1", externalAgentId: "reception" };
+    const phone = { channel: "WHATSAPP", address: "+5520080000001" };
+    const withoutNinthDigit = { channel: "WHATSAPP", address: "+552080000001" };
+    const answeredPeople = [
+      phone,
+      withoutNinthDigit,
+      phone,
+      { externalPersonId: "ana" },
+      { personId: "01900000-0000-7000-8000-000000000001" },
+    ];
+    expect(ChangeAgentSchema.parse({ ...reference, answeredPeople })).toEqual({
+      ...reference,
+      answeredPeople,
+    });
+    expect(CreateAgentSchema.parse({ ...inputs.createAgent, answeredPeople })).toMatchObject({
+      answeredPeople,
+    });
+    for (
+      const wrong of [[{ channel: "WHATSAPP" }], [{ personId: "1" }], [{ ...phone, externalPersonId: "ana" }]]
+    )
+    {
+      expect(accepts(ChangeAgentSchema, { ...reference, answeredPeople: wrong })).toBe(false);
+    }
+    expect(accepts(ChangeAgentSchema, { ...reference, answeredNumbers: [phone] })).toBe(false);
+    expect(accepts(CreateAgentSchema, { ...inputs.createAgent, answeredPeople: null })).toBe(false);
   });
 
   it("changes one capability of an agent without naming the others", () =>
@@ -748,14 +806,14 @@ describe("What an app sends", () =>
 
   it("reads what a newer Runtime added to the summary of an agent", () =>
   {
-    const summary = { agent: agents.agent, workInProgress: 0, activeToday: 0, hasConversations: false };
+    const summary = { agent: agent060, workInProgress: 0, activeToday: 0, hasConversations: false };
     expect(AgentSummariesSchema.parse({ summaries: [summary] })).toEqual({ summaries: [summary] });
     const newer = {
-      summaries: [{ ...summary, agent: { ...agents.agent, status: "ENDING" }, waiting: [] }],
+      summaries: [{ ...summary, agent: { ...agent060, status: "ENDING" }, waiting: [] }],
     };
     expect(accepts(AgentSummariesSchema, newer)).toBe(false);
     expect(ReceivedAgentSummariesSchema.parse(newer)).toEqual({
-      summaries: [{ ...summary, agent: { ...agents.agent, status: "UNKNOWN" } }],
+      summaries: [{ ...summary, agent: { ...agent060, status: "UNKNOWN" } }],
     });
   });
 
@@ -801,10 +859,12 @@ describe("What an app sends", () =>
     }
   });
 
-  it("keeps the owners in the tenant, each once and always with a phone", () =>
+  it("keeps the owners in the tenant, each once and always with an address", () =>
   {
-    const ana = { externalPersonId: "ana", name: "Ana", phone: "+5520080000001" };
-    const rui = { externalPersonId: "rui", phone: "+5520080000002" };
+    const anaPhone = { channel: "WHATSAPP", address: "+5520080000001" };
+    const ruiPhone = { channel: "WHATSAPP", address: "+5520080000002" };
+    const ana = { externalPersonId: "ana", name: "Ana", addresses: [anaPhone] };
+    const rui = { externalPersonId: "rui", addresses: [ruiPhone] };
     const tenant = {
       externalTenantId: "bakery",
       name: "Bakery",
@@ -821,9 +881,11 @@ describe("What an app sends", () =>
         [[ana, rui], true],
         [[], true],
         [null, true],
-        [[ana, { ...ana, phone: rui.phone }], false],
+        [[ana, { ...ana, addresses: rui.addresses }], false],
         [[{ externalPersonId: "ana" }], false],
-        [[{ phone: ana.phone }], false],
+        [[{ ...ana, addresses: [] }], false],
+        [[{ externalPersonId: "ana", phone: anaPhone.address }], false],
+        [[{ addresses: ana.addresses }], false],
       ] as const
     )
     {
@@ -889,7 +951,7 @@ describe("What an app sends", () =>
     };
     expect(ChangeAgentSchema.parse(change)).toEqual(change);
     expect(accepts(ChangeAgentSchema, { ...change, personalAccountsEnabled: "yes" })).toBe(false);
-    const { personalAccountsEnabled: _personalAccountsEnabled, ...before } = agents.agent;
+    const { personalAccountsEnabled: _personalAccountsEnabled, ...before } = agent060;
     expect(ReceivedAgentSchema.parse(before)).not.toHaveProperty("personalAccountsEnabled");
     expect(accepts(AgentSchema, before)).toBe(false);
   });
@@ -920,7 +982,7 @@ describe("What an app sends", () =>
       expect(accepts(CreateAgentSchema, { ...inputs.createAgent, ...wrong })).toBe(false);
       expect(accepts(ChangeAgentSchema, { ...change, ...wrong })).toBe(false);
     }
-    const agent = { ...agents.agent, ...said };
+    const agent = { ...agent060, ...said };
     expect(AgentSchema.parse(agent)).toEqual(agent);
     expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
     expect(ReceivedAgentSchema.parse({ ...agent, groupWorkDecidedBy: "ADDED_LATER" }).groupWorkDecidedBy)
@@ -935,14 +997,14 @@ describe("What an app sends", () =>
     {
       expect(CreateAgentSchema.parse({ ...inputs.createAgent, speaksFor }).speaksFor).toBe(speaksFor);
       expect(ChangeAgentSchema.parse({ ...change, speaksFor })).toEqual({ ...change, speaksFor });
-      const agent = { ...agents.agent, speaksFor };
+      const agent = { ...agent060, speaksFor };
       expect(AgentSchema.parse(agent)).toEqual(agent);
       expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
     }
     expect(accepts(CreateAgentSchema, { ...inputs.createAgent, speaksFor: "TENANT" })).toBe(false);
     expect(accepts(ChangeAgentSchema, { ...change, speaksFor: "TENANT" })).toBe(false);
     // An app reads the agents of a Runtime that does not say it yet, and of one that says more.
-    const { speaksFor: _unsaid, ...earlier } = agents.agent;
+    const { speaksFor: _unsaid, ...earlier } = agent060;
     expect(ReceivedAgentSchema.parse(earlier)).toEqual(earlier);
     expect(ReceivedAgentSchema.parse({ ...earlier, speaksFor: "ADDED_LATER" }).speaksFor).toBe("UNKNOWN");
   });
@@ -959,7 +1021,7 @@ describe("What an app sends", () =>
       expect(accepts(CreateAgentSchema, { ...inputs.createAgent, maximumActiveContacts })).toBe(false);
       expect(accepts(ChangeAgentSchema, { ...change, maximumActiveContacts })).toBe(false);
     }
-    const agent = { ...agents.agent, ...said };
+    const agent = { ...agent060, ...said };
     expect(AgentSchema.parse(agent)).toEqual(agent);
     expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
   });
@@ -980,7 +1042,7 @@ describe("What an app sends", () =>
     }
     for (const webDailyMessageLimit of [200, null])
     {
-      const agent = { ...agents.agent, webDailyMessageLimit };
+      const agent = { ...agent060, webDailyMessageLimit };
       expect(AgentSchema.parse(agent)).toEqual(agent);
       expect(ReceivedAgentSchema.parse(agent)).toEqual(agent);
     }
@@ -1001,7 +1063,7 @@ describe("What an app sends", () =>
     )
     {
       const change = { externalTenantId: "hospital-1", externalAgentId: "reception", agentDataPeople };
-      const agent = { ...agents.agent, agentDataPeople };
+      const agent = { ...agent060, agentDataPeople };
       expect(CreateAgentSchema.parse({ ...inputs.createAgent, agentDataPeople }).agentDataPeople)
         .toEqual(agentDataPeople);
       expect(ChangeAgentSchema.parse(change)).toEqual(change);
@@ -1044,7 +1106,7 @@ describe("What an app sends", () =>
     for (const said of [onlyCalled, everyReason])
     {
       const change = { externalTenantId: "hospital-1", externalAgentId: "reception", ...said };
-      const agent = { ...agents.agent, ...said };
+      const agent = { ...agent060, ...said };
       expect(CreateAgentSchema.parse({ ...inputs.createAgent, ...said })).toMatchObject(said);
       expect(ChangeAgentSchema.parse(change)).toEqual(change);
       expect(AgentSchema.parse(agent)).toEqual(agent);
@@ -1062,7 +1124,7 @@ describe("What an app sends", () =>
       )
         .toBe(false);
     }
-    const later = { ...agents.agent, groupSpeaksBySelf: ["ADDED_LATER"] };
+    const later = { ...agent060, groupSpeaksBySelf: ["ADDED_LATER"] };
     expect(ReceivedAgentSchema.parse(later).groupSpeaksBySelf).toEqual(["UNKNOWN"]);
   });
 
@@ -1653,7 +1715,7 @@ describe("What the Runtime sends", () =>
     expect(ReceivedGroupPageSchema.parse(withNewFields(page))).toEqual(page);
   });
 
-  it.each([["with every setting", agents.agent], ["in its setup", agents.agentInSetup]])(
+  it.each([["with every setting", agent060], ["in its setup", agentInSetup060]])(
     "answers an agent %s, and the app ignores new fields",
     (_name, agent) =>
     {
@@ -1670,9 +1732,9 @@ describe("What the Runtime sends", () =>
   it("reads what a newer Runtime added to an agent", () =>
   {
     const added = { enabled: true, settings: { addedLater: [1] }, addedLater: true };
-    const newer = { ...agents.agent, status: "ADDED_LATER", capabilities: { "follow-up": added } };
+    const newer = { ...agent060, status: "ADDED_LATER", capabilities: { "follow-up": added } };
     expect(ReceivedAgentSchema.parse(newer)).toEqual({
-      ...agents.agent,
+      ...agent060,
       status: "UNKNOWN",
       capabilities: { "follow-up": { enabled: true, settings: { addedLater: [1] } } },
     });
@@ -1680,7 +1742,7 @@ describe("What the Runtime sends", () =>
 
   it("leaves nothing out of an agent", () =>
   {
-    const { retentionDays: _retentionDays, ...incomplete } = agents.agent;
+    const { retentionDays: _retentionDays, ...incomplete } = agent060;
     expect(accepts(AgentSchema, incomplete)).toBe(false);
   });
 
