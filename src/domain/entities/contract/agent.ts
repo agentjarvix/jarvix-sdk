@@ -78,7 +78,7 @@ export const AgentSchema = z.strictObject({
   memoryEnabled: z.boolean(),
   /** Whether a person may connect their own WhatsApp number. */
   personalAccountsEnabled: z.boolean(),
-  /** Whether a person, or a group, may ask it to keep a document or a link. */
+  /** Whether a person, or a group, may ask it to keep a document or a link; only a link while `mediaStorage` is its own. */
   keptDocuments: z.boolean(),
   keptDocumentsLimit: KeptDocumentsLimitSchema,
   /** How much work is open now, of every app: what is left to finish when work is turned off. */

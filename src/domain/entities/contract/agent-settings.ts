@@ -203,7 +203,8 @@ export const CreateAgentSchema = z.strictObject({
   personalAccountsEnabled: z.boolean().default(false),
   /**
    * Whether a person, or a group, may ask the agent to keep a document or a link and answer from it later, in their own
-   * conversations only. While it is off, the agent neither keeps anything nor lists or forgets what it kept.
+   * conversations only. While it is off, the agent neither keeps anything nor lists or forgets what it kept. An agent
+   * with a `mediaStorage` of its own keeps links, and not files.
    */
   keptDocuments: z.boolean().default(false),
   keptDocumentsLimit: KeptDocumentsLimitSchema.default(50),
